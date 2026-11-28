@@ -56,7 +56,7 @@ manual checks. Instead:
   `npm run coverage` for a v8 coverage report
 - `npm run lint` — oxlint over the whole repo
 - `npm run typecheck` — `tsc -b` over every project reference
-- `npm run build` — build every workspace that has a `build` script
+- `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
 - Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
 Before calling frontend work done: tests green, lint clean, typecheck clean, and the change
