@@ -1,13 +1,27 @@
-# Splitshot
+# QA Evidence Toolkit
 
-A/B screenshot comparison tool. See the implementation handoff doc for product spec and build order.
+A suite of QA tools (Compare, Report, Triage) in an npm-workspaces monorepo. Compare is the
+Splitshot A/B screenshot tool in `apps/desktop`. Build order: section 10 of the suite handoff
+(`~/Documents/QA Evidence Kit Suite Scoping and Implementation Handoff.pdf`); product detail for
+Compare: `~/Documents/Splitshot A B Screenshot Comparison Tool.pdf`.
 
 ## Stack
 
 Vite + React 19 + TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Konva/`react-konva` for
 the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for linting.
 
-## Project structure
+## Repo layout
+
+- `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare now, Report later);
+  Electron shell to come. Its `vite.config.ts` is also its Vitest project config.
+- `packages/*` — shared workspaces (`core`, `triage`), added as the phase plan reaches them.
+  Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative
+  path.
+- Root: `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
+  (shared compiler options), `tsconfig.json` (project references), `.oxlintrc.json` (one lint
+  config for the whole repo).
+
+## Project structure (inside `apps/desktop`)
 
 - `src/lib/` — framework-free logic (pure functions, hooks with no JSX). Fully unit tested.
 - `src/store/` — one Zustand store per concern (`imageSlots`, `layoutMode`, ...). State must
@@ -35,13 +49,15 @@ manual checks. Instead:
   with Testing Library.
 - Verify the actual canvas rendering by eye using the `run-app` skill in a real browser.
 
-## Commands
+## Commands (run from the repo root)
 
-- `npm run dev` — Vite dev server
-- `npm test` — `vitest run` (one-shot); `npm run test:watch` for watch mode
-- `npm run lint` — oxlint
-- `npx tsc -b` — typecheck
-- `npm run build` — typecheck + production build
+- `npm run dev` — Vite dev server for the desktop app
+- `npm test` — `vitest run` across all workspaces; `npm run test:watch` for watch mode;
+  `npm run coverage` for a v8 coverage report
+- `npm run lint` — oxlint over the whole repo
+- `npm run typecheck` — `tsc -b` over every project reference
+- `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
+- Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
 Before calling frontend work done: tests green, lint clean, typecheck clean, and the change
 verified in-browser via the `run-app` skill.

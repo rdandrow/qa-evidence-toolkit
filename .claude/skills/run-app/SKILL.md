@@ -1,15 +1,17 @@
 ---
 name: run-app
-description: Start the Splitshot Vite dev server and drive it in a browser to verify UI changes. Use before reporting a frontend change complete.
+description: Start the desktop app's (Compare/Splitshot) Vite dev server and drive it in a browser to verify UI changes. Use before reporting a frontend change complete.
 ---
 
-Splitshot is a browser-driven web app (Vite + React). There is no backend,
-no auth, and no desktop shell yet — the dev server is the whole app.
+The desktop app (`apps/desktop`, `@qa-evidence-toolkit/desktop`) is a browser-driven web app
+(Vite + React). There is no backend, no auth, and no Electron shell yet — the dev server is the
+whole app. Run the commands below from the repo root; `npm run dev` there delegates to the
+desktop workspace.
 
 ## Start
 
 ```bash
-npm run dev > /tmp/splitshot-dev.log 2>&1 &
+npm run dev > /tmp/qa-evidence-toolkit-dev.log 2>&1 &
 disown
 ```
 
@@ -21,7 +23,7 @@ until curl -sf http://localhost:5173 >/dev/null; do sleep 0.5; done
 
 Vite's dev server defaults to port **5173**. If that port is already in use,
 Vite will pick the next free one (5174, 5175, ...) — check
-`/tmp/splitshot-dev.log` for the actual `Local:` URL it prints rather than
+`/tmp/qa-evidence-toolkit-dev.log` for the actual `Local:` URL it prints rather than
 assuming 5173.
 
 ## Stop
@@ -72,7 +74,7 @@ retrying blindly.
    the image preview, filename, and a "Clear" button.
 4. True OS-level drag-and-drop and clipboard paste can't be driven this
    way; those paths are covered by the Vitest component tests in
-   `src/components/ImageSlot.test.tsx` instead of manual browser driving.
+   `apps/desktop/src/components/ImageSlot.test.tsx` instead of manual browser driving.
 
 ## Gotchas
 

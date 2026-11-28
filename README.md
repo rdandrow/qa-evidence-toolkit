@@ -1,20 +1,22 @@
-# Splitshot
+# QA Evidence Toolkit
 
-A macOS desktop GUI app for QA teams: paste or drop two screenshots, normalize them to the
-same size, annotate the differences, and export a single side-by-side PNG for a bug ticket.
+A suite of QA tools built around one workflow: **capture, document, diagnose**.
 
-## Stack
-
-- Vite + React + TypeScript
-- Tailwind CSS
-- Konva / react-konva for the canvas and annotations
+| Module | Status | Where |
+|---|---|---|
+| **Compare** (Splitshot): paste two screenshots, normalize, annotate, export a side-by-side PNG | In progress | `apps/desktop` |
+| **Report**: turn evidence into a redacted, Jira-ready bug report | Planned | `apps/desktop` |
+| **Triage**: find flaky tests and cluster CI failures | Planned | `packages/triage` |
 
 ## Development
 
+Requires Node.js and npm (npm workspaces).
+
 ```bash
 npm install
-npm run dev
+npm run dev        # desktop app in the browser
+npm test           # all workspaces
+npm run lint
+npm run typecheck
+npm run build
 ```
-
-The web app runs standalone in the browser during development. A desktop shell (Electron)
-will be added later as a separate package.

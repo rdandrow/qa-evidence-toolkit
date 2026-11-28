@@ -3,9 +3,12 @@ name: vite-conventions
 description: Vite best practices and design patterns for this project — env vars, asset handling, code splitting, aliases, plugin config. Use before editing vite.config.ts, adding env vars, importing assets, or adding a build/dev dependency.
 ---
 
-Splitshot's `vite.config.ts` doubles as the Vitest config (`defineConfig` from `vitest/config`,
-not plain `vite`) so the React and Tailwind plugins are shared between dev, build, and test.
-Keep it that way — don't split out a separate `vitest.config.ts`.
+`apps/desktop/vite.config.ts` doubles as the desktop app's Vitest project config
+(`defineConfig` from `vitest/config`, not plain `vite`) so the React and Tailwind plugins are
+shared between dev, build, and test. Keep it that way — don't split out a separate
+`vitest.config.ts` inside a workspace. The only `vitest.config.ts` is at the repo root, and it
+just lists the workspaces as `test.projects`; per-workspace settings (environment, setup files,
+plugins) belong in that workspace's own config, with a `test.name` so output is labeled.
 
 ## Env vars
 
@@ -34,12 +37,15 @@ Keep it that way — don't split out a separate `vitest.config.ts`.
 ## Path aliases
 
 If you introduce a path alias, declare it in both places or the two tools disagree:
-- `tsconfig.app.json` → `compilerOptions.paths`
-- `vite.config.ts` → `resolve.alias`
+- `apps/desktop/tsconfig.app.json` → `compilerOptions.paths`
+- `apps/desktop/vite.config.ts` → `resolve.alias`
+
+For code shared between workspaces, use a workspace package import
+(`@qa-evidence-toolkit/core`) rather than an alias or a relative path across packages.
 
 ## Plugin config
 
-- Current plugin order in `vite.config.ts` is `[react(), tailwindcss()]`. Keep new plugins
+- Current plugin order in `apps/desktop/vite.config.ts` is `[react(), tailwindcss()]`. Keep new plugins
   justified by a concrete need (a specific transform/feature), not added speculatively — more
   plugins mean more things that can reorder or conflict during the transform pipeline.
 - `react()` enables Fast Refresh. Don't export non-component values (hooks, constants, pure
@@ -49,6 +55,6 @@ If you introduce a path alias, declare it in both places or the two tools disagr
 ## Testing
 
 Vitest runs through the same Vite pipeline (`environment: 'jsdom'`, `setupFiles:
-['./src/test/setup.ts']` in `vite.config.ts`). There is no `canvas` package installed, so
+['./src/test/setup.ts']` in `apps/desktop/vite.config.ts`). There is no `canvas` package installed, so
 anything that needs a real `<canvas>` 2D context (Konva's `Stage`) cannot mount under this
 setup — see the Konva/canvas exception in the project `CLAUDE.md`.
