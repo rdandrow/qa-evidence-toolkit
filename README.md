@@ -1,5 +1,7 @@
 # QA Evidence Toolkit
 
+[![CI](https://github.com/rdandrow/qa-evidence-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/rdandrow/qa-evidence-toolkit/actions/workflows/ci.yml)
+
 A suite of QA tools built around one workflow: **capture, document, diagnose**.
 
 | Module | Status | Where |
@@ -10,7 +12,7 @@ A suite of QA tools built around one workflow: **capture, document, diagnose**.
 
 ## Development
 
-Requires Node.js and npm (npm workspaces).
+Requires Node.js (version in `.nvmrc`) and npm (npm workspaces).
 
 ```bash
 npm install

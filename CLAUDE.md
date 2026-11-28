@@ -59,6 +59,11 @@ manual checks. Instead:
 - `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
 - Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
+CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, and build on
+every pull request and on pushes to `main`, using the Node version in `.nvmrc`. Coverage is
+uploaded as an artifact; it's a guide, not a gate. Keep CI green: run the same commands locally
+before pushing.
+
 Before calling frontend work done: tests green, lint clean, typecheck clean, and the change
 verified in-browser via the `run-app` skill.
 
