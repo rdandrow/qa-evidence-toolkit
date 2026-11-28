@@ -1,6 +1,6 @@
-# Splitshot
+# Splitshot (Compare) — `@qa-evidence-toolkit/desktop`
 
-A macOS desktop GUI app for QA teams: paste or drop two screenshots, normalize them to the
+The Compare module of the QA Evidence Toolkit. A macOS desktop GUI app for QA teams: paste or drop two screenshots, normalize them to the
 same size, annotate the differences, and export a single side-by-side PNG for a bug ticket.
 
 ## Stack
@@ -11,10 +11,12 @@ same size, annotate the differences, and export a single side-by-side PNG for a 
 
 ## Development
 
+Run from the repo root (npm workspaces hoist dependencies there):
+
 ```bash
 npm install
 npm run dev
 ```
 
-The web app runs standalone in the browser during development. A desktop shell (Electron)
-will be added later as a separate package.
+The web app runs standalone in the browser during development. The Electron shell will be added
+to this workspace later.
