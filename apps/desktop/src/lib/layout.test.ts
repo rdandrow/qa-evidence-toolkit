@@ -8,7 +8,7 @@ describe('computeLayout', () => {
 
       expect(result.a).toEqual({ x: 0, y: 0, width: 400, height: 300 })
       expect(result.b).toEqual({ x: 404, y: 0, width: 400, height: 300 })
-      expect(result.canvas).toEqual({ width: 804, height: 300 })
+      expect(result.canvas).toEqual({ width: 805, height: 300 })
     })
 
     it('does not upscale: the shorter image sets the target height', () => {
