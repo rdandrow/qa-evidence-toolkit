@@ -10,7 +10,7 @@
 2. **Report:** turn the annotated image plus logs and environment details into a clean, redacted, Jira-ready bug report.
 3. **Triage:** read CI test results, find flaky tests, cluster failures by cause, and feed a prefilled bug draft back into Report.
 
-**Current status:** Compare's first three build steps (scaffold, image intake, resize and layout) and Phase 0 steps 1 and 2 (monorepo conversion, CI) are done. Phase 0 step 3 (`packages/core`) is next. Section 5 describes exactly what exists, and section 10 marks progress. Everything else in this document is not built yet.
+**Current status:** Compare's first three build steps (scaffold, image intake, resize and layout) and Phase 0 steps 1 and 2 (monorepo conversion, CI) are done, and the license is MIT. Phase 0 step 3 (`packages/core`) is next. Section 5 describes exactly what exists, and section 10 marks progress. Everything else in this document is not built yet.
 
 **Working principles**
 
@@ -55,6 +55,7 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | Development method | TDD with Vitest and Testing Library, plus Playwright for end-to-end checks |
 | Code hosting | GitHub: the existing repo, renamed from `rdandrow/splitshot` to `rdandrow/qa-evidence-toolkit` (GitHub redirects the old name) |
 | Suite name | **QA Evidence Toolkit**. Packages use the `@qa-evidence-toolkit/*` scope |
+| License | MIT (`LICENSE`, added November 29, 2026) |
 | Existing repo | Keep it and convert in place rather than rebuilding; this preserves the test-first commit and pull request history and the conventions in `CLAUDE.md` |
 | Evidence handling | All exports and AI calls go through a shared, deterministic redaction step |
 
@@ -62,7 +63,6 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 
 | Item | Default until answered |
 | --- | --- |
-| License | **Not chosen, and the repo is already public.** With no license, all rights are reserved by default, so others can read the code but not reuse it. Proposed: MIT. This blocks finishing Phase 0 step 4 |
 | Jira and GitHub integration | Copy-to-clipboard only in v1 |
 | First triage input formats | JUnit XML and Playwright JSON |
 | AI provider | Claude API by default behind a provider interface; confirm current model names in the Anthropic docs |
@@ -87,7 +87,7 @@ Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and th
 
 ### 5.2 What does not exist yet
 
-`packages/core` (the evidence model, Phase 0 step 3), annotation tools, undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, `packages/triage`, and a license.
+`packages/core` (the evidence model, Phase 0 step 3), annotation tools, undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -211,7 +211,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 1. ✅ **Done (#3).** **Convert to npm workspaces** in a dedicated pull request using `git mv`, moving the app to `apps/desktop` and keeping history, tests, and conventions intact. *Done when:* every existing test, lint, typecheck, and build command passes from the root and the app still runs.
 2. ✅ **Done (#4).** **Add CI** (GitHub Actions: install, lint, typecheck, test, build) at the root. *Done when:* a pull request shows green checks.
 3. ⏭️ **Next.** **Create `packages/core`** with a minimal, versioned evidence model (the `Finding` type and validation), written test-first and imported by the desktop app through its workspace name. *Done when:* a core test passes and the desktop app imports a core type.
-4. 🟡 **Partly done.** **Name the suite, decide the license, and update the docs.** Done: the suite is named (QA Evidence Toolkit), the repo is renamed, and the root `README.md` and `CLAUDE.md` describe the monorepo. **Still to do:** choose the license (section 4) and add short per-package notes. *Done when:* a `LICENSE` file is committed, and the docs describe the monorepo, the suite, and each package.
+4. 🟡 **Partly done.** **Name the suite, decide the license, and update the docs.** Done: the suite is named (QA Evidence Toolkit), the repo is renamed, the root `README.md` and `CLAUDE.md` describe the monorepo, and the license is MIT. **Still to do:** short per-package notes. *Done when:* a `LICENSE` file is committed, and the docs describe the monorepo, the suite, and each package.
 
 **Phase 1: finish the Compare MVP (in `apps/desktop`)**
 
@@ -259,7 +259,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 - **Portfolio phase:** clone and run from source. Document prerequisites and a single start command.
 - **Later:** package the desktop app with an Electron packaging tool into a macOS disk image; this needs Apple Developer signing and notarization (a paid Apple Developer account) to avoid Gatekeeper warnings, and an auto-update decision. Do not start this until the owner wants real-team distribution.
 - **Triage CLI:** runnable with `npx`-style invocation from the repo first; consider publishing later (an owner decision).
-- **License:** the repo is already public without one (see section 4). Choose one now.
+- **License:** MIT (see section 3).
 
 ## 13. Risks and things to verify
 
