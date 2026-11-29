@@ -27,15 +27,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # Guides are public Markdown in docs/implementation-guides/. A PDF in the repo root is
-      # usually a private original dropped there by mistake, so fail if one is tracked.
+      # Guides are public Markdown in docs/implementation-guides/. A PDF anywhere in the repo is
+      # usually a private original added by mistake, so fail if one is tracked.
       - name: No stray documents tracked
         run: |
           # Capture first so a failing `git ls-files` fails the step instead of passing silently.
-          files=$(git ls-files -- ':(glob,icase)*.pdf') || exit 1
+          # ':(icase)*.pdf' without glob magic matches at any depth, in any letter case.
+          files=$(git ls-files -- ':(icase)*.pdf') || exit 1
           if [ -n "$files" ]; then
             printf '%s\n' "$files"
-            echo "::error::Don't commit PDFs in the repo root; add guides to docs/implementation-guides/ as Markdown"
+            echo "::error::Don't commit PDFs; add guides to docs/implementation-guides/ as Markdown (see .gitignore)"
             exit 1
           fi
 

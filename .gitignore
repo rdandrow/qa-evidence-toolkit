@@ -25,7 +25,9 @@ coverage
 *.sln
 *.sw?
 
-# Stray documents dropped in the repo root (any letter case) and personal notes. Guides
-# belong in docs/implementation-guides/, as Markdown. CI fails if a root PDF is tracked.
-/*.[pP][dD][fF]
+# PDFs anywhere (any letter case): usually a private original dropped in by mistake. Guides
+# belong in docs/implementation-guides/ as Markdown. CI fails if any PDF is tracked. To
+# commit one on purpose, add a `!path/to/file.pdf` line here and to the CI allowlist.
+*.[pP][dD][fF]
+# Personal, machine-specific notes for Claude.
 CLAUDE.local.md

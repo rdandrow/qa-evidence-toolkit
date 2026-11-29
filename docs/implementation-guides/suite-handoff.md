@@ -71,15 +71,15 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 
 ## 5. Current state of the repo
 
-Snapshot taken from `main` on November 29, 2026. Check for newer commits before relying on it.
+Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and these guides), which lands together with this section. Check for newer commits before relying on it.
 
 ### 5.1 What exists
 
 - **Monorepo (Phase 0 step 1, #3):** npm workspaces (`apps/*`, `packages/*`). The app lives in `apps/desktop` (`@qa-evidence-toolkit/desktop`), moved with `git mv` so history is intact. At the root: `tsconfig.base.json` with project references, one `.oxlintrc.json`, and a `vitest.config.ts` that lists every workspace as a Vitest project. `packages/` doesn't exist yet.
-- **CI (Phase 0 step 2, #4):** `.github/workflows/ci.yml` runs on pull requests and pushes to `main`: install, lint, typecheck, test with coverage (uploaded as an artifact, a guide and not a gate), and build. Actions are pinned to commit SHAs. There's no branch protection on `main` yet.
+- **CI (Phase 0 step 2, #4):** `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It fails first if any PDF is tracked ("No stray documents tracked", added in #6), then runs install, lint, typecheck, test with coverage (uploaded as an artifact, a guide and not a gate), and build. Actions are pinned to commit SHAs. There's no branch protection on `main` yet.
 - **Scaffold and tooling:** Vite 8, React 19, TypeScript 7, Tailwind CSS v4 (via `@tailwindcss/vite`), Konva 10 with `react-konva`, Zustand 5, Vitest 5 with Testing Library and jsdom, `@vitest/coverage-v8`, and oxlint.
 - **Image intake (#1):** two image slots (labeled Expected and Actual) accepting clipboard paste, drag-and-drop, and file selection, with helper logic in `apps/desktop/src/lib` (`clipboard`, `dragDrop`, `image`, `useHtmlImage`).
-- **Resize and layout (#2):** a pure `computeLayout` function (`apps/desktop/src/lib/layout.ts`) with four normalization modes (match height, match width, fit with letterboxing, stretch), an adjustable gap, and unit tests. A `ComparisonView` has a normalization selector and a thin `ComparisonCanvas` wrapper that renders the result in Konva.
+- **Resize and layout (#2):** a pure `computeLayout` function (`apps/desktop/src/lib/layout.ts`) with four normalization modes (match height, match width, fit with letterboxing, stretch), an optional `gap` parameter (default 4 px, with no UI control yet), and unit tests. A `ComparisonView` has a normalization selector and a thin `ComparisonCanvas` wrapper that renders the result in Konva.
 - **State:** Zustand stores `imageSlots` and `layoutMode` in `apps/desktop/src/store`, kept plain and serializable.
 - **Tests:** unit and component tests next to the code (about 1,050 lines of source and tests in total), written test-first.
 - **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. One local skill remains: `vite-conventions`, for Vite changes. These guides live in `docs/implementation-guides/`.
@@ -116,7 +116,7 @@ The repo is an npm-workspaces monorepo (converted in Phase 0 step 1, #3, using `
 ```text
 repo/
   apps/
-    desktop/          Electron shell and React UI (Compare and Report modules); current src moves here
+    desktop/          Electron shell and React UI (Compare and Report modules); the app moved here in #3
   packages/
     core/             evidence model, redaction engine, exporters, report templates, AI provider interface
     triage/           CLI and dashboard for CI test results
@@ -211,7 +211,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 1. ✅ **Done (#3).** **Convert to npm workspaces** in a dedicated pull request using `git mv`, moving the app to `apps/desktop` and keeping history, tests, and conventions intact. *Done when:* every existing test, lint, typecheck, and build command passes from the root and the app still runs.
 2. ✅ **Done (#4).** **Add CI** (GitHub Actions: install, lint, typecheck, test, build) at the root. *Done when:* a pull request shows green checks.
 3. ⏭️ **Next.** **Create `packages/core`** with a minimal, versioned evidence model (the `Finding` type and validation), written test-first and imported by the desktop app through its workspace name. *Done when:* a core test passes and the desktop app imports a core type.
-4. 🟡 **Partly done.** The suite is named (QA Evidence Toolkit), the repo is renamed, and the root `README.md` and `CLAUDE.md` describe the monorepo. Still to do: the **license** (section 4) and per-package notes. **Name the suite, decide the license, and update the docs:** root `README.md`, root `CLAUDE.md`, and short per-package notes. *Done when:* the docs describe the monorepo and the suite.
+4. 🟡 **Partly done.** **Name the suite, decide the license, and update the docs.** Done: the suite is named (QA Evidence Toolkit), the repo is renamed, and the root `README.md` and `CLAUDE.md` describe the monorepo. **Still to do:** choose the license (section 4) and add short per-package notes. *Done when:* a `LICENSE` file is committed, and the docs describe the monorepo, the suite, and each package.
 
 **Phase 1: finish the Compare MVP (in `apps/desktop`)**
 
