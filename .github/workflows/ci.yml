@@ -27,12 +27,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # The repo-root PDFs are private planning documents (see .gitignore). Fail if one was
-      # ever force-added, because this repo is public.
+      # docs/implementation-guides/ holds private handoffs and specs (see .gitignore). Fail if
+      # anything other than its README was ever force-added, because this repo is public.
       - name: No private documents tracked
         run: |
-          if git ls-files -- ':(glob)*.pdf' | grep .; then
-            echo "::error::Private PDFs in the repo root must never be committed (see .gitignore)"
+          if git ls-files -- docs/implementation-guides | grep -vx 'docs/implementation-guides/README.md'; then
+            echo "::error::Files in docs/implementation-guides/ must never be committed (see .gitignore)"
             exit 1
           fi
 

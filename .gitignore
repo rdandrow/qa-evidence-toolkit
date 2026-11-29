@@ -25,6 +25,7 @@ coverage
 *.sln
 *.sw?
 
-# Private planning documents kept in the repo root, never committed. The repo is public.
-# CI fails if one is ever force-added. Root only, so PDFs elsewhere aren't affected.
-/*.pdf
+# Private implementation guides (handoffs, specs), never committed. The repo is public.
+# Only the folder's README is tracked. CI fails if anything else in it is ever force-added.
+/docs/implementation-guides/*
+!/docs/implementation-guides/README.md

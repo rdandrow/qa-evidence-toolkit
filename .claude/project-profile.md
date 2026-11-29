@@ -65,8 +65,10 @@ server is the whole app.
 
 ## Plan
 
-- **Source of work:** two private PDFs in the repo root. They're gitignored (`/*.pdf`)
-  and **must never be committed**: the repo is public, and CI fails if one is tracked.
+- **Source of work:** private guides in `docs/implementation-guides/`. The folder is
+  gitignored except its README, and its contents **must never be committed**: the repo is
+  public, and CI fails if anything else there is tracked. New handoffs and specs go there
+  too.
   - `QA Evidence Kit Suite Scoping and Implementation Handoff.pdf`: the suite handoff.
     Section 10 is the build order, and section 11 the testing approach.
   - `Splitshot A B Screenshot Comparison Tool.pdf`: the Compare product spec.
