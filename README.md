@@ -22,3 +22,7 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+## License
+
+[MIT](LICENSE)
