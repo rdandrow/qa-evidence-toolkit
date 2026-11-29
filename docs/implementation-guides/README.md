@@ -11,3 +11,7 @@ guides aren't present, so ask the repo owner for them.
 
 To add a guide, drop the file in this folder and list it in the profile's Plan
 section. Don't `git add -f` it.
+
+Never write extracted text, notes, or copies of a guide anywhere else in the repo.
+Use the session's scratchpad (outside the repo), or this folder. The CI guard only
+checks what's tracked after a push, so once a guide is committed, it's in history.

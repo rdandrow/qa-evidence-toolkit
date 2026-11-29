@@ -77,7 +77,7 @@ server is the whole app.
   sessions don't have them. If they're missing, ask the user, and don't guess the next
   step from PR titles alone. To read one, use macOS PDFKit (no poppler on this
   machine):
-  `osascript -l JavaScript -e 'ObjC.import("PDFKit"); $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath("<abs path>")).string.js' > "$SCRATCH/doc.txt"`
+  `osascript -l JavaScript -e 'ObjC.import("PDFKit"); $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath("<abs path>")).string.js' > <scratchpad>/doc.txt`
 - **Picking the next item:** `git log --oneline -15` and `gh pr list --state all`. From #3
   on, PR titles name the "Phase N, step M" they implemented. #1 and #2 (image intake,
   resize and layout) came before that convention. Check their bodies against section 10

@@ -31,8 +31,12 @@ jobs:
       # anything other than its README was ever force-added, because this repo is public.
       - name: No private documents tracked
         run: |
-          if git ls-files -- docs/implementation-guides | grep -vx 'docs/implementation-guides/README.md'; then
-            echo "::error::Files in docs/implementation-guides/ must never be committed (see .gitignore)"
+          # Capture first so a failing `git ls-files` fails the step instead of passing silently.
+          files=$(git ls-files -- docs/implementation-guides ':(glob,icase)*.pdf') || exit 1
+          leaked=$(printf '%s\n' "$files" | grep -vx 'docs/implementation-guides/README.md' | grep . || true)
+          if [ -n "$leaked" ]; then
+            printf '%s\n' "$leaked"
+            echo "::error::Private guides must never be committed (see .gitignore and docs/implementation-guides/README.md)"
             exit 1
           fi
 
