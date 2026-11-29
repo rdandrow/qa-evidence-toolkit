@@ -65,9 +65,17 @@ server is the whole app.
 
 ## Plan
 
-- **Source of work:** section 10 (build order) of the suite handoff, plus the product
-  spec for Compare. Both are PDFs outside the repo. Their local paths are in the
-  gitignored `CLAUDE.local.md` (ask the user if it's missing).
+- **Source of work:** two private PDFs in the repo root. They're gitignored (`/*.pdf`)
+  and **must never be committed**: the repo is public, and CI fails if one is tracked.
+  - `QA Evidence Kit Suite Scoping and Implementation Handoff.pdf`: the suite handoff.
+    Section 10 is the build order, and section 11 the testing approach.
+  - `Splitshot A B Screenshot Comparison Tool.pdf`: the Compare product spec.
+
+  They exist only in the author's main checkout. Fresh clones, worktrees, CI, and cloud
+  sessions don't have them. If they're missing, ask the user, and don't guess the next
+  step from PR titles alone. To read one, use macOS PDFKit (no poppler on this
+  machine):
+  `osascript -l JavaScript -e 'ObjC.import("PDFKit"); $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath("<abs path>")).string.js' > "$SCRATCH/doc.txt"`
 - **Picking the next item:** `git log --oneline -15` and `gh pr list --state all`. From #3
   on, PR titles name the "Phase N, step M" they implemented. #1 and #2 (image intake,
   resize and layout) came before that convention. Check their bodies against section 10

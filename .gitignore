@@ -25,5 +25,6 @@ coverage
 *.sln
 *.sw?
 
-# Personal, machine-specific notes for Claude (document paths)
-CLAUDE.local.md
+# Private planning documents kept in the repo root, never committed. The repo is public.
+# CI fails if one is ever force-added. Root only, so PDFs elsewhere aren't affected.
+/*.pdf

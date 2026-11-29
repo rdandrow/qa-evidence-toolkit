@@ -3,9 +3,9 @@
 A suite of QA tools (Compare, Report, Triage) in an npm-workspaces monorepo. Compare is the
 Splitshot A/B screenshot tool in `apps/desktop`. Build order: section 10 of the suite handoff
 ("QA Evidence Kit Suite Scoping and Implementation Handoff"). Product detail for Compare: the
-"Splitshot A B Screenshot Comparison Tool" spec. Both are PDFs outside the repo. Their local
-paths are in the gitignored `CLAUDE.local.md`. If that file is missing, ask the user where the
-documents are.
+"Splitshot A B Screenshot Comparison Tool" spec. Both are private PDFs in the repo root,
+gitignored and never committed. File names, and what to do if they're missing, are in
+`.claude/project-profile.md` → Plan.
 
 ## Skills: load before acting
 
