@@ -132,15 +132,25 @@ server is the whole app.
   job: `npm ci`, lint, typecheck, `npm run coverage`, build. It uploads the `coverage`
   artifact (14 days) even when tests fail. PR runs cancel superseded runs; each push to
   `main` gets its own group.
-- **Required checks:** `Lint, typecheck, test, build` (the job name). There's no ruleset
-  on `main` yet; branch protection is an open follow-up from the CI PR.
+- **Required checks:** `Lint, typecheck, test, build` (the job name), required by the
+  `main` ruleset along with a PR, and the branch must be up to date. Renaming the job
+  drops it from the ruleset, so rename both together. Checkout uses
+  `persist-credentials: false`.
 - **Lighthouse / perf budgets:** n/a
 
 ## Dependencies
 
 - **Package managers / lockfiles:** npm workspaces, one root `package-lock.json`. Use
   `npm ci`. Add a dependency to the workspace that uses it (`-w <workspace>`).
-- **Upgrade policy:** no Dependabot config yet
+- **Upgrade policy:** Dependabot monthly (`.github/dependabot.yml`), with GitHub Actions
+  minor/patch grouped and npm minor/patch grouped (one root lockfile covers every
+  workspace). Majors come as separate PRs, and so does **TypeScript**, whose minors can
+  change type-checking. Dependabot's default limit of 5 open PRs per ecosystem applies.
+  Every Dependabot PR goes through `kit-ci:dependency-upgrades` before merge, with its
+  triage posted on the PR. Merging one leaves the others stale under the up-to-date rule,
+  so comment `@dependabot rebase` on each. A merge queue would avoid that, but it needs a
+  repo owned by a GitHub organization. The Node version (`.nvmrc`) isn't managed by
+  Dependabot; bump it by hand.
 - **Held packages:** none
 - **Tooling traps:** a Vite config change can affect both dev and test, because the
   workspace `vite.config.ts` is shared. Run `npm test` after any change to it.

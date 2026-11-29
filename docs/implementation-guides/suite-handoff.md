@@ -71,12 +71,12 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 
 ## 5. Current state of the repo
 
-Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and these guides) and #7 (the MIT license). Check for newer commits before relying on it.
+Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and these guides), #7 (the MIT license), and the CI hardening that followed (token, Dependabot, and the `main` ruleset). Check for newer commits before relying on it.
 
 ### 5.1 What exists
 
 - **Monorepo (Phase 0 step 1, #3):** npm workspaces (`apps/*`, `packages/*`). The app lives in `apps/desktop` (`@qa-evidence-toolkit/desktop`), moved with `git mv` so history is intact. At the root: `tsconfig.base.json` with project references, one `.oxlintrc.json`, and a `vitest.config.ts` that lists every workspace as a Vitest project. `packages/` doesn't exist yet.
-- **CI (Phase 0 step 2, #4):** `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It fails first if any PDF is tracked ("No stray documents tracked", added in #6), then runs install, lint, typecheck, test with coverage (uploaded as an artifact, a guide and not a gate), and build. Actions are pinned to commit SHAs. There's no branch protection on `main` yet.
+- **CI (Phase 0 step 2, #4):** `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It fails first if any PDF is tracked ("No stray documents tracked", added in #6), then runs install, lint, typecheck, test with coverage (uploaded as an artifact, a guide and not a gate), and build. Actions are pinned to commit SHAs, and checkout doesn't persist the token. A ruleset on `main` requires a pull request and the `Lint, typecheck, test, build` check, with the branch up to date. Dependabot runs monthly.
 - **Scaffold and tooling:** Vite 8, React 19, TypeScript 7, Tailwind CSS v4 (via `@tailwindcss/vite`), Konva 10 with `react-konva`, Zustand 5, Vitest 5 with Testing Library and jsdom, `@vitest/coverage-v8`, and oxlint.
 - **Image intake (#1):** two image slots (labeled Expected and Actual) accepting clipboard paste, drag-and-drop, and file selection, with helper logic in `apps/desktop/src/lib` (`clipboard`, `dragDrop`, `image`, `useHtmlImage`).
 - **Resize and layout (#2):** a pure `computeLayout` function (`apps/desktop/src/lib/layout.ts`) with four normalization modes (match height, match width, fit with letterboxing, stretch), an optional `gap` parameter (default 4 px, with no UI control yet), and unit tests. A `ComparisonView` has a normalization selector and a thin `ComparisonCanvas` wrapper that renders the result in Konva.
