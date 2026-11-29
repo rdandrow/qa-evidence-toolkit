@@ -1,0 +1,135 @@
+# Project profile
+
+<!--
+Read by agent-skills-kit skills (kit-dev, kit-testing, kit-browser, kit-ci).
+Facts about THIS repo only. The workflows live in the kit; Vite rules live in the
+`vite-conventions` skill and the testing exceptions in CLAUDE.md.
+This repo is public: no secrets or personal paths here.
+-->
+
+## Stack
+
+npm-workspaces monorepo (`apps/*`, `packages/*`) for a suite of QA tools: Compare, Report,
+and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) is the Compare UI: Vite 8,
+React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `react-konva`,
+and Zustand. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
+from `.nvmrc` (26). There's no backend, no auth, and no Electron shell yet. The Vite dev
+server is the whole app.
+
+## Run
+
+- **Start:** `npm run dev` from the repo root, with the Bash tool's `run_in_background`.
+  It delegates to the desktop workspace (`vite`) and stays in the foreground, so it
+  needs to run in the background.
+- **Ready check:** `curl -sf -o /dev/null -w '%{http_code}\n' http://localhost:5173/`
+- **Port:** **5173**. If it's taken, Vite moves to 5174, 5175, and so on. The real URL is
+  the `Local:` line in the log.
+- **Status / stop:** stop the background task you started. That also stopped the `vite`
+  child in testing (2026-11-29). `npm run dev` forks `vite`, so if the port is still
+  bound afterwards, and you confirmed 5173 was free before starting, run
+  `lsof -ti:5173 -sTCP:LISTEN | xargs -r kill`.
+- **Services:** n/a
+- **Production build:** `npm run build`, which runs `tsc -b` and then each workspace's
+  `build`. This is the only build step that type-checks. Vite's own build doesn't.
+- **Quirks:** the first boot after a `package.json` change re-optimizes dependencies and
+  logs an extra line before `VITE vX ready`. That's not a failure.
+
+## Test
+
+- **Baseline (all gates):** `npm run lint && npm run typecheck && npm test && npm run build`
+  (the same steps CI runs).
+- **Unit / one test:** `npm test` (`vitest run` across all workspaces, through the root
+  `vitest.config.ts` `test.projects`). For one file, `npx vitest run apps/desktop/src/<path>`;
+  for one workspace, `npm test -w @qa-evidence-toolkit/desktop`.
+- **E2E:** n/a, no Playwright suite yet. Rendering fidelity is checked by eye (Browser
+  below).
+- **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
+  `npm run lint` (oxlint, one `.oxlintrc.json` for the repo). There's no formatter
+  script.
+- **Generated code:** n/a
+- **Mutation testing:** manual only (`kit-testing:review-tests`).
+- **Test locations:** tests sit next to the code (`*.test.ts(x)`). Logic in
+  `apps/desktop/src/lib` and `src/store` is fully unit-tested. The jsdom setup is in
+  `apps/desktop/src/test/setup.ts`, and each workspace's `vite.config.ts` is also its
+  Vitest config. **Konva exception:** jsdom has no canvas backend, so a real `<Stage>`
+  can't mount. Keep Konva components thin and mock them in parent tests (see
+  CLAUDE.md). Don't add `canvas` / `@napi-rs/canvas`.
+- **Coverage:** `npm run coverage` writes v8 coverage to `coverage/`. It's a guide, not a
+  gate (suite handoff, section 11).
+
+## Plan
+
+- **Source of work:** section 10 (build order) of the suite handoff, plus the product
+  spec for Compare. Their local paths are in `CLAUDE.md`.
+- **Picking the next item:** `git log --oneline -15` and `gh pr list --state all`. PR
+  titles name the "Phase N, step M" they implemented.
+- **Done when:** each step's "done when" in section 10.
+- **Conventions skill:** `vite-conventions` (config, env vars, assets, aliases, plugins),
+  plus the TDD and Konva rules in `CLAUDE.md`.
+
+## Branching
+
+- **Base branch:** `main`. A `develop` branch also exists on the remote but isn't the
+  base.
+- **Branch names:** `feature/<slug>` for features, `chore/<slug>` for tooling and setup.
+- **Merge method:** merge commits
+- **Stacked PRs:** allowed. Say so in the PR.
+- **PR body:** Summary, **Done when (section 10, step N)**, Test plan, and **Follow-up
+  for you**, for anything that needs the user, such as repo settings.
+
+## Browser
+
+- **Harness:** no Playwright harness. Use the browser MCP tools: `openBrowserPage` (reuse
+  an open page for the host), `readPage` (accessibility snapshot; prefer it for element
+  refs), `screenshotPage` (a blank frame means it didn't render), and `clickElement` /
+  `typeInPage` / `dragElement`. `runPlaywrightCode` is the escape hatch. Reach
+  `document` / `window` only through `page.evaluate(...)`.
+- **URLs / accounts:** `http://localhost:5173/`, one page, no logins. Representative
+  check:
+  1. Both slots render, with the headings "Expected" and "Actual", each with a "Paste,
+     drop, or choose a screenshot" prompt and a "Choose file" button.
+  2. `setInputFiles` a real image onto a slot's hidden input
+     (`[aria-label="Choose file for Expected"]` or `... Actual"]`).
+  3. That slot shows the preview, the filename, and a "Clear" button.
+- **Viewports / themes:** desktop, for now
+- **Stale-build guard:** n/a. The dev server reflects the working tree.
+- **PR screenshots:** n/a so far. If needed, use the kit's `publish-shots.sh`. The repo is
+  public, so only use non-sensitive sample images.
+- **Tool quirks:**
+  - The file inputs are visually hidden (`sr-only`) behind the "Choose file" button,
+    so clicking the button can't pick a file remotely. Use `runPlaywrightCode` with
+    `setInputFiles` on the hidden input.
+  - OS-level drag-and-drop and clipboard paste can't be driven. Those paths are covered
+    by `ImageSlot.test.tsx`.
+  - The first use of these tools in a session needs a permission prompt. "Permission
+    request aborted" means it wasn't approved, so ask; don't retry.
+
+## CI
+
+- **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with one
+  job: `npm ci`, lint, typecheck, `npm run coverage`, build. It uploads the `coverage`
+  artifact (14 days) even when tests fail. PR runs cancel superseded runs; each push to
+  `main` gets its own group.
+- **Required checks:** `Lint, typecheck, test, build` (the job name). There's no ruleset
+  on `main` yet; branch protection is an open follow-up from the CI PR.
+- **Lighthouse / perf budgets:** n/a
+
+## Dependencies
+
+- **Package managers / lockfiles:** npm workspaces, one root `package-lock.json`. Use
+  `npm ci`. Add a dependency to the workspace that uses it (`-w <workspace>`).
+- **Upgrade policy:** no Dependabot config yet
+- **Held packages:** none
+- **Tooling traps:** a Vite config change can affect both dev and test, because the
+  workspace `vite.config.ts` is shared. Run `npm test` after any change to it.
+
+## Kit candidates
+
+- 2026-11-29 (kit-dev:run-locally): the ready-check `for i in $(seq 120); do curl …; done`
+  is a compound command, so sessions with strict permissions block it or prompt for it.
+  `curl --retry 60 --retry-delay 1 --retry-connrefused -sf -o /dev/null -w '%{http_code}' <url>`
+  does the same in one command. Evidence: headless run-locally test while adopting the
+  kit.
+- 2026-11-29 (kit-dev:run-locally): step 1's `lsof … -sTCP:LISTEN` exits 1 when the port
+  is free, which is the good outcome, but the harness shows it as an error. Say so in
+  the skill, or use `lsof … || echo free`. Evidence: same run.

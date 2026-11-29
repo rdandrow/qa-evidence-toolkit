@@ -5,6 +5,21 @@ Splitshot A/B screenshot tool in `apps/desktop`. Build order: section 10 of the 
 (`~/Documents/QA Evidence Kit Suite Scoping and Implementation Handoff.pdf`); product detail for
 Compare: `~/Documents/Splitshot A B Screenshot Comparison Tool.pdf`.
 
+## Skills: load before acting
+
+Shared workflows come from the [agent-skills-kit](https://github.com/rdandrow/agent-skills-kit)
+plugins (enabled in `.claude/settings.json`). This repo's facts for them (commands, port,
+plan source, PR body, CI) live in `.claude/project-profile.md`.
+
+- `kit-dev:work-step`: the next step of the suite handoff's section 10 build order, a fix, or a feature.
+- `kit-dev:run-locally`: start the desktop app's dev server, confirm it's serving, and stop it.
+- `kit-browser:browser-check`: drive the app in a browser to verify UI and canvas changes.
+- `kit-testing:review-tests`: after `/code-review`, on any branch that changes tests.
+- `kit-ci:ci-github-actions` / `kit-ci:watch-pr-ci`: CI changes, and watching PR checks.
+- `kit-ci:dependency-upgrades`: dependency PRs and audit fixes.
+- `kit-dev:wrap-up`: end of a session: clean up, record lessons, hand off.
+- `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
+
 ## Stack
 
 Vite + React 19 + TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Konva/`react-konva` for
@@ -47,7 +62,8 @@ manual checks. Instead:
 - Test a component that *wraps* a Konva component by mocking the child
   (`vi.mock('./ComparisonCanvas', ...)`) so plain-DOM siblings (selects, labels) stay testable
   with Testing Library.
-- Verify the actual canvas rendering by eye using the `run-app` skill in a real browser.
+- Verify the actual canvas rendering by eye in a real browser (`kit-dev:run-locally`, then
+  `kit-browser:browser-check`).
 
 ## Commands (run from the repo root)
 
@@ -65,7 +81,7 @@ uploaded as an artifact; it's a guide, not a gate. Keep CI green: run the same c
 before pushing.
 
 Before calling frontend work done: tests green, lint clean, typecheck clean, and the change
-verified in-browser via the `run-app` skill.
+verified in-browser (`kit-dev:run-locally` + `kit-browser:browser-check`).
 
 ## Vite conventions
 
