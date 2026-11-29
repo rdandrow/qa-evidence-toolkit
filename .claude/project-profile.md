@@ -66,7 +66,8 @@ server is the whole app.
 ## Plan
 
 - **Source of work:** section 10 (build order) of the suite handoff, plus the product
-  spec for Compare. Their local paths are in `CLAUDE.md`.
+  spec for Compare. Both are PDFs outside the repo. Their local paths are in the
+  gitignored `CLAUDE.local.md` (ask the user if it's missing).
 - **Picking the next item:** `git log --oneline -15` and `gh pr list --state all`. From #3
   on, PR titles name the "Phase N, step M" they implemented. #1 and #2 (image intake,
   resize and layout) came before that convention. Check their bodies against section 10
