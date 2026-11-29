@@ -1,17 +1,13 @@
-# Implementation guides (private)
+# Implementation guides
 
-This folder holds the private planning documents for this repo: implementation
-handoffs, product specs, and similar guides. **Only this README is committed.**
-Everything else here is gitignored, and CI fails if a file in this folder other
-than this README is ever tracked. The repository is public.
+The planning documents this repo is built from. Agents read them through
+`.claude/project-profile.md` → **Plan**.
 
-Agents read the guides from here. `.claude/project-profile.md` → **Plan** lists
-what each guide covers. In a fresh clone, a worktree, CI, or a cloud session the
-guides aren't present, so ask the repo owner for them.
+| Guide | What it covers |
+| --- | --- |
+| [`suite-handoff.md`](suite-handoff.md) | The suite: goals, decisions, current state (§5), architecture, module specs, AI policy, the phase plan with progress (§10), and the test strategy (§11). Start here. |
+| [`compare-spec.md`](compare-spec.md) | The original Compare (Splitshot) product spec: features, acceptance criteria, and risks. Where it differs from the suite handoff, the handoff wins. |
 
-To add a guide, drop the file in this folder and list it in the profile's Plan
-section. Don't `git add -f` it.
-
-Never write extracted text, notes, or copies of a guide anywhere else in the repo.
-Use the session's scratchpad (outside the repo), or this folder. The CI guard only
-checks what's tracked after a push, so once a guide is committed, it's in history.
+Keep them current. When a phase step lands, mark it in `suite-handoff.md` §10 and
+update §5 in the same pull request. Add new guides here as Markdown, never as PDFs
+in the repo root, which CI rejects.

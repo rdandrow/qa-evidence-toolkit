@@ -25,10 +25,7 @@ coverage
 *.sln
 *.sw?
 
-# Private implementation guides (handoffs, specs), never committed. The repo is public.
-# Only the folder's README is tracked. CI fails if anything else in it is ever force-added.
-/docs/implementation-guides/*
-!/docs/implementation-guides/README.md
-# Belt and braces: a guide dropped in the repo root (any letter case), and personal notes.
+# Stray documents dropped in the repo root (any letter case) and personal notes. Guides
+# belong in docs/implementation-guides/, as Markdown. CI fails if a root PDF is tracked.
 /*.[pP][dD][fF]
 CLAUDE.local.md

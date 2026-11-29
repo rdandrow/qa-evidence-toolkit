@@ -65,19 +65,15 @@ server is the whole app.
 
 ## Plan
 
-- **Source of work:** private guides in `docs/implementation-guides/`. The folder is
-  gitignored except its README, and its contents **must never be committed**: the repo is
-  public, and CI fails if anything else there is tracked. New handoffs and specs go there
-  too.
-  - `QA Evidence Kit Suite Scoping and Implementation Handoff.pdf`: the suite handoff.
-    Section 10 is the build order, and section 11 the testing approach.
-  - `Splitshot A B Screenshot Comparison Tool.pdf`: the Compare product spec.
+- **Source of work:** the guides in `docs/implementation-guides/` (public, committed):
+  - `suite-handoff.md`: the suite handoff. Start with "Start here", §10 is the phase
+    plan (the build order, with progress marked), and §11 the test strategy.
+  - `compare-spec.md`: the original Compare (Splitshot) product spec. Features and
+    acceptance criteria (§9). The suite handoff takes precedence where they differ.
 
-  They exist only in the author's main checkout. Fresh clones, worktrees, CI, and cloud
-  sessions don't have them. If they're missing, ask the user, and don't guess the next
-  step from PR titles alone. To read one, use macOS PDFKit (no poppler on this
-  machine):
-  `osascript -l JavaScript -e 'ObjC.import("PDFKit"); $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath("<abs path>")).string.js' > <scratchpad>/doc.txt`
+  They're Markdown, so `grep -n` them and read just the section you need. When a step
+  finishes, mark it done in §10 in the same PR, and keep §5 ("Current state")
+  accurate.
 - **Picking the next item:** `git log --oneline -15` and `gh pr list --state all`. From #3
   on, PR titles name the "Phase N, step M" they implemented. #1 and #2 (image intake,
   resize and layout) came before that convention. Check their bodies against section 10

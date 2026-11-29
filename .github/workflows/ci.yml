@@ -27,16 +27,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # docs/implementation-guides/ holds private handoffs and specs (see .gitignore). Fail if
-      # anything other than its README was ever force-added, because this repo is public.
-      - name: No private documents tracked
+      # Guides are public Markdown in docs/implementation-guides/. A PDF in the repo root is
+      # usually a private original dropped there by mistake, so fail if one is tracked.
+      - name: No stray documents tracked
         run: |
           # Capture first so a failing `git ls-files` fails the step instead of passing silently.
-          files=$(git ls-files -- docs/implementation-guides ':(glob,icase)*.pdf') || exit 1
-          leaked=$(printf '%s\n' "$files" | grep -vx 'docs/implementation-guides/README.md' | grep . || true)
-          if [ -n "$leaked" ]; then
-            printf '%s\n' "$leaked"
-            echo "::error::Private guides must never be committed (see .gitignore and docs/implementation-guides/README.md)"
+          files=$(git ls-files -- ':(glob,icase)*.pdf') || exit 1
+          if [ -n "$files" ]; then
+            printf '%s\n' "$files"
+            echo "::error::Don't commit PDFs in the repo root; add guides to docs/implementation-guides/ as Markdown"
             exit 1
           fi
 
