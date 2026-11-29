@@ -1,6 +1,7 @@
-# Keeps the SHA-pinned actions and npm dependencies current with one grouped PR each per
-# month. Every Dependabot PR runs the CI gate, and is triaged with the kit's
-# dependency-upgrades skill, before it's merged.
+# Keeps the SHA-pinned actions and npm dependencies current: each month, one grouped
+# minor/patch PR per ecosystem, plus separate PRs for majors and for TypeScript. Every
+# Dependabot PR runs the CI gate, and is triaged with the kit's dependency-upgrades skill,
+# before it's merged.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -19,7 +20,10 @@ updates:
       interval: monthly
     groups:
       # Majors arrive as separate PRs: this repo is on very recent majors (Vite 8,
-      # TypeScript 7), and a major bump needs its release notes read.
+      # TypeScript 7), and a major bump needs its release notes read. TypeScript is
+      # excluded too: it doesn't follow semver, and its minors can change type-checking,
+      # so it gets its own PR rather than blocking the whole group.
       minor-and-patch:
+        patterns: ['*']
+        exclude-patterns: ['typescript']
         update-types: [minor, patch]
-    open-pull-requests-limit: 5
