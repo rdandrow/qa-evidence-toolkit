@@ -12,7 +12,9 @@ This repo is public: no secrets or personal paths here.
 npm-workspaces monorepo (`apps/*`, `packages/*`) for a suite of QA tools: Compare, Report,
 and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) is the Compare UI: Vite 8,
 React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `react-konva`,
-and Zustand. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
+and Zustand. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
+(`Finding` and `validateFinding`): source-only TypeScript with no build step, imported by
+workspace name. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
 from `.nvmrc` (26). There's no backend, no auth, and no Electron shell yet. The Vite dev
 server is the whole app.
 
@@ -46,7 +48,8 @@ server is the whole app.
   `npm ci` first, as CI does.
 - **Unit / one test:** `npm test` (`vitest run` across all workspaces, through the root
   `vitest.config.ts` `test.projects`). For one file, `npx vitest run apps/desktop/src/<path>`;
-  for one workspace, `npm test -w @qa-evidence-toolkit/desktop`.
+  for one workspace, `npm test -w @qa-evidence-toolkit/desktop` (or `npx vitest run --project
+  desktop` / `--project core`).
 - **E2E:** n/a, no Playwright suite yet. Rendering fidelity is checked by eye (Browser
   below).
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
@@ -55,9 +58,9 @@ server is the whole app.
 - **Generated code:** n/a
 - **Mutation testing:** manual only (`kit-testing:review-tests`).
 - **Test locations:** tests sit next to the code (`*.test.ts(x)`). Logic in
-  `apps/desktop/src/lib` and `src/store` is fully unit-tested. The jsdom setup is in
-  `apps/desktop/src/test/setup.ts`, and each workspace's `vite.config.ts` is also its
-  Vitest config. **Konva exception:** jsdom has no canvas backend, so a real `<Stage>`
+  `apps/desktop/src/lib`, `src/store`, and `packages/core` is fully unit-tested. The jsdom
+  setup is in `apps/desktop/src/test/setup.ts`, and the desktop `vite.config.ts` is also its
+  Vitest config. `packages/core` has its own `vitest.config.ts` (node environment). **Konva exception:** jsdom has no canvas backend, so a real `<Stage>`
   can't mount. Keep Konva components thin and mock them in parent tests (see
   CLAUDE.md). Don't add `canvas` / `@napi-rs/canvas`.
 - **Coverage:** `npm run coverage` writes v8 coverage to `coverage/`. It's a guide, not a

@@ -10,7 +10,7 @@
 2. **Report:** turn the annotated image plus logs and environment details into a clean, redacted, Jira-ready bug report.
 3. **Triage:** read CI test results, find flaky tests, cluster failures by cause, and feed a prefilled bug draft back into Report.
 
-**Current status:** Compare's first three build steps (scaffold, image intake, resize and layout) and Phase 0 steps 1 and 2 (monorepo conversion, CI) are done, and the license is MIT. Phase 0 step 3 (`packages/core`) is next. Section 5 describes exactly what exists, and section 10 marks progress. Everything else in this document is not built yet.
+**Current status:** Compare's first three build steps (scaffold, image intake, resize and layout) and all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) are done. Phase 1 step 5 (annotations) is next. Section 5 describes exactly what exists, and section 10 marks progress. Everything else in this document is not built yet.
 
 **Working principles**
 
@@ -81,14 +81,15 @@ Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and th
 - **Image intake (#1):** two image slots (labeled Expected and Actual) accepting clipboard paste, drag-and-drop, and file selection, with helper logic in `apps/desktop/src/lib` (`clipboard`, `dragDrop`, `image`, `useHtmlImage`).
 - **Resize and layout (#2):** a pure `computeLayout` function (`apps/desktop/src/lib/layout.ts`) with four normalization modes (match height, match width, fit with letterboxing, stretch), an optional `gap` parameter (default 4 px, with no UI control yet), and unit tests. A `ComparisonView` has a normalization selector and a thin `ComparisonCanvas` wrapper that renders the result in Konva.
 - **State:** Zustand stores `imageSlots` and `layoutMode` in `apps/desktop/src/store`, kept plain and serializable.
-- **Tests:** unit and component tests next to the code (about 1,050 lines of source and tests in total), written test-first.
+- **Core (Phase 0 step 3):** `packages/core` (`@qa-evidence-toolkit/core`) holds the shared evidence model: a versioned `Finding` type (`schemaVersion: 1`) and `validateFinding`, which returns every problem with a path. It's source-only (no build step), environment-neutral (no DOM or Node globals), and has its own Vitest project. The desktop app imports it by workspace name, through `toScreenshotAttachment` in `apps/desktop/src/lib/finding.ts`.
+- **Tests:** unit and component tests next to the code, written test-first (75 tests: 38 desktop from before, 2 desktop for the core bridge, 35 core).
 - **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. One local skill remains: `vite-conventions`, for Vite changes. These guides live in `docs/implementation-guides/`.
 - **License (#7):** MIT, in `LICENSE` at the root, with `"license": "MIT"` in each workspace `package.json`.
 - **Workflow:** feature (`feature/…`) and tooling (`chore/…`) branches, merged by pull request with merge commits.
 
 ### 5.2 What does not exist yet
 
-`packages/core` (the evidence model, Phase 0 step 3), annotation tools, undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
+Annotation tools, undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -112,7 +113,7 @@ Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and th
 
 ## 6. Target architecture
 
-The repo is an npm-workspaces monorepo (converted in Phase 0 step 1, #3, using `git mv`, so history, tests, and conventions were preserved). The layout below is the target. `apps/desktop` exists today, and `packages/` comes next. Start `packages/core` with only a minimal evidence model, and extract more into it only when a second consumer needs it. Do not build speculative abstractions.
+The repo is an npm-workspaces monorepo (converted in Phase 0 step 1, #3, using `git mv`, so history, tests, and conventions were preserved). The layout below is the target. `apps/desktop` and `packages/core` exist today. `packages/core` started with only a minimal evidence model; extract more into it only when a second consumer needs it. Do not build speculative abstractions.
 
 ```text
 repo/
@@ -211,12 +212,12 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 1. ✅ **Done (#3).** **Convert to npm workspaces** in a dedicated pull request using `git mv`, moving the app to `apps/desktop` and keeping history, tests, and conventions intact. *Done when:* every existing test, lint, typecheck, and build command passes from the root and the app still runs.
 2. ✅ **Done (#4).** **Add CI** (GitHub Actions: install, lint, typecheck, test, build) at the root. *Done when:* a pull request shows green checks.
-3. ⏭️ **Next.** **Create `packages/core`** with a minimal, versioned evidence model (the `Finding` type and validation), written test-first and imported by the desktop app through its workspace name. *Done when:* a core test passes and the desktop app imports a core type.
-4. 🟡 **Partly done.** **Name the suite, decide the license, and update the docs.** Done: the suite is named (QA Evidence Toolkit), the repo is renamed, the root `README.md` and `CLAUDE.md` describe the monorepo, and the license is MIT. **Still to do:** short per-package notes. *Done when:* ✅ a `LICENSE` file is committed (#7), and the docs describe the monorepo, the suite, and each package.
+3. ✅ **Done.** **Create `packages/core`** with a minimal, versioned evidence model (the `Finding` type and validation), written test-first and imported by the desktop app through its workspace name. *Done when:* a core test passes and the desktop app imports a core type.
+4. ✅ **Done.** **Name the suite, decide the license, and update the docs.** The suite is named (QA Evidence Toolkit), the repo is renamed, the root `README.md` and `CLAUDE.md` describe the monorepo, the license is MIT (#7), and each package has a short note (`apps/desktop/README.md`, `packages/core/README.md`). *Done when:* ✅ a `LICENSE` file is committed (#7), and the docs describe the monorepo, the suite, and each package.
 
 **Phase 1: finish the Compare MVP (in `apps/desktop`)**
 
-5. **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
+5. ⏭️ **Next.** **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
 6. **Undo and redo** on the serializable stores. *Done when:* any annotation action can be undone and redone in tests.
 7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model.
 8. **Add Playwright** for the web build and write the first end-to-end tests (paste, annotate, export). *Done when:* they run in CI.
