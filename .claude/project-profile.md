@@ -53,8 +53,23 @@ server is the whole app.
   `npm ci` first, as CI does.
 - **Unit / one test:** `npm test` (`vitest run` across all workspaces, through the root
   `vitest.config.ts` `test.projects`). For one file, `npx vitest run apps/desktop/src/<path>`;
-  for one workspace, `npm test -w @qa-evidence-toolkit/desktop` (or `npx vitest run --project
-  desktop` / `--project core`).
+  for one workspace, see **Scoped runs**.
+- **Scoped runs:** no task runner, so run each gate on its own, one command per gate
+  (that's the "continue" behavior: the chained Baseline stops at the first failure).
+  For one workspace:
+  - tests: `npx vitest run --project <name>`, where `<name>` is the `test.name` in that
+    workspace's Vitest config (not its npm name); the root config picks up projects
+    by glob, so a new package is included automatically
+  - lint: `npx oxlint <workspace dir>` (for example `packages/core`)
+  - types: `npx tsc -b <workspace dir>` builds that project reference. `tsc -b` is
+    incremental (build info under `node_modules/.tmp/`), so add `--force` when a
+    green result must not come from an earlier run (new references, new packages)
+  - build and the plain-Node import check: through the root scripts in **Baseline**
+    (`check:node-import` exercises `@qa-evidence-toolkit/core`)
+
+  Vitest's `--changed <ref>` exists, but on a branch with `packages/core` changes it
+  reported "No changed files found" against `origin/main`, so check its output
+  before relying on it for changed-only runs. Read counts with `NO_COLOR=1`.
 - **E2E:** n/a, no Playwright suite yet. Rendering fidelity is checked by eye (Browser
   below).
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
