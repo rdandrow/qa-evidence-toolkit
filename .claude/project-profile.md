@@ -21,7 +21,7 @@ server is the whole app.
 - **Start:** `npm run dev` from the repo root, with the Bash tool's `run_in_background`.
   It delegates to the desktop workspace (`vite`) and stays in the foreground, so it
   needs to run in the background.
-- **Ready check:** `curl --retry 60 --retry-delay 1 --retry-connrefused -sf -o /dev/null -w '%{http_code}\n' http://localhost:5173/`
+- **Ready check:** `curl --retry 60 --retry-delay 1 --retry-connrefused --max-time 5 --retry-max-time 120 -sf -o /dev/null -w '%{http_code}\n' http://localhost:5173/`
   It's one command, so strict permission settings don't block it the way they block a
   wait loop.
 - **Port:** **5173**. If it's taken, Vite moves to 5174, 5175, and so on. The real URL is
@@ -35,8 +35,11 @@ server is the whole app.
 - **Production build:** `npm run build`, which runs `tsc -b` and then each workspace's
   `build` (the desktop one is `tsc -b && vite build`), so every build path type-checks.
   Plain `vite build` alone doesn't.
-- **Worktree setup:** n/a: `npm ci` from the repo root is enough. There's no `.env`
-  and no generated code.
+- **Worktree setup:** nothing to generate. Install with `npm ci` from the worktree's
+  root, and **never symlink `node_modules`** in: it holds the workspace links
+  (`@qa-evidence-toolkit/* -> apps/*`, `packages/*`), so a worktree would import the main checkout's
+  sources. There's no `.env` today. If a gitignored `.env*.local` appears (see
+  `vite-conventions`), copy it from the main checkout first.
 - **Quirks:** the first boot after a `package.json` change re-optimizes dependencies and
   logs an extra line before `VITE vX ready`. That's not a failure.
 
@@ -158,5 +161,9 @@ server is the whole app.
   workspace `vite.config.ts` is shared. Run `npm test` after any change to it.
 
 ## Kit candidates
+
+<!--
+Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/what happened>
+-->
 
 none yet
