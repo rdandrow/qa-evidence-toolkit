@@ -13,4 +13,4 @@ export {
   type TextAttachment,
   type ValidationError,
   type ValidationResult,
-} from './finding'
+} from './finding.ts'

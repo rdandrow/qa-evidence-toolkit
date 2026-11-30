@@ -96,6 +96,13 @@ describe('validateFinding', () => {
       expect(errorPaths(validFinding({ [field]: '2026-11-29' }))).toEqual([field])
       expect(errorPaths(validFinding({ [field]: 'yesterday' }))).toEqual([field])
       expect(errorPaths(validFinding({ [field]: '2026-13-45T99:00:00Z' }))).toEqual([field])
+      // V8's Date.parse rolls these over (Feb 31 -> Mar 3) instead of rejecting them.
+      expect(errorPaths(validFinding({ [field]: '2026-02-31T10:00:00Z' }))).toEqual([field])
+      expect(errorPaths(validFinding({ [field]: '2026-11-29T24:00:00Z' }))).toEqual([field])
+      expect(errorPaths(validFinding({ [field]: '2026-11-29T10:60:00Z' }))).toEqual([field])
+      expect(errorPaths(validFinding({ [field]: '2026-11-29T10:00:00+24:00' }))).toEqual([field])
+      expect(errorPaths(validFinding({ [field]: '2028-02-29T10:00:00Z' }))).toEqual([])
+      expect(errorPaths(validFinding({ [field]: '2026-02-29T10:00:00Z' }))).toEqual([field])
       expect(errorPaths(validFinding({ [field]: 1764410400000 }))).toEqual([field])
     })
   })
@@ -142,6 +149,9 @@ describe('validateFinding', () => {
       expect(errorPaths(validFinding({ attachments: [{ ...image, dataUrl: 'https://example.com/a.png' }] }))).toEqual([
         'attachments[0].dataUrl',
       ])
+      for (const dataUrl of ['data:image/png;', 'data:image/png;base64', 'data:image/png;base64,']) {
+        expect(errorPaths(validFinding({ attachments: [{ ...image, dataUrl }] }))).toEqual(['attachments[0].dataUrl'])
+      }
       expect(errorPaths(validFinding({ attachments: [{ ...image, width: 0, height: 1.5 }] }))).toEqual([
         'attachments[0].width',
         'attachments[0].height',
@@ -163,6 +173,12 @@ describe('validateFinding', () => {
       expect(errorPaths(validFinding({ attachments: [{ ...link, url: 'not a url' }] }))).toEqual([
         'attachments[0].url',
       ])
+      for (const url of ['http://:', 'https://-', 'https://.', 'https://user:token@ci.example.com/trace']) {
+        expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual(['attachments[0].url'])
+      }
+      for (const url of ['https://ci.example.com:8443/runs/1?attempt=2#t=3', 'http://127.0.0.1:9323']) {
+        expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual([])
+      }
     })
 
     it('requires every attachment to have a non-blank name', () => {
@@ -188,6 +204,33 @@ describe('validateFinding', () => {
         'redactions[1]',
       ])
     })
+  })
+
+  it('rejects objects that are not plain JSON objects (Map, Date, class instances)', () => {
+    expect(errorPaths(validFinding({ environment: new Map([['os', 'macOS']]) }))).toEqual(['environment'])
+    expect(errorPaths(validFinding({ environment: new Date() }))).toEqual(['environment'])
+    expect(errorPaths(new (class Finding {})()) ).toEqual([''])
+  })
+
+  it('returns a copy with only known fields, leaving the input untouched', () => {
+    const input = validFinding({
+      junk: true,
+      environment: { os: 'macOS', device: 42 },
+      attachments: [{ kind: 'log', name: 'x', text: 'y', extra: { nested: 1 } }],
+      redactions: [{ ruleId: 'email', count: 1, note: 'n' }],
+    })
+
+    const result = validateFinding(input)
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.finding).not.toBe(input)
+    expect(result.finding).not.toHaveProperty('junk')
+    expect(result.finding.environment).toEqual({ os: 'macOS' })
+    expect(result.finding.attachments).toEqual([{ kind: 'log', name: 'x', text: 'y' }])
+    expect(result.finding.redactions).toEqual([{ ruleId: 'email', count: 1 }])
+    result.finding.steps.push('mutated')
+    expect(input.steps).toEqual(['Open the cart', 'Click Checkout'])
   })
 
   it('reports every problem at once, not just the first', () => {

@@ -71,73 +71,146 @@ export interface ValidationError {
 export type ValidationResult = { ok: true; finding: Finding } | { ok: false; errors: ValidationError[] }
 
 type Json = Record<string, unknown>
+type Fail = (path: string, message: string) => void
 
-const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
-const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+[;,]/i
-// Scheme, then a host with no whitespace. Core stays free of DOM/Node globals such as `URL`.
-const HTTP_URL = /^https?:\/\/[^\s/?#]+([/?#]\S*)?$/i
+const ISO_DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/
+// `data:image/<subtype>[;params],<payload>` with a non-empty payload.
+const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,.+$/i
+// http(s), then a hostname or IPv4 (dot-separated labels, so no userinfo), an optional port,
+// and an optional path/query/fragment. Core stays free of DOM/Node globals such as `URL`.
+const HTTP_URL =
+  /^https?:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?(?:[/?#]\S*)?$/i
 
+const ATTACHMENT_KINDS: readonly Attachment['kind'][] = ['screenshot', 'annotated-image', 'log', 'har', 'trace-link']
+
+/** A plain JSON object: not an array, Map, Date, or class instance. */
 function isObject(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  if (typeof value !== 'object' || value === null) return false
+  const proto: unknown = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
 }
 
 function isNonBlankString(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
 }
 
+function daysInMonth(year: number, month: number): number {
+  // Day 0 of the next month is the last day of this one; UTC avoids local-time shifts.
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
+/** ISO 8601 date-time with every component in range (no Feb 31, no 24:00, no +24:00). */
 function isIsoDateTime(value: unknown): boolean {
-  return typeof value === 'string' && ISO_DATE_TIME.test(value) && !Number.isNaN(Date.parse(value))
+  if (typeof value !== 'string') return false
+  const match = ISO_DATE_TIME.exec(value)
+  if (!match) return false
+  const [year, month, day, hour, minute, second = 0, offsetHours = 0, offsetMinutes = 0] = match
+    .slice(1)
+    .map((part) => (part === undefined ? undefined : Number(part))) as number[]
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= daysInMonth(year, month) &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    offsetHours <= 23 &&
+    offsetMinutes <= 59
+  )
 }
 
 function isPositiveInteger(value: unknown): boolean {
   return Number.isInteger(value) && (value as number) > 0
 }
 
-function isHttpUrl(value: unknown): boolean {
-  return typeof value === 'string' && HTTP_URL.test(value)
-}
-
-function validateAttachment(value: unknown, path: string, errors: ValidationError[]): void {
+function validateAttachment(value: unknown, path: string, fail: Fail): void {
   if (!isObject(value)) {
-    errors.push({ path, message: 'must be an object' })
+    fail(path, 'must be an object')
     return
   }
-  const fail = (field: string, message: string) => errors.push({ path: `${path}.${field}`, message })
+  if (!ATTACHMENT_KINDS.includes(value.kind as Attachment['kind'])) {
+    fail(`${path}.kind`, `must be one of ${ATTACHMENT_KINDS.join(', ')}`)
+    return
+  }
+  if (!isNonBlankString(value.name)) fail(`${path}.name`, 'must be a non-empty string')
 
-  switch (value.kind) {
+  switch (value.kind as Attachment['kind']) {
     case 'screenshot':
     case 'annotated-image':
-      if (!isNonBlankString(value.name)) fail('name', 'must be a non-empty string')
       if (typeof value.dataUrl !== 'string' || !IMAGE_DATA_URL.test(value.dataUrl)) {
-        fail('dataUrl', 'must be a data:image/... URL')
+        fail(`${path}.dataUrl`, 'must be a data:image/... URL with a payload')
       }
-      if (!isPositiveInteger(value.width)) fail('width', 'must be a positive integer')
-      if (!isPositiveInteger(value.height)) fail('height', 'must be a positive integer')
+      if (!isPositiveInteger(value.width)) fail(`${path}.width`, 'must be a positive integer')
+      if (!isPositiveInteger(value.height)) fail(`${path}.height`, 'must be a positive integer')
       return
     case 'log':
     case 'har':
-      if (!isNonBlankString(value.name)) fail('name', 'must be a non-empty string')
-      if (typeof value.text !== 'string') fail('text', 'must be a string')
+      if (typeof value.text !== 'string') fail(`${path}.text`, 'must be a string')
       return
     case 'trace-link':
-      if (!isNonBlankString(value.name)) fail('name', 'must be a non-empty string')
-      if (!isHttpUrl(value.url)) fail('url', 'must be an http(s) URL')
-      return
-    default:
-      fail('kind', 'must be one of screenshot, annotated-image, log, har, trace-link')
+      if (typeof value.url !== 'string' || !HTTP_URL.test(value.url)) {
+        fail(`${path}.url`, 'must be an http(s) URL with a valid host and no credentials')
+      }
+  }
+}
+
+/** Copies only the known fields of an already-validated attachment. */
+function pickAttachment(attachment: Attachment): Attachment {
+  switch (attachment.kind) {
+    case 'screenshot':
+    case 'annotated-image': {
+      const { kind, name, dataUrl, width, height } = attachment
+      return { kind, name, dataUrl, width, height }
+    }
+    case 'log':
+    case 'har': {
+      const { kind, name, text } = attachment
+      return { kind, name, text }
+    }
+    case 'trace-link': {
+      const { kind, name, url } = attachment
+      return { kind, name, url }
+    }
+  }
+}
+
+/** Copies only the known fields of an already-validated finding, so unknown keys never leak. */
+function pickFinding(input: Finding): Finding {
+  const environment: Environment = {}
+  for (const field of ENVIRONMENT_FIELDS) {
+    if (input.environment[field] !== undefined) environment[field] = input.environment[field]
+  }
+  return {
+    schemaVersion: input.schemaVersion,
+    id: input.id,
+    title: input.title,
+    createdAt: input.createdAt,
+    updatedAt: input.updatedAt,
+    environment,
+    steps: [...input.steps],
+    expected: input.expected,
+    actual: input.actual,
+    ...(input.severity === undefined ? {} : { severity: input.severity }),
+    notes: input.notes,
+    attachments: input.attachments.map(pickAttachment),
+    redactions: input.redactions.map(({ ruleId, count }) => ({ ruleId, count })),
   }
 }
 
 /**
  * Checks that untrusted input (a saved file, another module's output) is a valid Finding.
- * Reports every problem it finds, each with a path, so a UI can show them all at once.
+ * Reports every problem it finds, each with a path, so a UI can show them all at once. On
+ * success it returns a fresh copy holding only the known fields: unknown keys are dropped,
+ * and changing the result never changes the input.
  */
 export function validateFinding(input: unknown): ValidationResult {
   if (!isObject(input)) {
     return { ok: false, errors: [{ path: '', message: 'must be an object' }] }
   }
   const errors: ValidationError[] = []
-  const fail = (path: string, message: string) => errors.push({ path, message })
+  const fail: Fail = (path, message) => errors.push({ path, message })
 
   if (input.schemaVersion !== FINDING_SCHEMA_VERSION) {
     fail(
@@ -185,7 +258,7 @@ export function validateFinding(input: unknown): ValidationResult {
   if (!Array.isArray(input.attachments)) {
     fail('attachments', 'must be an array')
   } else {
-    input.attachments.forEach((attachment, i) => validateAttachment(attachment, `attachments[${i}]`, errors))
+    input.attachments.forEach((attachment, i) => validateAttachment(attachment, `attachments[${i}]`, fail))
   }
 
   if (!Array.isArray(input.redactions)) {
@@ -202,5 +275,5 @@ export function validateFinding(input: unknown): ValidationResult {
     })
   }
 
-  return errors.length === 0 ? { ok: true, finding: input as unknown as Finding } : { ok: false, errors }
+  return errors.length === 0 ? { ok: true, finding: pickFinding(input as unknown as Finding) } : { ok: false, errors }
 }
