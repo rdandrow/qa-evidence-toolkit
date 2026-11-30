@@ -31,7 +31,10 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 
 - `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare now, Report later);
   Electron shell to come. Its `vite.config.ts` is also its Vitest project config.
-- `packages/*` — shared workspaces (`core`, `triage`), added as the phase plan reaches them.
+- `packages/core/` — `@qa-evidence-toolkit/core`: the shared evidence model (`Finding`,
+  `validateFinding`). Source-only (no build step) and environment-neutral (no DOM or Node
+  globals). See its README.
+- `packages/*` — more shared workspaces (`triage`) are added as the phase plan reaches them.
   Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative
   path.
 - Root: `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
@@ -50,7 +53,7 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 ## TDD workflow
 
 Write the failing test first, confirm it fails for the expected reason, then implement until
-it passes. This applies by default to everything in `src/lib` and `src/store`.
+it passes. This applies by default to everything in `src/lib`, `src/store`, and `packages/*`.
 
 **Konva/canvas exception:** jsdom has no canvas backend installed (no `canvas` /
 `@napi-rs/canvas`), so mounting a real `<Stage>` under Vitest throws
@@ -75,6 +78,7 @@ manual checks. Instead:
 - `npm run lint` — oxlint over the whole repo
 - `npm run typecheck` — `tsc -b` over every project reference
 - `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
+- `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)
 - Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, and build on

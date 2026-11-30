@@ -9,6 +9,7 @@ A suite of QA tools built around one workflow: **capture, document, diagnose**.
 | **Compare** (Splitshot): paste two screenshots, normalize, annotate, export a side-by-side PNG | In progress | `apps/desktop` |
 | **Report**: turn evidence into a redacted, Jira-ready bug report | Planned | `apps/desktop` |
 | **Triage**: find flaky tests and cluster CI failures | Planned | `packages/triage` |
+| **Core**: the shared evidence model (`Finding`) the modules exchange | In progress | `packages/core` |
 
 ## Development
 

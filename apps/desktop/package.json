@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@qa-evidence-toolkit/core": "^0.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "konva": "^10.9.1",
     "react": "^19.3.1",
