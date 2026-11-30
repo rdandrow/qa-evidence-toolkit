@@ -8,6 +8,7 @@
     "kit-dev@agent-skills-kit": true,
     "kit-testing@agent-skills-kit": true,
     "kit-browser@agent-skills-kit": true,
-    "kit-ci@agent-skills-kit": true
+    "kit-ci@agent-skills-kit": true,
+    "kit-agents@agent-skills-kit": true
   }
 }
