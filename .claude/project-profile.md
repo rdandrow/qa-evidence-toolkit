@@ -55,6 +55,11 @@ server is the whole app.
   `vitest.config.ts` `test.projects`). For one file, `npx vitest run apps/desktop/src/<path>`;
   for one workspace, `npm test -w @qa-evidence-toolkit/desktop` (or `npx vitest run --project
   desktop` / `--project core`).
+- **Scoped runs:** tests scope by Vitest project: `npx vitest run --project core` or
+  `--project desktop` (checked: 37 and 40 tests). Lint (`oxlint`) and types (`tsc -b`)
+  always cover the whole repo; both are fast. There's no task runner, so no
+  changed-only or cache flags: every run is uncached. Use `NO_COLOR=1` when reading
+  counts.
 - **E2E:** n/a, no Playwright suite yet. Rendering fidelity is checked by eye (Browser
   below).
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
