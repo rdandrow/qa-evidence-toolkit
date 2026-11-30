@@ -35,6 +35,8 @@ server is the whole app.
 - **Production build:** `npm run build`, which runs `tsc -b` and then each workspace's
   `build` (the desktop one is `tsc -b && vite build`), so every build path type-checks.
   Plain `vite build` alone doesn't.
+- **Worktree setup:** n/a: `npm ci` from the repo root is enough. There's no `.env`
+  and no generated code.
 - **Quirks:** the first boot after a `package.json` change re-optimizes dependencies and
   logs an extra line before `VITE vX ready`. That's not a failure.
 
@@ -157,11 +159,4 @@ server is the whole app.
 
 ## Kit candidates
 
-- 2026-11-29 (kit-dev:run-locally): the ready-check `for i in $(seq 120); do curl …; done`
-  is a compound command, so sessions with strict permissions block it or prompt for it.
-  `curl --retry 60 --retry-delay 1 --retry-connrefused -sf -o /dev/null -w '%{http_code}' <url>`
-  does the same in one command. Evidence: headless run-locally test while adopting the
-  kit. Already applied to this profile's Ready check.
-- 2026-11-29 (kit-dev:run-locally): step 1's `lsof … -sTCP:LISTEN` exits 1 when the port
-  is free, which is the good outcome, but the harness shows it as an error. Say so in
-  the skill, or use `lsof … || echo free`. Evidence: same run.
+none yet
