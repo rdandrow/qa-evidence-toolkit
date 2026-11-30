@@ -42,7 +42,7 @@ server is the whole app.
 
 ## Test
 
-- **Baseline (all gates):** `npm run lint && npm run typecheck && npm run coverage && npm run build`.
+- **Baseline (all gates):** `npm run lint && npm run typecheck && npm run coverage && npm run build && npm run check:node-import`.
   These are CI's steps. CI runs the tests through `coverage`, so a coverage-provider
   problem fails here too. After switching branches or bumping dependencies, run
   `npm ci` first, as CI does.

@@ -219,7 +219,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 5. ⏭️ **Next.** **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
 6. **Undo and redo** on the serializable stores. *Done when:* any annotation action can be undone and redone in tests.
-7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model.
+7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model. Note from step 3's review: core requires image attachments to have a positive width and height, but intake can load an SVG with no intrinsic size as 0×0. Decide whether intake rejects such files or normalizes them before the stub is built.
 8. **Add Playwright** for the web build and write the first end-to-end tests (paste, annotate, export). *Done when:* they run in CI.
 9. **Add the Electron shell** with native dialogs and clipboard. *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes.
 

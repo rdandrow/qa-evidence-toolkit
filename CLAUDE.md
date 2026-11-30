@@ -78,6 +78,7 @@ manual checks. Instead:
 - `npm run lint` — oxlint over the whole repo
 - `npm run typecheck` — `tsc -b` over every project reference
 - `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
+- `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)
 - Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, and build on

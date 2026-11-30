@@ -58,6 +58,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Vite and Vitest resolve extensionless imports; Node doesn't. Electron's main process and
+      # the Triage CLI will load core with Node's type stripping, so prove that works.
+      - name: Core loads in plain Node
+        run: npm run check:node-import
+
       # Coverage is a guide, not a gate (suite handoff, section 11). Upload it whenever the test
       # step ran, including when tests failed, but not when an earlier step stopped the job.
       - name: Upload coverage report
