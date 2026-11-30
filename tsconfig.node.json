@@ -6,5 +6,5 @@
     "types": ["node"],
     "module": "nodenext"
   },
-  "include": ["vitest.config.ts"]
+  "include": ["vitest.config.ts", "packages/*/vitest.config.ts"]
 }

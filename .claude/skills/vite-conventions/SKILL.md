@@ -6,9 +6,11 @@ description: Vite best practices and design patterns for this project — env va
 `apps/desktop/vite.config.ts` doubles as the desktop app's Vitest project config
 (`defineConfig` from `vitest/config`, not plain `vite`) so the React and Tailwind plugins are
 shared between dev, build, and test. Keep it that way — don't split out a separate
-`vitest.config.ts` inside a workspace. The only `vitest.config.ts` is at the repo root, and it
+`vitest.config.ts` inside a workspace that has a `vite.config.ts`. The root `vitest.config.ts`
 just lists the workspaces as `test.projects`; per-workspace settings (environment, setup files,
 plugins) belong in that workspace's own config, with a `test.name` so output is labeled.
+Library packages with no Vite app (`packages/core`) use a `vitest.config.ts` of their own
+instead; the root `tsconfig.node.json` type-checks `packages/*/vitest.config.ts`.
 
 ## Env vars
 
