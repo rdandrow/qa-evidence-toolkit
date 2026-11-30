@@ -20,7 +20,7 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-ci:ci-github-actions` / `kit-ci:watch-pr-ci`: CI changes, and watching PR checks.
 - `kit-ci:dependency-upgrades`: dependency PRs and audit fixes.
 - `kit-dev:wrap-up`: end of a session: clean up, record lessons, hand off.
-- `kit-agents:delegate`: hand a wide, read-only question (audit, test-coverage mapping, docs research) to a sub-agent, then verify every finding before acting on it.
+- `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
 
 ## Stack

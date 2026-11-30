@@ -1,7 +1,7 @@
 # Project profile
 
 <!--
-Read by agent-skills-kit skills (kit-dev, kit-testing, kit-browser, kit-ci).
+Read by agent-skills-kit skills (kit-dev, kit-testing, kit-browser, kit-ci, kit-agents).
 Facts about THIS repo only. The workflows live in the kit; Vite rules live in the
 `vite-conventions` skill and the testing exceptions in CLAUDE.md.
 This repo is public: no secrets or personal paths here.
