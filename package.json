@@ -18,8 +18,8 @@
     "check:node-import": "node --input-type=module -e \"const m = await import('@qa-evidence-toolkit/core'); if (typeof m.validateFinding !== 'function') throw new Error('core loaded without validateFinding')\""
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^5.1.1",
-    "oxlint": "^1.90.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxlint": "^1.95.0",
     "typescript": "~7.0.2",
     "vitest": "^5.1.1"
   }
