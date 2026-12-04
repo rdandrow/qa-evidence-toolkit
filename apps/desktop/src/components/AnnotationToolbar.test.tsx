@@ -5,7 +5,7 @@ import { AnnotationToolbar } from './AnnotationToolbar'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
-import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+import { createRect, createText, DEFAULT_STYLE } from '../lib/annotations'
 
 const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, { color: '#00aa00', strokeWidth: 6 })
 
@@ -18,11 +18,11 @@ describe('AnnotationToolbar', () => {
 
   afterEach(cleanup)
 
-  it('offers the select tool and the four drawing tools of this step, with select active', () => {
+  it('offers the select tool and all six drawing tools, with select active', () => {
     render(<AnnotationToolbar />)
 
     const tools = screen.getByRole('group', { name: /annotation tools/i })
-    const names = ['Select', 'Rectangle', 'Ellipse', 'Arrow', 'Marker']
+    const names = ['Select', 'Rectangle', 'Ellipse', 'Arrow', 'Freehand', 'Text', 'Marker']
     for (const name of names) {
       expect(tools).toContainElement(screen.getByRole('button', { name }))
     }
@@ -104,5 +104,33 @@ describe('AnnotationToolbar', () => {
 
     expect(useAnnotationsStore.getState().annotations).toEqual([])
     expect(del).toBeDisabled()
+  })
+
+  describe('stroke width for text (text has no stroke; its size comes from the handles)', () => {
+    const strokeWidth = () => screen.getByRole('combobox', { name: 'Stroke width' })
+    const note = createText('t1', { x: 0, y: 0 }, 'Note', DEFAULT_STYLE)
+
+    it('is disabled while the text tool is active with nothing selected', () => {
+      useAnnotationToolStore.setState({ tool: 'text' })
+      render(<AnnotationToolbar />)
+
+      expect(strokeWidth()).toBeDisabled()
+    })
+
+    it('is disabled while text is selected, whatever the tool', () => {
+      useAnnotationsStore.setState({ annotations: [note], selectedId: 't1' })
+      render(<AnnotationToolbar />)
+
+      expect(strokeWidth()).toBeDisabled()
+      expect(screen.getByLabelText('Color')).toBeEnabled()
+    })
+
+    it('stays enabled for another selected shape while the text tool is active', () => {
+      useAnnotationToolStore.setState({ tool: 'text' })
+      useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
+      render(<AnnotationToolbar />)
+
+      expect(strokeWidth()).toBeEnabled()
+    })
   })
 })

@@ -139,6 +139,7 @@ describe('useAnnotationsStore', () => {
 
   it('does not notify subscribers when an action changes nothing', () => {
     state().add(rect)
+    state().add(text)
     const listener = vi.fn()
     const unsubscribe = useAnnotationsStore.subscribe(listener)
 
@@ -153,6 +154,7 @@ describe('useAnnotationsStore', () => {
     state().replaceAll(state().annotations)
     state().restyle('r1', { color: rect.color, strokeWidth: rect.strokeWidth })
     state().setText('r1', 'not a text annotation')
+    state().setText('t1', text.text)
     state().transform('r1', { x: 0, y: 0, scaleX: 0, scaleY: 1 })
     unsubscribe()
 

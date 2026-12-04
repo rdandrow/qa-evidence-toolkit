@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 coverage
+# Playwright MCP output (screenshots, snapshots, console logs)
+.playwright-mcp
 *.local
 .claude/settings.local.json
 

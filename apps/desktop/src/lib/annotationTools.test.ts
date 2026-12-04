@@ -184,6 +184,11 @@ describe('cursorFor', () => {
     expect(cursorFor('arrow', false)).toBe('crosshair')
   })
 
+  it('shows a text cursor over empty canvas with the text tool, where a click starts typing', () => {
+    expect(cursorFor('text', false)).toBe('text')
+    expect(cursorFor('text', true)).toBe('move')
+  })
+
   it('shows the default cursor over empty canvas with the select tool', () => {
     expect(cursorFor('select', false)).toBe('default')
   })

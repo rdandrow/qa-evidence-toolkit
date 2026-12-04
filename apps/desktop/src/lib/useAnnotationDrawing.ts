@@ -10,6 +10,7 @@ import {
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
+import { useTextEditorStore } from '../store/textEditor'
 
 const randomId = () => crypto.randomUUID()
 
@@ -36,6 +37,9 @@ export interface CanvasPress {
  *   annotation and selects it (or adds nothing, for a stray click). The release is heard
  *   anywhere in the window, so leaving the canvas mid-drag doesn't end the gesture early.
  *   Escape, a cancelled pointer, or the window losing focus cancels it.
+ * - With the text tool, the release opens the in-place text editor (`store/textEditor`) at
+ *   the press point. While it's open, a press commits the text first: on an annotation it
+ *   then selects it; on empty canvas it ends there, unless nothing was typed yet.
  * - Only primary-button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
@@ -46,6 +50,15 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
   const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
     if (button !== 0 || onHandle) return
     const { select } = useAnnotationsStore.getState()
+    // While text is being edited, a press commits it. A press on empty canvas then does
+    // nothing more (it was a click away), unless the editor was new and still empty: then
+    // the press acts as usual, so a second click (or a double-click) places it anew.
+    const textEditor = useTextEditorStore.getState()
+    if (textEditor.editing) {
+      const typed = textEditor.editing.id !== null || textEditor.draft.trim() !== ''
+      textEditor.commit()
+      if (typed && !hitId) return
+    }
     select(hitId)
     // A press alone draws nothing visible; the draft appears on the first move.
     if (!hitId) gesture.current = startGesture(useAnnotationToolStore.getState().tool, at)
@@ -63,6 +76,12 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     gesture.current = null
     setDraft(null)
     if (!finished) return
+    // Text opens the in-place editor on release, not on the press: the press's own focus
+    // change (to the page) would close an editor opened then.
+    if (finished.tool === 'text') {
+      useTextEditorStore.getState().startNew(finished.points[0])
+      return
+    }
     const { annotations, add } = useAnnotationsStore.getState()
     const { style } = useAnnotationToolStore.getState()
     const { scale } = useCanvasViewStore.getState()

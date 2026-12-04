@@ -2,6 +2,7 @@ import { placementsFor, reconcileAnnotations, type Placements } from '../lib/ann
 import { useAnnotationsStore } from './annotations'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
+import { useTextEditorStore } from './textEditor'
 
 function currentPlacements(): Placements | null {
   return placementsFor(useImageSlotsStore.getState().slots, useLayoutModeStore.getState().mode)
@@ -19,6 +20,9 @@ export function syncAnnotationsWithLayout(): () => void {
   let drawnOn = currentPlacements()
 
   function onLayoutChange() {
+    // Text still being typed (a dropped file ends no edit by blur) is committed first, so
+    // it's placed with the rest, not left in an editor on the old layout.
+    useTextEditorStore.getState().commit()
     const now = currentPlacements()
     if (!now) return
     if (drawnOn) {
