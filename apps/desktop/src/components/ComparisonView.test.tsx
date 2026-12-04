@@ -5,6 +5,7 @@ import { ComparisonView } from './ComparisonView'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { useAnnotationsStore } from '../store/annotations'
+import { trackAnnotationHistory, useAnnotationHistoryStore } from '../store/annotationHistory'
 import { createRect, DEFAULT_STYLE } from '../lib/annotations'
 
 vi.mock('./ComparisonCanvas', () => ({
@@ -38,6 +39,23 @@ describe('ComparisonView', () => {
 
     expect(screen.getByTestId('canvas-stub')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: /normalization/i })).toBeInTheDocument()
+  })
+
+  it('undoes and redoes annotation changes from the keyboard', () => {
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    useImageSlotsStore.getState().setSlotImage('B', sampleImage)
+    useAnnotationHistoryStore.setState({ past: [], future: [] })
+    const stop = trackAnnotationHistory()
+    const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+    render(<ComparisonView />)
+    useAnnotationsStore.getState().add(rect)
+
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    expect(useAnnotationsStore.getState().annotations).toEqual([])
+
+    fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
+    expect(useAnnotationsStore.getState().annotations).toEqual([rect])
+    stop()
   })
 
   it('defaults the selector to match-height and updates the store on change', async () => {

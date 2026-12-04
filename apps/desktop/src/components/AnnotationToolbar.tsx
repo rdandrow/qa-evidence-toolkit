@@ -1,5 +1,6 @@
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
+import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useCanvasViewStore } from '../store/canvasView'
 import { nearestOption, type Tool } from '../lib/annotationTools'
 
@@ -31,6 +32,10 @@ export function AnnotationToolbar() {
   const restyle = useAnnotationsStore((state) => state.restyle)
   const remove = useAnnotationsStore((state) => state.remove)
   const scale = useCanvasViewStore((state) => state.scale)
+  const canUndo = useAnnotationHistoryStore((state) => state.past.length > 0)
+  const canRedo = useAnnotationHistoryStore((state) => state.future.length > 0)
+  const undo = useAnnotationHistoryStore((state) => state.undo)
+  const redo = useAnnotationHistoryStore((state) => state.redo)
 
   // With a selection, the controls show and change its style; new shapes follow along.
   // Stroke widths are chosen as they look on screen; annotations store canvas pixels.
@@ -100,6 +105,14 @@ export function AnnotationToolbar() {
       >
         Delete
       </button>
+      <div role="group" aria-label="History" className="flex gap-1">
+        <button type="button" disabled={!canUndo} onClick={undo} className={buttonClass}>
+          Undo
+        </button>
+        <button type="button" disabled={!canRedo} onClick={redo} className={buttonClass}>
+          Redo
+        </button>
+      </div>
     </div>
   )
 }

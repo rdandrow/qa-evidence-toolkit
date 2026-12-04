@@ -4,6 +4,7 @@ import type { NormalizationMode } from '../lib/layout'
 import { ComparisonCanvas } from './ComparisonCanvas'
 import { AnnotationToolbar } from './AnnotationToolbar'
 import { useAnnotationsStore } from '../store/annotations'
+import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
 
 function deleteSelected() {
@@ -14,6 +15,9 @@ function deleteSelected() {
 function deselect() {
   useAnnotationsStore.getState().select(null)
 }
+
+const undo = () => useAnnotationHistoryStore.getState().undo()
+const redo = () => useAnnotationHistoryStore.getState().redo()
 
 const MODE_OPTIONS: { value: NormalizationMode; label: string }[] = [
   { value: 'match-height', label: 'Match height' },
@@ -29,6 +33,8 @@ export function ComparisonView() {
   useAnnotationKeyboard({
     onDelete: deleteSelected,
     onDeselect: deselect,
+    onUndo: undo,
+    onRedo: redo,
     enabled: hasBothImages,
   })
 

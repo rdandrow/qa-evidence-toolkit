@@ -1,5 +1,5 @@
 import { placementsFor, reconcileAnnotations, type Placements } from '../lib/annotationPlacement'
-import { useAnnotationsStore } from './annotations'
+import { useAnnotationHistoryStore } from './annotationHistory'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { useTextEditorStore } from './textEditor'
@@ -26,8 +26,11 @@ export function syncAnnotationsWithLayout(): () => void {
     const now = currentPlacements()
     if (!now) return
     if (drawnOn) {
-      const { annotations, replaceAll } = useAnnotationsStore.getState()
-      replaceAll(reconcileAnnotations(annotations, drawnOn, now))
+      // Undo steps are re-placed too, and the change itself isn't one.
+      const from = drawnOn
+      useAnnotationHistoryStore
+        .getState()
+        .rebase((annotations) => reconcileAnnotations(annotations, from, now))
     }
     drawnOn = now
   }

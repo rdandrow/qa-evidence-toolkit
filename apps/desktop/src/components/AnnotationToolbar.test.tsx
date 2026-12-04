@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { AnnotationToolbar } from './AnnotationToolbar'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
+import { trackAnnotationHistory, useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useCanvasViewStore } from '../store/canvasView'
 import { createRect, createText, DEFAULT_STYLE } from '../lib/annotations'
 
@@ -131,6 +132,41 @@ describe('AnnotationToolbar', () => {
       render(<AnnotationToolbar />)
 
       expect(strokeWidth()).toBeEnabled()
+    })
+  })
+
+  describe('undo and redo', () => {
+    let stop: () => void
+
+    beforeEach(() => {
+      useAnnotationHistoryStore.setState({ past: [], future: [] })
+      stop = trackAnnotationHistory()
+    })
+
+    afterEach(() => stop())
+
+    it('are disabled with nothing to undo or redo', () => {
+      render(<AnnotationToolbar />)
+
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+    })
+
+    it('undo the last change, and redo it', async () => {
+      render(<AnnotationToolbar />)
+      act(() => useAnnotationsStore.getState().add(rect))
+      const undo = screen.getByRole('button', { name: 'Undo' })
+      const redo = screen.getByRole('button', { name: 'Redo' })
+      expect(undo).toBeEnabled()
+
+      await userEvent.click(undo)
+      expect(useAnnotationsStore.getState().annotations).toEqual([])
+      expect(undo).toBeDisabled()
+      expect(redo).toBeEnabled()
+
+      await userEvent.click(redo)
+      expect(useAnnotationsStore.getState().annotations).toEqual([rect])
+      expect(redo).toBeDisabled()
     })
   })
 })

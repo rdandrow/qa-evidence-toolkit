@@ -5,8 +5,12 @@ import { useAnnotationKeyboard } from './useAnnotationKeyboard'
 function setup(enabled = true) {
   const onDelete = vi.fn()
   const onDeselect = vi.fn()
-  const hook = renderHook(() => useAnnotationKeyboard({ onDelete, onDeselect, enabled }))
-  return { onDelete, onDeselect, hook }
+  const onUndo = vi.fn()
+  const onRedo = vi.fn()
+  const hook = renderHook(() =>
+    useAnnotationKeyboard({ onDelete, onDeselect, onUndo, onRedo, enabled }),
+  )
+  return { onDelete, onDeselect, onUndo, onRedo, hook }
 }
 
 describe('useAnnotationKeyboard', () => {
@@ -94,14 +98,68 @@ describe('useAnnotationKeyboard', () => {
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['⌘Z', { key: 'z', metaKey: true }],
+    ['Ctrl+Z', { key: 'z', ctrlKey: true }],
+  ])('undoes on %s, and keeps the browser from acting on it', (_, keys) => {
+    const { onUndo, onRedo } = setup()
+
+    const handled = !fireEvent.keyDown(window, keys)
+
+    expect(onUndo).toHaveBeenCalledTimes(1)
+    expect(onRedo).not.toHaveBeenCalled()
+    expect(handled).toBe(true)
+  })
+
+  it.each([
+    ['⇧⌘Z', { key: 'z', metaKey: true, shiftKey: true }],
+    ['⇧⌘Z reported as a capital Z', { key: 'Z', metaKey: true, shiftKey: true }],
+    ['Ctrl+Shift+Z', { key: 'Z', ctrlKey: true, shiftKey: true }],
+    ['Ctrl+Y', { key: 'y', ctrlKey: true }],
+  ])('redoes on %s', (_, keys) => {
+    const { onUndo, onRedo } = setup()
+
+    fireEvent.keyDown(window, keys)
+
+    expect(onRedo).toHaveBeenCalledTimes(1)
+    expect(onUndo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a plain Z', { key: 'z' }],
+    ['⌥⌘Z', { key: 'z', metaKey: true, altKey: true }],
+    ['⌘Y (not redo on macOS)', { key: 'y', metaKey: true }],
+  ])('neither undoes nor redoes on %s', (_, keys) => {
+    const { onUndo, onRedo } = setup()
+
+    fireEvent.keyDown(window, keys)
+
+    expect(onUndo).not.toHaveBeenCalled()
+    expect(onRedo).not.toHaveBeenCalled()
+  })
+
+  it('leaves undo to a text field while typing in it', () => {
+    const { onUndo, onRedo } = setup()
+    const field = document.createElement('textarea')
+    document.body.append(field)
+
+    fireEvent.keyDown(field, { key: 'z', metaKey: true })
+    fireEvent.keyDown(field, { key: 'z', metaKey: true, shiftKey: true })
+
+    expect(onUndo).not.toHaveBeenCalled()
+    expect(onRedo).not.toHaveBeenCalled()
+  })
+
   it('does nothing while disabled', () => {
-    const { onDelete, onDeselect } = setup(false)
+    const { onDelete, onDeselect, onUndo } = setup(false)
 
     fireEvent.keyDown(window, { key: 'Delete' })
     fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
 
     expect(onDelete).not.toHaveBeenCalled()
     expect(onDeselect).not.toHaveBeenCalled()
+    expect(onUndo).not.toHaveBeenCalled()
   })
 
   it('stops listening after unmount', () => {

@@ -193,6 +193,16 @@ describe('useAnnotationsStore', () => {
     expect(state().selectedId).toBeNull()
   })
 
+  it('notifies no subscriber when clearing with nothing to clear', () => {
+    const spy = vi.fn()
+    const unsubscribe = useAnnotationsStore.subscribe(spy)
+
+    state().clear()
+
+    unsubscribe()
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('keeps state plain and serializable', () => {
     state().add(rect)
     state().add(arrow)
