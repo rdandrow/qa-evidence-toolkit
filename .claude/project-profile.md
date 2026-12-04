@@ -229,11 +229,15 @@ Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/wha
   `not.toBeInTheDocument()` in `ImageSlot.test.tsx` failed 4 tests as expected.
 - 2026-12-03 (kit-ci:dependency-upgrades, kit-ci:watch-pr-ci): add a one-command "wait for
   Dependabot's rebase, then its checks": loop until `gh pr view <n> --json headRefOid`
-  differs from the old SHA, then `gh pr checks <n> --watch`, run in the background. Also
-  set `GH_NO_HINTS=1` in scripted `gh` calls: this `gh` prints a multi-line
-  `gh event listen` hint on every `pr view`/`pr checks`, which buried the output of the
-  wait loops. Evidence: the rebase waits for #10, #11 (twice) on 2026-12-03, where the
-  hint repeated about 10 times per wait.
+  differs from the old SHA, then `gh pr checks <n> --watch`, run in the background. Note
+  that gh 2.105 sometimes prints a multi-line hint suggesting `gh event listen` (event
+  subscriptions, in preview) after `pr view`/`pr checks`/`pr create`. In the wait loops it
+  repeated about 10 times per wait and buried the output. `GH_NO_HINTS=1` is **not** a
+  documented `gh` variable (it's absent from `gh help environment`) and didn't stop the
+  hint on `pr create`, and in a later test the hint didn't appear with or without it. So
+  don't rely on it: print only the lines the loop needs, and evaluate
+  `gh event listen` as the waiting primitive once it's out of preview. Evidence: the
+  rebase waits for #10 and #11 (twice) on 2026-12-03, and #16's `gh pr create`.
 - 2026-12-03 (kit-browser:browser-check): add a fallback for when the browser tools the
   profile names aren't loaded in the session: confirm the dev client is in the page,
   `curl` the entry and the key modules (each must return 200, which means it compiled),
