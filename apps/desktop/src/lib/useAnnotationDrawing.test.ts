@@ -199,6 +199,24 @@ describe('useAnnotationDrawing', () => {
       expect(result.current.draft).toBeNull()
     })
 
+    it.each([
+      ['the pointer is cancelled', () => fireEvent.pointerCancel(window)],
+      ['the window loses focus', () => fireEvent.blur(window)],
+    ])('drops the gesture when %s', (_, interrupt) => {
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown(press(0, 0)))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      act(() => {
+        interrupt()
+      })
+      act(() => result.current.onPointerMove({ x: 60, y: 60 }))
+      act(() => result.current.onPointerUp())
+
+      expect(result.current.draft).toBeNull()
+      expect(annotations()).toEqual([rect])
+    })
+
     it('stops listening to the window after unmount', () => {
       const { result, unmount } = setup('rect')
 

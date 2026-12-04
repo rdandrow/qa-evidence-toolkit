@@ -28,11 +28,17 @@ export interface Gesture {
   points: Point[]
 }
 
-/** A press that moves less than this far, in canvas px, is a click, not a drag. */
+/** A press that moves less than this far, in screen px, is a click, not a drag. */
 export const MIN_DRAG = 4
 
-/** The smallest a resize may shrink a side to, in canvas px. */
+/**
+ * The smallest a resize may shrink a side to. In screen px: Konva's `boundBoxFunc` works
+ * in absolute (display-scaled) coordinates.
+ */
 export const MIN_SIZE = 4
+
+/** The minimum width of the area that picks up a press on a line, in screen px. */
+export const HIT_STROKE = 12
 
 export function startGesture(tool: Tool, at: Point): Gesture | null {
   return tool === 'select' ? null : { tool, points: [at] }
@@ -44,12 +50,12 @@ export function extendGesture(gesture: Gesture, at: Point): Gesture {
   return { ...gesture, points }
 }
 
-function spansMinDrag(points: Point[]): boolean {
+function spansMinDrag(points: Point[], minDrag: number): boolean {
   const xs = points.map((p) => p.x)
   const ys = points.map((p) => p.y)
   const width = Math.max(...xs) - Math.min(...xs)
   const height = Math.max(...ys) - Math.min(...ys)
-  return Math.max(width, height) >= MIN_DRAG
+  return Math.max(width, height) >= minDrag
 }
 
 function dragShape(gesture: Gesture, id: string, style: AnnotationStyle): Annotation | null {
@@ -116,7 +122,8 @@ export function finishGesture(gesture: Gesture, ctx: FinishContext): Annotation 
         ? { ...createText(ctx.id, start, ctx.text, style), fontSize: DEFAULT_FONT_SIZE / scale }
         : null
     default:
-      return spansMinDrag(gesture.points) ? dragShape(gesture, ctx.id, style) : null
+      // Gesture points are in canvas px; MIN_DRAG is in screen px.
+      return spansMinDrag(gesture.points, MIN_DRAG / scale) ? dragShape(gesture, ctx.id, style) : null
   }
 }
 
@@ -133,6 +140,22 @@ export function cursorFor(
   if (drawing) return 'crosshair'
   if (overAnnotation) return 'move'
   return tool === 'select' ? 'default' : 'crosshair'
+}
+
+/**
+ * The hit width for a line (`hitStrokeWidth`, in canvas px): at least HIT_STROKE on screen,
+ * so thin lines are easy to grab, and never narrower than the stroke itself.
+ */
+export function hitStrokeWidth(strokeWidth: number, scale: number): number {
+  return Math.max(strokeWidth, HIT_STROKE / scale)
+}
+
+/** A point pulled onto the canvas, for a drag that has left it. */
+export function clampPoint(point: Point, canvas: { width: number; height: number }): Point {
+  return {
+    x: Math.min(Math.max(point.x, 0), canvas.width),
+    y: Math.min(Math.max(point.y, 0), canvas.height),
+  }
 }
 
 /** The option closest to `value`, e.g. to show a scaled stroke width in a fixed list. */

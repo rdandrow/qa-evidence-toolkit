@@ -44,7 +44,14 @@ describe('useAnnotationKeyboard', () => {
 
   it.each([
     ['an input', () => document.createElement('input')],
-    ['a select', () => document.createElement('select')],
+    [
+      'a number input',
+      () => {
+        const input = document.createElement('input')
+        input.type = 'number'
+        return input
+      },
+    ],
     ['a textarea', () => document.createElement('textarea')],
     [
       'an editable element',
@@ -64,6 +71,27 @@ describe('useAnnotationKeyboard', () => {
 
     expect(onDelete).not.toHaveBeenCalled()
     expect(onDeselect).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a select', () => document.createElement('select')],
+    [
+      'a color picker',
+      () => {
+        const input = document.createElement('input')
+        input.type = 'color'
+        return input
+      },
+    ],
+    ['a button', () => document.createElement('button')],
+  ])('still acts while %s has focus, since it takes no typing', (_, make) => {
+    const { onDelete } = setup()
+    const control = make()
+    document.body.append(control)
+
+    fireEvent.keyDown(control, { key: 'Delete' })
+
+    expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
   it('does nothing while disabled', () => {

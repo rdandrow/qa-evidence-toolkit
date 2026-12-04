@@ -35,7 +35,7 @@ export interface CanvasPress {
  *   gesture: moves update `draft` (the shape to preview), and the release adds the finished
  *   annotation and selects it (or adds nothing, for a stray click). The release is heard
  *   anywhere in the window, so leaving the canvas mid-drag doesn't end the gesture early.
- *   Escape cancels it.
+ *   Escape, a cancelled pointer, or the window losing focus cancels it.
  * - Only primary-button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
@@ -83,9 +83,14 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     }
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('keydown', onKeyDown)
+    // No pointerup follows a cancelled pointer or a switch to another app.
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
     return () => {
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
     }
   }, [onPointerUp, cancel])
 

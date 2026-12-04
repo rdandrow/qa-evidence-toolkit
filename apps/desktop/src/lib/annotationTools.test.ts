@@ -12,7 +12,10 @@ import {
   finishGesture,
   limitResize,
   MIN_DRAG,
+  clampPoint,
   cursorFor,
+  HIT_STROKE,
+  hitStrokeWidth,
   MIN_SIZE,
   nearestOption,
   previewGesture,
@@ -83,6 +86,16 @@ describe('finishGesture', () => {
       expect(finishGesture(drag(tool, { x: 10, y: 10 }, { x: 10 + almost, y: 10 }), ctx)).toBeNull()
     },
   )
+
+  it('measures the minimum drag on screen, so a shaky click on a scaled-down canvas is ignored', () => {
+    // At display scale 0.25, MIN_DRAG screen px is MIN_DRAG * 4 canvas px.
+    const quarter = { ...ctx, scale: 0.25 }
+    const short = drag('rect', { x: 0, y: 0 }, { x: MIN_DRAG * 4 - 1, y: 0 })
+    const enough = drag('rect', { x: 0, y: 0 }, { x: MIN_DRAG * 4, y: 0 })
+
+    expect(finishGesture(short, quarter)).toBeNull()
+    expect(finishGesture(enough, quarter)).not.toBeNull()
+  })
 
   it('creates a shape once the drag reaches the minimum in either direction', () => {
     expect(finishGesture(drag('arrow', { x: 0, y: 0 }, { x: 0, y: MIN_DRAG }), ctx)).not.toBeNull()
@@ -177,6 +190,30 @@ describe('cursorFor', () => {
 
   it('keeps the crosshair while drawing, even across an existing annotation', () => {
     expect(cursorFor('rect', true, true)).toBe('crosshair')
+  })
+})
+
+describe('hitStrokeWidth', () => {
+  it('is at least HIT_STROKE screen px, so thin lines are easy to grab', () => {
+    expect(hitStrokeWidth(2, 1)).toBe(HIT_STROKE)
+    expect(hitStrokeWidth(2, 0.25)).toBe(HIT_STROKE * 4)
+  })
+
+  it('is never narrower than the stroke itself, so its whole visible width is hit', () => {
+    expect(hitStrokeWidth(80, 0.25)).toBe(80)
+  })
+})
+
+describe('clampPoint', () => {
+  const canvas = { width: 200, height: 100 }
+
+  it('keeps a point inside the canvas as it is', () => {
+    expect(clampPoint({ x: 50, y: 60 }, canvas)).toEqual({ x: 50, y: 60 })
+  })
+
+  it('pulls a point past an edge back onto it', () => {
+    expect(clampPoint({ x: -5, y: 140 }, canvas)).toEqual({ x: 0, y: 100 })
+    expect(clampPoint({ x: 260, y: -1 }, canvas)).toEqual({ x: 200, y: 0 })
   })
 })
 

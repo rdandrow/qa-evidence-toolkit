@@ -9,9 +9,19 @@ export interface AnnotationKeyboardHandlers {
   enabled?: boolean
 }
 
-const EDITABLE = 'input, select, textarea, [contenteditable=""], [contenteditable="true"]'
+// Fields that take typing, where Backspace and Escape belong to the field. Selects, color
+// pickers and buttons don't, so the shortcuts still work while toolbar controls have focus.
+const EDITABLE = [
+  'textarea',
+  '[contenteditable=""]',
+  '[contenteditable="true"]',
+  'input:not([type])',
+  ...['text', 'search', 'email', 'url', 'tel', 'password', 'number'].map(
+    (type) => `input[type="${type}"]`,
+  ),
+].join(', ')
 
-/** True when the key was typed into a form field, where Backspace and Escape belong to it. */
+/** True when the key was typed into a text field, where Backspace and Escape belong to it. */
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(EDITABLE) !== null
 }

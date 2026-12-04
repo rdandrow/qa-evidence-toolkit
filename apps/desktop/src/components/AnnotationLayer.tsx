@@ -3,20 +3,18 @@ import { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Text, Transformer } f
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import type { Annotation } from '../lib/annotations'
-import { limitResize, transformerOptions } from '../lib/annotationTools'
+import { hitStrokeWidth, limitResize, transformerOptions } from '../lib/annotationTools'
 import { useAnnotationsStore } from '../store/annotations'
+import { useCanvasViewStore } from '../store/canvasView'
 
 /** Konva name on each annotation's Group, used to find which annotation a press hit. */
 export const ANNOTATION_NAME = 'annotation'
-
-/** Extra hit area around thin strokes (arrows, lines), so they're easy to grab. */
-const HIT_STROKE = 12
 
 /**
  * The drawn part of one annotation, at its Group's origin (geometry in the model is
  * relative to the origin, so every kind draws from 0,0).
  */
-function Body({ annotation: a }: { annotation: Annotation }) {
+function Body({ annotation: a, scale }: { annotation: Annotation; scale: number }) {
   // Strokes scale with the canvas like everything else (sizes are stored in canvas px).
   const stroke = { stroke: a.color, strokeWidth: a.strokeWidth }
   switch (a.kind) {
@@ -31,7 +29,7 @@ function Body({ annotation: a }: { annotation: Annotation }) {
           fill={a.color}
           pointerLength={a.strokeWidth * 3}
           pointerWidth={a.strokeWidth * 3}
-          hitStrokeWidth={HIT_STROKE}
+          hitStrokeWidth={hitStrokeWidth(a.strokeWidth, scale)}
           {...stroke}
         />
       )
@@ -41,7 +39,7 @@ function Body({ annotation: a }: { annotation: Annotation }) {
           points={a.points}
           lineCap="round"
           lineJoin="round"
-          hitStrokeWidth={HIT_STROKE}
+          hitStrokeWidth={hitStrokeWidth(a.strokeWidth, scale)}
           {...stroke}
         />
       )
@@ -84,6 +82,7 @@ function onTransformEnd(a: Annotation, event: KonvaEventObject<Event>) {
 export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
   const annotations = useAnnotationsStore((state) => state.annotations)
   const selectedId = useAnnotationsStore((state) => state.selectedId)
+  const scale = useCanvasViewStore((state) => state.scale)
   const layerRef = useRef<Konva.Layer>(null)
   const transformerRef = useRef<Konva.Transformer>(null)
 
@@ -109,12 +108,12 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
           onDragEnd={(event) => onDragEnd(a, event)}
           onTransformEnd={(event) => onTransformEnd(a, event)}
         >
-          <Body annotation={a} />
+          <Body annotation={a} scale={scale} />
         </Group>
       ))}
       {draft && (
         <Group x={draft.x} y={draft.y} listening={false} opacity={0.7}>
-          <Body annotation={draft} />
+          <Body annotation={draft} scale={scale} />
         </Group>
       )}
       {selected && (

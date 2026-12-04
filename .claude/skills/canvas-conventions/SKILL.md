@@ -55,17 +55,25 @@ interaction choices with the owner before building them.
   where a press never draws.
 - Cursor (`cursorFor`): move over an annotation, a crosshair where a drawing tool would draw
   and throughout a drawing, and the default arrow otherwise.
-- A drag finishes on a `pointerup` anywhere in the window (leaving the canvas doesn't end
-  it). Escape cancels a drawing and clears the selection, and Delete or Backspace removes
-  the selection (not while typing in a field, and not while the canvas is hidden). Only
-  the primary button counts.
+- Drawing moves and the release are heard on the whole window. A drag that leaves the
+  canvas keeps following the pointer, clamped to the edge (`clampPoint`), until it's
+  released. Escape, `pointercancel` or the window losing focus cancels a drawing (Escape
+  also clears the selection). Delete or Backspace removes the selection, except while
+  typing in a text field (selects, color pickers and buttons don't block it) or while the
+  canvas is hidden. Only the primary button counts.
+- Pointer thresholds are in **screen** px, like sizes: `MIN_DRAG` is divided by the display
+  scale (gesture points are in canvas px), and `hitStrokeWidth` makes lines at least
+  `HIT_STROKE` screen px wide to grab, and never narrower than the stroke.
+  `limitResize`'s `MIN_SIZE` is already in screen px, because Konva's `boundBoxFunc`
+  works in absolute coordinates.
 - Annotations follow the image they were drawn on (`lib/annotationPlacement.ts`, run by
   `store/annotationLayoutSync.ts`, started in `main.tsx`). When an image is replaced or
-  cleared, or the normalization mode changes, each annotation is assigned to the image that
-  fully contains it:
+  cleared, or the normalization mode changes, each annotation is assigned to the image it
+  **overlaps most** (or, touching neither, the nearest one):
   - on an image that's still there, it moves and scales with it (stroke, radius and font
-    included)
-  - on a replaced image, or crossing the divider, it's dropped
+    included), so a mode switch never drops anything
+  - on a replaced image, it's dropped (including one crossing the divider that's mostly
+    over that image)
   - while an image is missing, everything is kept until the next pair is placed, so
     re-capturing "Actual" keeps the markup on "Expected"
   - text is placed by its origin, since its rendered size isn't known outside Konva
@@ -106,5 +114,6 @@ interaction choices with the owner before building them.
 - Arrowheads add a little padding to an arrow's resize box, so arrow resizes can land
   slightly short.
 - While a resize handle is dragged, the stroke stretches with the shape until release.
-- An annotation that crosses the divider is dropped on any layout change, since it
-  belongs to neither image.
+- An annotation that crosses the divider moves with whichever image it overlaps most, so
+  after a layout change its far end may no longer point at the same spot on the other
+  image.

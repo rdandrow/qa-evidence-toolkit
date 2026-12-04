@@ -103,10 +103,43 @@ describe('reconcileAnnotations', () => {
     expect(reconcileAnnotations([onA, onB], drawnOn, now)).toEqual([onA])
   })
 
-  it('drops an annotation that crosses the divider once either image changes', () => {
-    const now: Placements = { ...drawnOn, B: { ...drawnOn.B, image: 'b2.png' } }
+  it('assigns an annotation crossing the divider to the image it overlaps most', () => {
+    // The arrow spans x 90..130: 10px over A, 20px over B.
+    const bReplaced: Placements = { ...drawnOn, B: { ...drawnOn.B, image: 'b2.png' } }
+    const aReplaced: Placements = { ...drawnOn, A: { ...drawnOn.A, image: 'a2.png' } }
 
-    expect(reconcileAnnotations([acrossDivider, onA], drawnOn, now)).toEqual([onA])
+    expect(reconcileAnnotations([acrossDivider, onA], drawnOn, bReplaced)).toEqual([onA])
+    expect(reconcileAnnotations([acrossDivider], drawnOn, aReplaced)).toEqual([acrossDivider])
+  })
+
+  it('decides by overlap, not by which image’s center is nearer', () => {
+    // A is tall (0..300), B short (0..100). Both annotations sit mostly on A, near its top
+    // right corner, so their centers are nearer B's center than A's.
+    const tallA: Placements = {
+      A: { image: 'a.png', rect: { x: 0, y: 0, width: 100, height: 300 } },
+      B: { image: 'b.png', rect: { x: 110, y: 0, width: 100, height: 100 } },
+    }
+    const box = createRect('box', { x: 50, y: 0 }, { x: 140, y: 10 }, style) // 50px on A, 30 on B
+    const note = createText('note', { x: 99, y: 10 }, 'Typo', style) // a point inside A
+    const bReplaced: Placements = { ...tallA, B: { ...tallA.B, image: 'b2.png' } }
+
+    expect(reconcileAnnotations([box, note], tallA, bReplaced)).toEqual([box, note])
+  })
+
+  it('keeps an annotation that reaches past its image’s edge when only the layout changes', () => {
+    // A marker centered near A's top edge pokes above it.
+    const edgeMarker = createMarker('m', { x: 50, y: 5 }, 1, style)
+    const moved: Placements = { ...drawnOn, A: { ...drawnOn.A, rect: { x: 0, y: 20, width: 100, height: 100 } } }
+
+    expect(reconcileAnnotations([edgeMarker], drawnOn, moved)).toEqual([{ ...edgeMarker, y: 25 }])
+  })
+
+  it('keeps an annotation that touches no image, moving it with the nearest one', () => {
+    // In the gap between A (0..100) and B (110..210), nearer to A.
+    const inGap = createText('t', { x: 103, y: 50 }, 'gap', style)
+    const moved: Placements = { ...drawnOn, A: { ...drawnOn.A, rect: { x: 0, y: 20, width: 100, height: 100 } } }
+
+    expect(reconcileAnnotations([inGap], drawnOn, moved)).toEqual([{ ...inGap, y: 70 }])
   })
 
   it('moves and scales a kept annotation with its image, stroke included', () => {

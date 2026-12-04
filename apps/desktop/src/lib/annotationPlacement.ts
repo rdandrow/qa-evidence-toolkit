@@ -3,9 +3,9 @@
  *
  * Annotations are stored in whole-canvas coordinates. When an image is replaced or cleared,
  * or the normalization mode changes, the layout moves and resizes the images. Each
- * annotation is assigned to the image that fully contains it. Annotations on an image
- * that's still there move and scale with it; those on a replaced image, or crossing the
- * divider, are dropped.
+ * annotation belongs to the image it overlaps most (or, touching neither, the nearest one).
+ * Annotations on an image that's still there move and scale with it; those on a replaced
+ * image are dropped. So a layout-only change (a mode switch) never drops anything.
  */
 import { transformAnnotation, type Annotation } from './annotations'
 import { computeLayout, type NormalizationMode, type PlacedImage } from './layout'
@@ -69,13 +69,34 @@ export function placementsFor(
   }
 }
 
-function contains(rect: PlacedImage, b: Bounds): boolean {
+/** Overlap along one axis; a zero-length extent (a point, a straight line) counts as 1 if inside. */
+function axisOverlap(start: number, end: number, rectStart: number, rectEnd: number): number {
+  if (end === start) return start >= rectStart && start <= rectEnd ? 1 : 0
+  return Math.max(0, Math.min(end, rectEnd) - Math.max(start, rectStart))
+}
+
+function overlap(rect: PlacedImage, b: Bounds): number {
   return (
-    b.x >= rect.x &&
-    b.y >= rect.y &&
-    b.x + b.width <= rect.x + rect.width &&
-    b.y + b.height <= rect.y + rect.height
+    axisOverlap(b.x, b.x + b.width, rect.x, rect.x + rect.width) *
+    axisOverlap(b.y, b.y + b.height, rect.y, rect.y + rect.height)
   )
+}
+
+function centerDistance(rect: PlacedImage, b: Bounds): number {
+  const dx = rect.x + rect.width / 2 - (b.x + b.width / 2)
+  const dy = rect.y + rect.height / 2 - (b.y + b.height / 2)
+  return Math.hypot(dx, dy)
+}
+
+/** The image an annotation belongs to: the one it overlaps most, else the nearest. */
+function owner(from: Placements, b: Bounds): Slot {
+  const [first, second] = SLOTS
+  const overlapFirst = overlap(from[first].rect, b)
+  const overlapSecond = overlap(from[second].rect, b)
+  if (overlapFirst !== overlapSecond) return overlapFirst > overlapSecond ? first : second
+  return centerDistance(from[first].rect, b) <= centerDistance(from[second].rect, b)
+    ? first
+    : second
 }
 
 function samePlacements(a: Placements, b: Placements): boolean {
@@ -113,9 +134,8 @@ export function reconcileAnnotations(
 ): Annotation[] {
   if (samePlacements(from, to)) return annotations
   return annotations.flatMap((a) => {
-    const bounds = annotationBounds(a)
-    const slot = SLOTS.find((s) => contains(from[s].rect, bounds))
-    if (!slot || from[slot].image !== to[slot].image) return []
+    const slot = owner(from, annotationBounds(a))
+    if (from[slot].image !== to[slot].image) return []
     return [remap(a, from[slot].rect, to[slot].rect)]
   })
 }
