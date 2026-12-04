@@ -23,7 +23,8 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
-  their stores (coordinates and display scale, sizes, Preview-style selection, Transformer).
+  their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,
+  the shortcuts list, Transformer).
 
 ## Stack
 
