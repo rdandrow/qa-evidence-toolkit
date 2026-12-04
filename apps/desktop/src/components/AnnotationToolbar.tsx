@@ -108,11 +108,11 @@ export function AnnotationToolbar() {
       </button>
       <div role="group" aria-label="History" className="flex gap-1">
         {/* aria-disabled, not disabled: a disabled button drops focus when the last step
-            is undone or redone. */}
+            is undone or redone. With nothing to undo or redo, a click changes nothing. */}
         <button
           type="button"
           aria-disabled={!canUndo}
-          onClick={() => canUndo && undo()}
+          onClick={undo}
           className={buttonClass}
         >
           Undo
@@ -120,7 +120,7 @@ export function AnnotationToolbar() {
         <button
           type="button"
           aria-disabled={!canRedo}
-          onClick={() => canRedo && redo()}
+          onClick={redo}
           className={buttonClass}
         >
           Redo

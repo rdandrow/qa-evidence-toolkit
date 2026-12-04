@@ -95,5 +95,6 @@ describe('samePlainData', () => {
     expect(samePlainData({ x: 1, y: 2 }, { y: 2, x: 1 })).toBe(true)
     expect(samePlainData({ x: 1 }, { x: 1, y: undefined })).toBe(false)
     expect(samePlainData(null, {})).toBe(false)
+    expect(samePlainData([1], { 0: 1 })).toBe(false)
   })
 })
