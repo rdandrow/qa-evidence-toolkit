@@ -227,7 +227,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 **Phase 1: finish the Compare MVP (in `apps/desktop`)**
 
-5. ✅ **Done.** **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
+5. ✅ **Done (#17, #19, #20).** **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
    - ✅ **5(a) done:** the annotation model (`src/lib/annotations.ts`: all six kinds, create, move, resize) and the `annotations` store (add, select, move, transform, setText, remove, clear), with no canvas yet.
    - ✅ **5(b) done:** the annotation layer, the toolbar (Select, Rectangle, Ellipse, Arrow and Marker tools, color, stroke width, Delete), and gesture logic for all six tools. It also covers:
      - select, move, resize and delete through Konva's Transformer
@@ -237,7 +237,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
      - annotations following their image when an image or the mode changes
 
      The rules are in the local `canvas-conventions` skill.
-   - ✅ **5(c) done:** the freehand tool, and the text tool: click to place, edit in place in an HTML textarea matched to the display scale, double-click to re-edit, Enter commits, Shift+Enter adds a line, Escape cancels.
+   - ✅ **5(c) done (#20):** the freehand tool, and the text tool: click to place, edit in place in an HTML textarea matched to the display scale, double-click to re-edit, Enter commits, Shift+Enter adds a line, Escape cancels.
 6. ⏭️ **Next.** **Undo and redo** on the serializable stores. *Done when:* any annotation action can be undone and redone in tests.
 7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model. Note from step 3's review: core requires image attachments to have a positive width and height, but intake can load an SVG with no intrinsic size as 0×0. Decide whether intake rejects such files or normalizes them before the stub is built.
 8. **Add Playwright** for the web build and write the first end-to-end tests (paste, annotate, export). *Done when:* they run in CI.
