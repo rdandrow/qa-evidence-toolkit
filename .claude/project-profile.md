@@ -148,6 +148,12 @@ server is the whole app.
     by `apps/desktop/src/components/ImageSlot.test.tsx`.
   - The first use of these tools in a session needs a permission prompt. "Permission
     request aborted" means it wasn't approved, so ask; don't retry.
+  - Some sessions don't load the `mcp__client__*` tools at all (2026-12-03,
+    PR #9's check). Then fall back to: the page contains `@vite/client`;
+    `/src/main.tsx`, `/src/App.tsx`, `/src/components/ComparisonCanvas.tsx` and the
+    `react-konva` dep under `/node_modules/.vite/deps/` each return 200 through `curl`;
+    the dev log shows no errors. Say plainly that no visual check was done, and ask the
+    user to look if the change affects rendering.
 
 ## CI
 
@@ -177,6 +183,27 @@ server is the whole app.
 - **Held packages:** none
 - **Tooling traps:** a Vite config change can affect both dev and test, because the
   workspace `vite.config.ts` is shared. Run `npm test` after any change to it.
+- **Types packages:** `@types/node` follows the major in `.nvmrc`. Node types load only
+  in the `tsconfig.node.json` files (root and `apps/desktop`, for `vite.config.ts`); the
+  app uses `vite/client` and `packages/core` uses `"types": []`. For a types bump, check
+  that `npm ls <pkg> --all` dedupes to one version, and typecheck with `tsc -b --force`.
+- **Merge order for several open Dependabot PRs:** they all edit the one root
+  `package-lock.json`, so they conflict with each other (and in `apps/desktop/package.json`
+  when they touch neighbouring lines). Merge the grouped minor/patch PR first, then single
+  majors one at a time, with `@dependabot rebase` and a green CI run on the new head
+  between merges.
+- **npm install-scripts warning:** `npm ci` prints `npm warn install-scripts ... Run npm
+  install-scripts ls to review`, but `npm install-scripts ls` reports "No packages with
+  unreviewed install scripts" (2026-12-03). It's noise for now. Re-check it when a new
+  dependency is added.
+- **Test tiers for dependency PRs:** today the Baseline (lint, typecheck, Vitest unit and
+  component tests through `coverage`, build, Node import) is every automated test
+  there is: no integration tests (no services) and no e2e yet. Rendering-affecting bumps
+  (`konva`, `react-konva`, `react`, `vite`, `tailwindcss`) can change what the canvas
+  draws, which jsdom can't see. Until Playwright lands (section 10, step 8), cover those
+  with the browser check. Once it lands, add the e2e suite, and step 7's
+  export-matches-screen pixel check, to the verification for those bumps and for any
+  `@playwright/test` bump.
 
 ## Kit candidates
 
@@ -184,4 +211,61 @@ server is the whole app.
 Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/what happened>
 -->
 
-none yet
+- 2026-12-03 (kit-ci:dependency-upgrades): when several Dependabot PRs share one lockfile,
+  check them pairwise for conflicts at triage (`git merge-tree --write-tree`, which touches
+  no branch) and choose a merge order (grouped first, then majors). Pre-verify the later
+  PRs on their current heads. After each `@dependabot rebase`, confirm that only the
+  lockfile changed and that CI is green on the new head SHA, instead of repeating the
+  full local baseline. The "Several security PRs at once" advice, that lockfile changes
+  to different packages usually merge cleanly and can be tested in one combined
+  worktree, didn't hold for npm. Evidence: #9, #10 and #11 all conflicted in
+  `package-lock.json`, and #10 and #11 also in `apps/desktop/package.json`, so the
+  combined worktree failed. #11 was pre-verified before #10 merged and needed only a
+  CI-on-new-head check after its rebase.
+- 2026-12-03 (kit-ci:dependency-upgrades): for a tool that runs checks, "run both
+  versions" should mean the version the base branch's lockfile installs, not the bottom
+  of the manifest range. When both versions print nothing, plant a known violation (a
+  `debugger` and an unused variable) and confirm both report it identically, so the
+  matching empty output isn't vacuous. Evidence: #9, where `main` resolved oxlint 1.94.0
+  under `^1.90.0`. Both 1.94 and 1.95 printed nothing on the repo, and the planted file
+  gave identical warnings from both.
+- 2026-12-03 (kit-ci:dependency-upgrades): for a major bump of a test-matcher or test-setup
+  library, prove the matchers still register: invert one assertion in a scratch copy and
+  confirm the tests fail with the matcher's own error. A green suite alone can't
+  distinguish that from matchers that silently stopped loading. Evidence: #11
+  (`@testing-library/jest-dom` 8). Flipping `toBeInTheDocument()` to
+  `not.toBeInTheDocument()` in `ImageSlot.test.tsx` failed 4 tests as expected.
+- 2026-12-03 (kit-ci:dependency-upgrades, kit-ci:watch-pr-ci): add a one-command "wait for
+  Dependabot's rebase, then its checks": loop until `gh pr view <n> --json headRefOid`
+  differs from the old SHA, then `gh pr checks <n> --watch`, run in the background. Note
+  that gh 2.105 sometimes prints a multi-line hint suggesting `gh event listen` (event
+  subscriptions, in preview) after `pr view`/`pr checks`/`pr create`. In the wait loops it
+  repeated about 10 times per wait and buried the output. `GH_NO_HINTS=1` is **not** a
+  documented `gh` variable (it's absent from `gh help environment`) and didn't stop the
+  hint on `pr create`, and in a later test the hint didn't appear with or without it. So
+  don't rely on it: print only the lines the loop needs, and evaluate
+  `gh event listen` as the waiting primitive once it's out of preview. Evidence: the
+  rebase waits for #10 and #11 (twice) on 2026-12-03, and #16's `gh pr create`.
+- 2026-12-03 (kit-ci:dependency-upgrades): add a "which test tiers" step to triage. Map
+  each kind of bump to the test tiers that can actually detect a regression in it, and
+  read them from the profile:
+  - types and lint tools: typecheck and lint
+  - test libraries: unit tests plus an inverted-assertion probe
+  - rendering, UI and build tooling: e2e and visual or pixel checks
+  - database drivers and ORMs: integration tests against a real database
+  - everything: the unit suite
+
+  When a needed tier doesn't exist yet, say so in the triage comment and use the
+  manual check that stands in for it, rather than letting green unit tests imply
+  coverage. Today the skill says "run the baseline" plus a browser check for tooling,
+  without asking whether the baseline can see the change. Evidence: #9 bumped konva and
+  vite. The 77 Vitest tests run under jsdom with Konva mocked, so they can't see canvas
+  rendering, and with no e2e suite yet (section 10, step 8) the only rendering check was
+  a module-serves check, recorded as "no visual check done".
+- 2026-12-03 (kit-browser:browser-check): add a fallback for when the browser tools the
+  profile names aren't loaded in the session: confirm the dev client is in the page,
+  `curl` the entry and the key modules (each must return 200, which means it compiled),
+  read the dev log for errors, and report explicitly that no visual check was done.
+  Today the skill has no next step when the MCP tools are missing and the profile rules
+  out Playwright. Evidence: #9's check (vite 8.4, konva 10.11), where
+  `mcp__client__*` weren't available.
