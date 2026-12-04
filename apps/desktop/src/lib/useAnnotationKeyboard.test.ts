@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationKeyboard } from './useAnnotationKeyboard'
 
-function setup() {
+function setup(enabled = true) {
   const onDelete = vi.fn()
   const onDeselect = vi.fn()
-  const hook = renderHook(() => useAnnotationKeyboard({ onDelete, onDeselect }))
+  const hook = renderHook(() => useAnnotationKeyboard({ onDelete, onDeselect, enabled }))
   return { onDelete, onDeselect, hook }
 }
 
@@ -61,6 +61,16 @@ describe('useAnnotationKeyboard', () => {
 
     fireEvent.keyDown(field, { key: 'Backspace' })
     fireEvent.keyDown(field, { key: 'Escape' })
+
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(onDeselect).not.toHaveBeenCalled()
+  })
+
+  it('does nothing while disabled', () => {
+    const { onDelete, onDeselect } = setup(false)
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+    fireEvent.keyDown(window, { key: 'Escape' })
 
     expect(onDelete).not.toHaveBeenCalled()
     expect(onDeselect).not.toHaveBeenCalled()

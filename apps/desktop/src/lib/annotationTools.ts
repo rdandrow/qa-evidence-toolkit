@@ -111,6 +111,7 @@ export interface TransformerOptions {
   flipEnabled: boolean
   keepRatio: boolean
   enabledAnchors: string[]
+  ignoreStroke: boolean
 }
 
 /**
@@ -125,6 +126,9 @@ export function transformerOptions(kind: AnnotationKind): TransformerOptions {
     flipEnabled: kind !== 'text',
     keepRatio: proportional,
     enabledAnchors: proportional ? CORNER_ANCHORS : ALL_ANCHORS,
+    // Strokes don't scale with the shape (strokeScaleEnabled: false), so size the handles
+    // to the stroke-free geometry; the reported scale then applies to the model exactly.
+    ignoreStroke: true,
   }
 }
 

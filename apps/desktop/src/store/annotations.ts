@@ -16,6 +16,8 @@ export interface AnnotationsState {
   /** Selects an existing annotation, or clears the selection with null. Unknown ids are ignored. */
   select: (id: string | null) => void
   move: (id: string, dx: number, dy: number) => void
+  /** Moves an annotation's origin to (x, y), as a Konva drag reports it. */
+  moveTo: (id: string, x: number, y: number) => void
   transform: (id: string, transform: AnnotationTransform) => void
   setText: (id: string, text: string) => void
   /** Changes the color and/or stroke width of one annotation. */
@@ -55,6 +57,8 @@ export const useAnnotationsStore = create<AnnotationsState>((set) => ({
       (id === null || has(state, id)) && id !== state.selectedId ? { selectedId: id } : state,
     ),
   move: (id, dx, dy) => set((state) => updateOne(state, id, (a) => moveAnnotation(a, dx, dy))),
+  moveTo: (id, x, y) =>
+    set((state) => updateOne(state, id, (a) => (a.x === x && a.y === y ? a : { ...a, x, y }))),
   transform: (id, transform) =>
     set((state) => updateOne(state, id, (a) => transformAnnotation(a, transform))),
   setText: (id, text) =>

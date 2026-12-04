@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
+import { act, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationDrawing } from './useAnnotationDrawing'
 import { createMarker, createRect, DEFAULT_STYLE } from './annotations'
 import type { Tool } from './annotationTools'
@@ -15,6 +15,14 @@ function setup(tool: Tool) {
   return renderHook(() => useAnnotationDrawing(() => `id-${++n}`))
 }
 
+const press = (x: number, y: number, hitId: string | null = null, extra = {}) => ({
+  at: { x, y },
+  hitId,
+  onHandle: false,
+  button: 0,
+  ...extra,
+})
+
 const annotations = () => useAnnotationsStore.getState().annotations
 const selectedId = () => useAnnotationsStore.getState().selectedId
 
@@ -27,7 +35,7 @@ describe('useAnnotationDrawing', () => {
     it('selects the annotation that was pressed', () => {
       const { result } = setup('select')
 
-      act(() => result.current.onPointerDown({ x: 5, y: 5 }, 'r1'))
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
 
       expect(selectedId()).toBe('r1')
     })
@@ -36,15 +44,24 @@ describe('useAnnotationDrawing', () => {
       useAnnotationsStore.setState({ selectedId: 'r1' })
       const { result } = setup('select')
 
-      act(() => result.current.onPointerDown({ x: 50, y: 50 }, null))
+      act(() => result.current.onPointerDown(press(50, 50, null)))
 
       expect(selectedId()).toBeNull()
+    })
+
+    it('keeps the selection when a resize handle is pressed', () => {
+      useAnnotationsStore.setState({ selectedId: 'r1' })
+      const { result } = setup('select')
+
+      act(() => result.current.onPointerDown(press(12, 12, null, { onHandle: true })))
+
+      expect(selectedId()).toBe('r1')
     })
 
     it('never draws', () => {
       const { result } = setup('select')
 
-      act(() => result.current.onPointerDown({ x: 50, y: 50 }, null))
+      act(() => result.current.onPointerDown(press(50, 50, null)))
       act(() => result.current.onPointerMove({ x: 90, y: 90 }))
       act(() => result.current.onPointerUp())
 
@@ -57,7 +74,7 @@ describe('useAnnotationDrawing', () => {
     it('shows a draft while dragging, then adds the shape on release', () => {
       const { result } = setup('ellipse')
 
-      act(() => result.current.onPointerDown({ x: 10, y: 10 }, null))
+      act(() => result.current.onPointerDown(press(10, 10, null)))
       act(() => result.current.onPointerMove({ x: 50, y: 30 }))
 
       expect(result.current.draft).toMatchObject({ kind: 'ellipse', radiusX: 20, radiusY: 10 })
@@ -75,7 +92,7 @@ describe('useAnnotationDrawing', () => {
     it('draws even when the press lands on an existing annotation', () => {
       const { result } = setup('rect')
 
-      act(() => result.current.onPointerDown({ x: 5, y: 5 }, 'r1'))
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
       act(() => result.current.onPointerMove({ x: 40, y: 40 }))
       act(() => result.current.onPointerUp())
 
@@ -86,7 +103,7 @@ describe('useAnnotationDrawing', () => {
     it('adds nothing for a click that never became a drag', () => {
       const { result } = setup('arrow')
 
-      act(() => result.current.onPointerDown({ x: 10, y: 10 }, null))
+      act(() => result.current.onPointerDown(press(10, 10, null)))
       act(() => result.current.onPointerMove({ x: 11, y: 11 }))
       act(() => result.current.onPointerUp())
 
@@ -100,9 +117,9 @@ describe('useAnnotationDrawing', () => {
       })
       const { result } = setup('marker')
 
-      act(() => result.current.onPointerDown({ x: 30, y: 30 }, null))
+      act(() => result.current.onPointerDown(press(30, 30, null)))
       act(() => result.current.onPointerUp())
-      act(() => result.current.onPointerDown({ x: 60, y: 30 }, null))
+      act(() => result.current.onPointerDown(press(60, 30, null)))
       act(() => result.current.onPointerUp())
 
       expect(annotations().map((a) => a.kind === 'marker' && a.number)).toEqual([1, 2, 3])
@@ -118,10 +135,57 @@ describe('useAnnotationDrawing', () => {
       expect(annotations()).toEqual([rect])
     })
 
+    it('ignores presses with any button but the primary one', () => {
+      const { result } = setup('marker')
+
+      act(() => result.current.onPointerDown(press(30, 30, null, { button: 2 })))
+      act(() => result.current.onPointerUp())
+
+      expect(annotations()).toEqual([rect])
+    })
+
+    it('keeps drawing when the pointer leaves the canvas, finishing on release anywhere', () => {
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown(press(0, 0)))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      act(() => {
+        fireEvent.pointerUp(window)
+      })
+
+      expect(annotations()).toHaveLength(2)
+      expect(result.current.draft).toBeNull()
+    })
+
+    it('cancels the shape being drawn on Escape', () => {
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown(press(0, 0)))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      act(() => {
+        fireEvent.keyDown(window, { key: 'Escape' })
+      })
+      act(() => result.current.onPointerUp())
+
+      expect(annotations()).toEqual([rect])
+      expect(result.current.draft).toBeNull()
+    })
+
+    it('stops listening to the window after unmount', () => {
+      const { result, unmount } = setup('rect')
+
+      act(() => result.current.onPointerDown(press(0, 0)))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      unmount()
+      fireEvent.pointerUp(window)
+
+      expect(annotations()).toEqual([rect])
+    })
+
     it('drops the gesture on cancel', () => {
       const { result } = setup('rect')
 
-      act(() => result.current.onPointerDown({ x: 0, y: 0 }, null))
+      act(() => result.current.onPointerDown(press(0, 0, null)))
       act(() => result.current.onPointerMove({ x: 40, y: 40 }))
       act(() => result.current.cancel())
       act(() => result.current.onPointerUp())

@@ -67,6 +67,15 @@ describe('useAnnotationsStore', () => {
     expect(state().annotations).toEqual([rect, { ...arrow, x: 15, y: 5 }])
   })
 
+  it('moves the named annotation to an absolute origin', () => {
+    state().add(rect)
+    state().add(arrow)
+
+    state().moveTo('a1', 70, 80)
+
+    expect(state().annotations).toEqual([rect, { ...arrow, x: 70, y: 80 }])
+  })
+
   it('transforms (resizes) only the named annotation', () => {
     state().add(rect)
     state().add(arrow)
@@ -128,6 +137,7 @@ describe('useAnnotationsStore', () => {
     state().setText('missing', 'x')
     state().remove('missing')
     state().restyle('missing', { color: '#0000ff' })
+    state().moveTo('r1', rect.x, rect.y)
     state().restyle('r1', { color: rect.color, strokeWidth: rect.strokeWidth })
     state().setText('r1', 'not a text annotation')
     state().transform('r1', { x: 0, y: 0, scaleX: 0, scaleY: 1 })

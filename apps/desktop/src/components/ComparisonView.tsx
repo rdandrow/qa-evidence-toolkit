@@ -26,7 +26,11 @@ export function ComparisonView() {
   const hasBothImages = useImageSlotsStore((state) => Boolean(state.slots.A && state.slots.B))
   const mode = useLayoutModeStore((state) => state.mode)
   const setMode = useLayoutModeStore((state) => state.setMode)
-  useAnnotationKeyboard({ onDelete: deleteSelected, onDeselect: deselect })
+  useAnnotationKeyboard({
+    onDelete: deleteSelected,
+    onDeselect: deselect,
+    enabled: hasBothImages,
+  })
 
   if (!hasBothImages) return null
 

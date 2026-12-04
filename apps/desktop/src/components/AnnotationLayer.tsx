@@ -69,8 +69,7 @@ function Body({ annotation: a }: { annotation: Annotation }) {
 }
 
 function onDragEnd(a: Annotation, event: KonvaEventObject<DragEvent>) {
-  const node = event.target
-  useAnnotationsStore.getState().move(a.id, node.x() - a.x, node.y() - a.y)
+  useAnnotationsStore.getState().moveTo(a.id, event.target.x(), event.target.y())
 }
 
 function onTransformEnd(a: Annotation, event: KonvaEventObject<Event>) {
@@ -89,7 +88,8 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
   const layerRef = useRef<Konva.Layer>(null)
   const transformerRef = useRef<Konva.Transformer>(null)
 
-  const selected = selecting ? annotations.find((a) => a.id === selectedId) : undefined
+  // Choosing a drawing tool clears the selection (AnnotationToolbar), so no tool check here.
+  const selected = annotations.find((a) => a.id === selectedId)
 
   useEffect(() => {
     const node = selected ? layerRef.current?.findOne(`#${selected.id}`) : undefined

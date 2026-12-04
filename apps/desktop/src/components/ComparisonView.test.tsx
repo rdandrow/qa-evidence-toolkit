@@ -83,6 +83,17 @@ describe('ComparisonView', () => {
     expect(useAnnotationsStore.getState().annotations).toEqual([other])
   })
 
+  it('ignores the Delete key while the canvas is hidden', () => {
+    const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
+    render(<ComparisonView />)
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+
+    expect(useAnnotationsStore.getState().annotations).toEqual([rect])
+  })
+
   it('hides the annotation toolbar until both slots have an image', () => {
     useImageSlotsStore.getState().setSlotImage('A', sampleImage)
 

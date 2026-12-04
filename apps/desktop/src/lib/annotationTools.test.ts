@@ -144,6 +144,12 @@ describe('transformerOptions', () => {
     expect(transformerOptions(kind).rotateEnabled).toBe(false)
   })
 
+  it.each(kinds)('sizes the handles to the shape without its stroke (%s)', (kind) => {
+    // Strokes don't scale (strokeScaleEnabled: false), so the box must exclude them or
+    // the reported scale over- or under-shoots the geometry.
+    expect(transformerOptions(kind).ignoreStroke).toBe(true)
+  })
+
   it('does not let text be flipped', () => {
     expect(transformerOptions('text').flipEnabled).toBe(false)
     expect(transformerOptions('rect').flipEnabled).toBe(true)

@@ -27,8 +27,12 @@ export function ComparisonCanvas() {
   function onPointerDown(event: KonvaEventObject<PointerEvent>) {
     const at = event.target.getStage()?.getPointerPosition()
     if (!at) return
-    const hit = event.target.findAncestor(`.${ANNOTATION_NAME}`, true)
-    drawing.onPointerDown(at, hit?.id() ?? null)
+    drawing.onPointerDown({
+      at,
+      hitId: event.target.findAncestor(`.${ANNOTATION_NAME}`, true)?.id() ?? null,
+      onHandle: Boolean(event.target.findAncestor('Transformer')),
+      button: event.evt.button,
+    })
   }
 
   function onPointerMove(event: KonvaEventObject<PointerEvent>) {
@@ -44,8 +48,6 @@ export function ComparisonCanvas() {
       style={{ cursor: drawingTool ? 'crosshair' : 'default' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={drawing.onPointerUp}
-      onPointerLeave={drawing.onPointerUp}
     >
       <Layer>
         <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={BACKGROUND_COLOR} />

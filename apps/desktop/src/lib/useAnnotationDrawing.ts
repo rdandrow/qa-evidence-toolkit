@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Annotation, Point } from './annotations'
 import {
   extendGesture,
@@ -12,23 +12,40 @@ import { useAnnotationsStore } from '../store/annotations'
 
 const randomId = () => crypto.randomUUID()
 
+/** A press on the canvas, as the Konva component reports it. */
+export interface CanvasPress {
+  /** Canvas coordinates. */
+  at: Point
+  /** The annotation under the pointer, if any. */
+  hitId: string | null
+  /** True when the press is on a resize handle (Konva's Transformer). */
+  onHandle: boolean
+  /** The mouse button (`PointerEvent.button`): 0 is the primary button. */
+  button: number
+}
+
 /**
  * The press-move-release flow on the annotation canvas. The Konva component only turns
- * its events into canvas points (and the id of the annotation under the pointer, if any).
+ * its events into a `CanvasPress` or a canvas point.
  *
- * - Select tool: pressing an annotation selects it; pressing empty canvas deselects.
+ * - Select tool: pressing an annotation selects it, pressing empty canvas deselects, and
+ *   pressing a resize handle leaves the selection for the Transformer to resize.
  * - Drawing tools: a press starts a gesture, moves update `draft` (the shape to preview),
- *   and the release adds the finished annotation (or nothing, for a stray click).
+ *   and the release adds the finished annotation (or nothing, for a stray click). The
+ *   release is heard anywhere in the window, so leaving the canvas mid-drag doesn't end the
+ *   gesture early. Escape cancels it.
+ * - Only the primary button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
   // A ref, not state: a move and a release can arrive before React re-renders.
   const gesture = useRef<Gesture | null>(null)
   const [draft, setDraft] = useState<Annotation | null>(null)
 
-  const onPointerDown = useCallback((at: Point, hitId: string | null) => {
+  const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
+    if (button !== 0) return
     // A press alone draws nothing visible; the draft appears on the first move.
     gesture.current = startGesture(useAnnotationToolStore.getState().tool, at)
-    if (!gesture.current) useAnnotationsStore.getState().select(hitId)
+    if (!gesture.current && !onHandle) useAnnotationsStore.getState().select(hitId)
   }, [])
 
   const onPointerMove = useCallback((at: Point) => {
@@ -52,6 +69,18 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     gesture.current = null
     setDraft(null)
   }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancel()
+    }
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [onPointerUp, cancel])
 
   return { draft, onPointerDown, onPointerMove, onPointerUp, cancel }
 }
