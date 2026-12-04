@@ -4,6 +4,7 @@ import { syncAnnotationsWithLayout } from './annotationLayoutSync'
 import { useAnnotationsStore } from './annotations'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
+import { useTextEditorStore } from './textEditor'
 
 const image = (dataUrl: string, width = 100, height = 100) => ({
   name: dataUrl,
@@ -26,6 +27,7 @@ describe('syncAnnotationsWithLayout', () => {
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useLayoutModeStore.setState({ mode: 'match-height' })
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
+    useTextEditorStore.setState({ editing: null, draft: '' })
     stop = syncAnnotationsWithLayout()
     slots().setSlotImage('A', image('a'))
     slots().setSlotImage('B', image('b'))
@@ -89,5 +91,30 @@ describe('syncAnnotationsWithLayout', () => {
     slots().setSlotImage('B', image('b-recaptured'))
 
     expect(annotations()).toEqual([onA, onB])
+  })
+
+  describe('with text being typed (no blur ends it, e.g. a file dropped on a slot)', () => {
+    function typeNewText() {
+      useTextEditorStore.getState().startNew({ x: 10, y: 10 })
+      useTextEditorStore.getState().setDraft('Hi')
+    }
+
+    it('commits it first, so it follows its image like the rest', () => {
+      typeNewText()
+
+      slots().setSlotImage('B', image('b-short', 100, 50))
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(annotations().at(-1)).toMatchObject({ kind: 'text', text: 'Hi', x: 5, y: 5 })
+    })
+
+    it('commits it when an image is cleared, and keeps it like the rest', () => {
+      typeNewText()
+
+      slots().clearSlot('B')
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(annotations().at(-1)).toMatchObject({ kind: 'text', text: 'Hi', x: 10, y: 10 })
+    })
   })
 })

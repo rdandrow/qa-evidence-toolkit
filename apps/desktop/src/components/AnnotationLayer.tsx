@@ -6,6 +6,8 @@ import type { Annotation } from '../lib/annotations'
 import { hitStrokeWidth, limitResize, transformerOptions } from '../lib/annotationTools'
 import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
+import { useTextEditorStore } from '../store/textEditor'
+import { TEXT_FONT_FAMILY, TEXT_LINE_HEIGHT } from '../lib/textEditing'
 
 /** Konva name on each annotation's Group, used to find which annotation a press hit. */
 export const ANNOTATION_NAME = 'annotation'
@@ -44,7 +46,16 @@ function Body({ annotation: a, scale }: { annotation: Annotation; scale: number 
         />
       )
     case 'text':
-      return <Text text={a.text} fontSize={a.fontSize} fill={a.color} />
+      // Font and line height match the in-place editor (TextEditor), so editing doesn't shift it.
+      return (
+        <Text
+          text={a.text}
+          fontSize={a.fontSize}
+          fontFamily={TEXT_FONT_FAMILY}
+          lineHeight={TEXT_LINE_HEIGHT}
+          fill={a.color}
+        />
+      )
     case 'marker':
       return (
         <>
@@ -70,6 +81,11 @@ function onDragEnd(a: Annotation, event: KonvaEventObject<DragEvent>) {
   useAnnotationsStore.getState().moveTo(a.id, event.target.x(), event.target.y())
 }
 
+/** Double-clicking text, with any tool, edits it in place (as in Preview). */
+function onDblClick(a: Annotation) {
+  if (a.kind === 'text') useTextEditorStore.getState().startEdit(a.id)
+}
+
 function onTransformEnd(a: Annotation, event: KonvaEventObject<Event>) {
   const node = event.target
   const transform = { x: node.x(), y: node.y(), scaleX: node.scaleX(), scaleY: node.scaleY() }
@@ -83,12 +99,14 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
   const annotations = useAnnotationsStore((state) => state.annotations)
   const selectedId = useAnnotationsStore((state) => state.selectedId)
   const scale = useCanvasViewStore((state) => state.scale)
+  // Text being edited is hidden (the editor covers it), and has no resize handles meanwhile.
+  const editingId = useTextEditorStore((state) => state.editing?.id ?? null)
   const layerRef = useRef<Konva.Layer>(null)
   const transformerRef = useRef<Konva.Transformer>(null)
 
   // Annotations can be grabbed with any tool (see useAnnotationDrawing), so the selection
   // and its handles show whatever tool is active.
-  const selected = annotations.find((a) => a.id === selectedId)
+  const selected = annotations.find((a) => a.id === selectedId && a.id !== editingId)
 
   useEffect(() => {
     const node = selected ? layerRef.current?.findOne(`#${selected.id}`) : undefined
@@ -105,6 +123,9 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
           x={a.x}
           y={a.y}
           draggable
+          visible={a.id !== editingId}
+          onDblClick={() => onDblClick(a)}
+          onDblTap={() => onDblClick(a)}
           onDragEnd={(event) => onDragEnd(a, event)}
           onTransformEnd={(event) => onTransformEnd(a, event)}
         >

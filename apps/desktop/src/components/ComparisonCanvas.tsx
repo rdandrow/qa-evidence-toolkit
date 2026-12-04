@@ -11,6 +11,7 @@ import { useCanvasViewStore } from '../store/canvasView'
 import { useEffect, useRef, useState } from 'react'
 import type Konva from 'konva'
 import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
+import { TextEditor } from './TextEditor'
 import type { KonvaEventObject } from 'konva/lib/Node'
 
 const BACKGROUND_COLOR = '#d4d4d4'
@@ -88,29 +89,33 @@ export function ComparisonCanvas() {
     // The wrapper takes the full width and is what gets measured; the Stage sits inside it.
     // An outline (not a border) keeps the frame from adding to the measured width.
     <div ref={measureRef} className="flex w-full justify-center">
-      <Stage
-        ref={stageRef}
-        // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
-        width={Math.floor(layout.canvas.width * scale)}
-        height={Math.floor(layout.canvas.height * scale)}
-        scaleX={scale}
-        scaleY={scale}
-        className="rounded outline outline-1 outline-neutral-300"
-        style={{ cursor: cursorFor(tool, overAnnotation, drawing.draft !== null) }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-      >
-        <Layer>
-          <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={BACKGROUND_COLOR} />
-          {imageA && (
-            <KonvaImage image={imageA} x={layout.a.x} y={layout.a.y} width={layout.a.width} height={layout.a.height} />
-          )}
-          {imageB && (
-            <KonvaImage image={imageB} x={layout.b.x} y={layout.b.y} width={layout.b.width} height={layout.b.height} />
-          )}
-        </Layer>
-        <AnnotationLayer draft={drawing.draft} />
-      </Stage>
+      {/* Positioned at the Stage's top-left, so the text editor can be laid over it. */}
+      <div className="relative">
+        <Stage
+          ref={stageRef}
+          // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
+          width={Math.floor(layout.canvas.width * scale)}
+          height={Math.floor(layout.canvas.height * scale)}
+          scaleX={scale}
+          scaleY={scale}
+          className="rounded outline outline-1 outline-neutral-300"
+          style={{ cursor: cursorFor(tool, overAnnotation, drawing.draft !== null) }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+        >
+          <Layer>
+            <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={BACKGROUND_COLOR} />
+            {imageA && (
+              <KonvaImage image={imageA} x={layout.a.x} y={layout.a.y} width={layout.a.width} height={layout.a.height} />
+            )}
+            {imageB && (
+              <KonvaImage image={imageB} x={layout.b.x} y={layout.b.y} width={layout.b.width} height={layout.b.height} />
+            )}
+          </Layer>
+          <AnnotationLayer draft={drawing.draft} />
+        </Stage>
+        <TextEditor />
+      </div>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import {
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
+import { useTextEditorStore } from '../store/textEditor'
 
 const randomId = () => crypto.randomUUID()
 
@@ -36,6 +37,8 @@ export interface CanvasPress {
  *   annotation and selects it (or adds nothing, for a stray click). The release is heard
  *   anywhere in the window, so leaving the canvas mid-drag doesn't end the gesture early.
  *   Escape, a cancelled pointer, or the window losing focus cancels it.
+ * - With the text tool, the release opens the in-place text editor (`store/textEditor`) at
+ *   the press point. While it's open, a press on the canvas only commits the text.
  * - Only primary-button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
@@ -45,6 +48,12 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
 
   const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
     if (button !== 0 || onHandle) return
+    // While text is being edited, a press on the canvas only ends the edit, as in Preview.
+    const textEditor = useTextEditorStore.getState()
+    if (textEditor.editing) {
+      textEditor.commit()
+      return
+    }
     const { select } = useAnnotationsStore.getState()
     select(hitId)
     // A press alone draws nothing visible; the draft appears on the first move.
@@ -63,6 +72,12 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     gesture.current = null
     setDraft(null)
     if (!finished) return
+    // Text opens the in-place editor on release, not on the press: the press's own focus
+    // change (to the page) would close an editor opened then.
+    if (finished.tool === 'text') {
+      useTextEditorStore.getState().startNew(finished.points[0])
+      return
+    }
     const { annotations, add } = useAnnotationsStore.getState()
     const { style } = useAnnotationToolStore.getState()
     const { scale } = useCanvasViewStore.getState()

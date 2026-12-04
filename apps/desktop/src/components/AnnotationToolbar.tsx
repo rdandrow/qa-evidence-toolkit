@@ -3,12 +3,13 @@ import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
 import { nearestOption, type Tool } from '../lib/annotationTools'
 
-// Text and freehand arrive in step 5(c).
 const TOOLS: { tool: Tool; label: string }[] = [
   { tool: 'select', label: 'Select' },
   { tool: 'rect', label: 'Rectangle' },
   { tool: 'ellipse', label: 'Ellipse' },
   { tool: 'arrow', label: 'Arrow' },
+  { tool: 'freehand', label: 'Freehand' },
+  { tool: 'text', label: 'Text' },
   { tool: 'marker', label: 'Marker' },
 ]
 
@@ -37,6 +38,10 @@ export function AnnotationToolbar() {
   const strokeWidth = selected
     ? nearestOption(selected.strokeWidth * scale, STROKE_WIDTHS)
     : toolStyle.strokeWidth
+
+  // Text has no stroke (its size comes from the resize handles), so the width doesn't apply
+  // to the text tool or to selected text.
+  const isText = selected ? selected.kind === 'text' : tool === 'text'
 
   function changeColor(color: string) {
     setColor(color)
@@ -76,8 +81,9 @@ export function AnnotationToolbar() {
         Stroke width
         <select
           value={strokeWidth}
+          disabled={isText}
           onChange={(event) => changeStrokeWidth(Number(event.target.value))}
-          className="rounded border border-neutral-300 bg-white px-2 py-1 text-sm"
+          className="rounded border border-neutral-300 bg-white px-2 py-1 text-sm disabled:opacity-40"
         >
           {STROKE_WIDTHS.map((width) => (
             <option key={width} value={width}>

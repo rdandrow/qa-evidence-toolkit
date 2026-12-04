@@ -129,17 +129,18 @@ export function finishGesture(gesture: Gesture, ctx: FinishContext): Annotation 
 
 /**
  * The canvas cursor: a move cursor over an annotation (pressing grabs it, with any tool), a
- * crosshair where a drawing tool would draw (and throughout a drawing), and the default
- * arrow otherwise.
+ * text cursor where the text tool would start typing, a crosshair where another drawing tool
+ * would draw (and throughout a drawing), and the default arrow otherwise.
  */
 export function cursorFor(
   tool: Tool,
   overAnnotation: boolean,
   drawing = false,
-): 'move' | 'crosshair' | 'default' {
+): 'move' | 'crosshair' | 'text' | 'default' {
   if (drawing) return 'crosshair'
   if (overAnnotation) return 'move'
-  return tool === 'select' ? 'default' : 'crosshair'
+  if (tool === 'select') return 'default'
+  return tool === 'text' ? 'text' : 'crosshair'
 }
 
 /**
