@@ -1,3 +1,4 @@
+import Konva from 'konva'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
@@ -16,8 +17,15 @@ function deselect() {
   useAnnotationsStore.getState().select(null)
 }
 
-const undo = () => useAnnotationHistoryStore.getState().undo()
-const redo = () => useAnnotationHistoryStore.getState().redo()
+// Not mid-drag (a shape or a resize handle): the drag's end would write its position over
+// the undone state and clear what could be redone.
+function undo() {
+  if (!Konva.isDragging()) useAnnotationHistoryStore.getState().undo()
+}
+
+function redo() {
+  if (!Konva.isDragging()) useAnnotationHistoryStore.getState().redo()
+}
 
 const MODE_OPTIONS: { value: NormalizationMode; label: string }[] = [
   { value: 'match-height', label: 'Match height' },

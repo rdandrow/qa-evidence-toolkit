@@ -112,14 +112,15 @@ describe('syncAnnotationsWithLayout', () => {
 
       // A shorter B (50 tall) makes match-height draw A at half size.
       slots().setSlotImage('B', image('b-short', 100, 50))
-      expect(history().past).toHaveLength(1)
+      // Removing onB was the only step left to undo, and onB went with its image, so that
+      // step would change nothing: it's gone, and the change itself isn't a step.
+      expect(history().past).toEqual([])
 
       const half = { strokeWidth: DEFAULT_STYLE.strokeWidth / 2, width: 10, height: 15 }
+      expect(annotations()).toEqual([{ ...onA, ...half, x: 5, y: 5 }])
       history().redo()
       expect(annotations()).toEqual([{ ...onA, ...half, x: 25, y: 25 }])
       history().undo()
-      history().undo()
-      // onB was on the replaced image, so it stays gone.
       expect(annotations()).toEqual([{ ...onA, ...half, x: 5, y: 5 }])
     })
   })

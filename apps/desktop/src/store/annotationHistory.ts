@@ -4,7 +4,9 @@ import {
   mapHistory,
   record,
   redo,
+  samePlainData,
   undo,
+  withoutRepeats,
   type History,
   type Step,
 } from '../lib/history'
@@ -17,7 +19,9 @@ export interface AnnotationHistoryState extends History<Annotation[]> {
   redo: () => void
   /**
    * Re-places the current annotations and every saved step with `update`, without recording
-   * a step. Used when the layout changes, so undo keeps working on the new layout.
+   * a step. Used when the layout changes, so undo keeps working on the new layout. Steps
+   * that end up changing nothing (they differed only by annotations the update dropped)
+   * are removed, so every undo still does something.
    */
   rebase: (update: (annotations: Annotation[]) => Annotation[]) => void
 }
@@ -48,9 +52,10 @@ export const useAnnotationHistoryStore = create<AnnotationHistoryState>((set, ge
     undo: () => step(undo),
     redo: () => step(redo),
     rebase: (update) => {
-      const next = mapHistory(get(), update)
+      const present = update(useAnnotationsStore.getState().annotations)
+      const next = withoutRepeats(mapHistory(get(), update), present, samePlainData)
       if (next !== get()) set(next)
-      apply(update(useAnnotationsStore.getState().annotations))
+      apply(present)
     },
   }
 })

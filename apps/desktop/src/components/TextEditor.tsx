@@ -15,9 +15,9 @@ import { useTextEditorStore } from '../store/textEditor'
  * The in-place text editor: a textarea laid over the Stage (its parent must be positioned
  * at the Stage's top-left), styled like the canvas text it creates or covers. Enter or
  * leaving it commits, Shift+Enter adds a line, Escape cancels (see `store/textEditor`). A
- * hint under it names those keys.
+ * hint under it names those keys. `stage` is the Stage's displayed size, in screen px.
  */
-export function TextEditor() {
+export function TextEditor({ stage }: { stage: { width: number; height: number } }) {
   const editing = useTextEditorStore((state) => state.editing)
   const draft = useTextEditorStore((state) => state.draft)
   const annotations = useAnnotationsStore((state) => state.annotations)
@@ -52,7 +52,7 @@ export function TextEditor() {
     }
   }
 
-  const hint = textHintPosition(placement, draft)
+  const hint = textHintPosition(placement, draft, stage)
 
   return (
     <>

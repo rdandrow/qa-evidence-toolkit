@@ -19,7 +19,7 @@ const TOOLS: { tool: Tool; label: string }[] = [
 const STROKE_WIDTHS = [2, 4, 6, 8]
 
 const buttonClass =
-  'rounded border border-neutral-300 px-2 py-1 text-sm aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white disabled:opacity-40'
+  'rounded border border-neutral-300 px-2 py-1 text-sm aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white disabled:opacity-40 aria-disabled:opacity-40'
 
 export function AnnotationToolbar() {
   const tool = useAnnotationToolStore((state) => state.tool)
@@ -107,10 +107,22 @@ export function AnnotationToolbar() {
         Delete
       </button>
       <div role="group" aria-label="History" className="flex gap-1">
-        <button type="button" disabled={!canUndo} onClick={undo} className={buttonClass}>
+        {/* aria-disabled, not disabled: a disabled button drops focus when the last step
+            is undone or redone. */}
+        <button
+          type="button"
+          aria-disabled={!canUndo}
+          onClick={() => canUndo && undo()}
+          className={buttonClass}
+        >
           Undo
         </button>
-        <button type="button" disabled={!canRedo} onClick={redo} className={buttonClass}>
+        <button
+          type="button"
+          aria-disabled={!canRedo}
+          onClick={() => canRedo && redo()}
+          className={buttonClass}
+        >
           Redo
         </button>
       </div>

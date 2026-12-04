@@ -153,11 +153,29 @@ describe('AnnotationToolbar', () => {
 
     afterEach(() => stop())
 
-    it('are disabled with nothing to undo or redo', () => {
+    it('are disabled with nothing to undo or redo, but stay focusable', () => {
       render(<AnnotationToolbar />)
 
-      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+      for (const name of ['Undo', 'Redo']) {
+        const button = screen.getByRole('button', { name })
+        expect(button).toHaveAttribute('aria-disabled', 'true')
+        // Not the disabled attribute: that would drop focus when the last step is undone.
+        expect(button).not.toBeDisabled()
+      }
+    })
+
+    it('keep focus on Undo when it undoes the last step', async () => {
+      render(<AnnotationToolbar />)
+      act(() => useAnnotationsStore.getState().add(rect))
+      const undo = screen.getByRole('button', { name: 'Undo' })
+      undo.focus()
+
+      await userEvent.keyboard('{Enter}')
+      expect(undo).toHaveAttribute('aria-disabled', 'true')
+      expect(undo).toHaveFocus()
+
+      await userEvent.keyboard('{Enter}')
+      expect(useAnnotationHistoryStore.getState().future).toHaveLength(1)
     })
 
     it('undo the last change, and redo it', async () => {
@@ -165,16 +183,16 @@ describe('AnnotationToolbar', () => {
       act(() => useAnnotationsStore.getState().add(rect))
       const undo = screen.getByRole('button', { name: 'Undo' })
       const redo = screen.getByRole('button', { name: 'Redo' })
-      expect(undo).toBeEnabled()
+      expect(undo).toHaveAttribute('aria-disabled', 'false')
 
       await userEvent.click(undo)
       expect(useAnnotationsStore.getState().annotations).toEqual([])
-      expect(undo).toBeDisabled()
-      expect(redo).toBeEnabled()
+      expect(undo).toHaveAttribute('aria-disabled', 'true')
+      expect(redo).toHaveAttribute('aria-disabled', 'false')
 
       await userEvent.click(redo)
       expect(useAnnotationsStore.getState().annotations).toEqual([rect])
-      expect(redo).toBeDisabled()
+      expect(redo).toHaveAttribute('aria-disabled', 'true')
     })
   })
 })

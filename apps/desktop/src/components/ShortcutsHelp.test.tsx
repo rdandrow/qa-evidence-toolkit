@@ -45,6 +45,20 @@ describe('ShortcutsHelp', () => {
     expect(panel()).toBeNull()
   })
 
+  it.each([
+    ['with ⌘ held (macOS Help search)', { key: '?', metaKey: true }],
+    ['with Ctrl held', { key: '?', ctrlKey: true }],
+    ['with Alt held', { key: '?', altKey: true }],
+    ['on key repeat', { key: '?', repeat: true }],
+  ])('ignores ? %s', (_, keys) => {
+    render(<ShortcutsHelp />)
+
+    const handled = !fireEvent.keyDown(window, keys)
+
+    expect(panel()).toBeNull()
+    expect(handled).toBe(false)
+  })
+
   it('leaves ? to a text field while typing in it', () => {
     render(<ShortcutsHelp />)
     const field = document.createElement('textarea')

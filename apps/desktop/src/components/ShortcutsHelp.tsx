@@ -16,6 +16,8 @@ export function ShortcutsHelp() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== '?' || isTyping(event.target)) return
+      // ⌘? is the macOS Help search; a held key would toggle on every repeat.
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
       event.preventDefault()
       setOpen((wasOpen) => !wasOpen)
     }

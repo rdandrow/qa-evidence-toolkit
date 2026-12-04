@@ -168,15 +168,33 @@ describe('annotation history', () => {
 
     it('changes nothing when the update keeps every step', () => {
       annotations().add(rect)
-      const before = history()
       const spy = vi.fn()
+      const historySpy = vi.fn()
       const unsubscribe = useAnnotationsStore.subscribe(spy)
+      const unsubscribeHistory = useAnnotationHistoryStore.subscribe(historySpy)
 
       history().rebase((list) => list)
 
       unsubscribe()
-      expect(history()).toBe(before)
+      unsubscribeHistory()
       expect(spy).not.toHaveBeenCalled()
+      expect(historySpy).not.toHaveBeenCalled()
+    })
+
+    it('drops steps that no longer change anything, so every undo does something', () => {
+      // Drawn on an image that's then replaced: those steps differ only by what it drops.
+      annotations().add(rect)
+      annotations().add(arrow)
+      annotations().moveTo('a1', 0, 0)
+      annotations().add(text)
+      history().undo()
+      const dropArrow = (list: Annotation[]) => list.filter((a) => a.id !== 'a1')
+
+      history().rebase(dropArrow)
+
+      expect(annotations().annotations).toEqual([rect])
+      expect(history().past).toEqual([[]])
+      expect(history().future).toEqual([[rect, text]])
     })
   })
 
