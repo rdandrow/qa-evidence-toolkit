@@ -3,6 +3,7 @@ import {
   moveAnnotation,
   transformAnnotation,
   type Annotation,
+  type AnnotationStyle,
   type AnnotationTransform,
 } from '../lib/annotations'
 
@@ -17,6 +18,8 @@ export interface AnnotationsState {
   move: (id: string, dx: number, dy: number) => void
   transform: (id: string, transform: AnnotationTransform) => void
   setText: (id: string, text: string) => void
+  /** Changes the color and/or stroke width of one annotation. */
+  restyle: (id: string, style: Partial<AnnotationStyle>) => void
   remove: (id: string) => void
   clear: () => void
 }
@@ -56,6 +59,13 @@ export const useAnnotationsStore = create<AnnotationsState>((set) => ({
     set((state) => updateOne(state, id, (a) => transformAnnotation(a, transform))),
   setText: (id, text) =>
     set((state) => updateOne(state, id, (a) => (a.kind === 'text' ? { ...a, text } : a))),
+  restyle: (id, style) =>
+    set((state) =>
+      updateOne(state, id, (a) => {
+        const next = { ...a, ...style }
+        return next.color === a.color && next.strokeWidth === a.strokeWidth ? a : next
+      }),
+    ),
   remove: (id) =>
     set((state) => {
       if (!has(state, id)) return state

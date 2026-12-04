@@ -79,6 +79,15 @@ describe('useAnnotationsStore', () => {
     ])
   })
 
+  it('restyles only the named annotation, merging the style given', () => {
+    state().add(rect)
+    state().add(arrow)
+
+    state().restyle('a1', { color: '#0000ff' })
+
+    expect(state().annotations).toEqual([rect, { ...arrow, color: '#0000ff' }])
+  })
+
   it('edits the text of a text annotation', () => {
     state().add(text)
 
@@ -118,6 +127,8 @@ describe('useAnnotationsStore', () => {
     state().transform('missing', { x: 0, y: 0, scaleX: 2, scaleY: 2 })
     state().setText('missing', 'x')
     state().remove('missing')
+    state().restyle('missing', { color: '#0000ff' })
+    state().restyle('r1', { color: rect.color, strokeWidth: rect.strokeWidth })
     state().setText('r1', 'not a text annotation')
     state().transform('r1', { x: 0, y: 0, scaleX: 0, scaleY: 1 })
     unsubscribe()
