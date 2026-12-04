@@ -103,7 +103,9 @@ server is the whole app.
   before deciding which steps they cover.
 - **Done when:** each step's "done when" in section 10.
 - **Conventions skill:** `vite-conventions` (config, env vars, assets, aliases, plugins),
-  plus the TDD and Konva rules in `CLAUDE.md`.
+  `canvas-conventions` (the Compare canvas and annotations: coordinates and display scale,
+  sizes, Preview-style selection, Transformer settings), plus the TDD and Konva rules in
+  `CLAUDE.md`.
 
 ## Branching
 
@@ -208,7 +210,26 @@ server is the whole app.
 ## Kit candidates
 
 <!--
-Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/what happened>
+General lessons from this repo that could improve the shared kit skills. The
+wrap-up skill adds them; the kit's harvest step reads them, brings each one into the
+kit without project names, and reports the new status of each line it decided.
+
+Format, one line each:
+  - KC-<n> [<status>] YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/what happened>
+
+<n> counts up in this file: the next ID is one more than the highest here. Two
+branches can pick the same number at once; the harvest renumbers the later line.
+Status is one of:
+  open               waiting for a harvest
+  covered kit#<PR>   the kit took it in that PR
+  deferred           the kit is waiting for evidence from another repo
+  declined           the kit won't take it; it stays a note for this repo
+A covered line shrinks to
+  - KC-<n> [covered kit#<PR>] YYYY-MM-DD (<target>): <one-line summary>
+with no Evidence part: the kit now holds the lesson. Deferred and declined lines keep
+their evidence (a later harvest weighs it, and a declined line stays this repo's
+note). Never delete a line, so its ID isn't reused. Lines in the older
+format (no ID) are still read; they get IDs when a harvest's report is applied.
 -->
 
 - 2026-12-03 (kit-ci:dependency-upgrades): when several Dependabot PRs share one lockfile,
@@ -312,3 +333,42 @@ Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/wha
   the accessibility tree, and step 7 already requires an export-matches-screen pixel
   check. Write it once step 8 shows what works. Evidence: the owner's request on
   2026-12-04, during step 5(a) (#17).
+- KC-1 [open] 2026-12-04 (kit-dev:work-step): when a fix depends on how a library behaves
+  (event bubbling, rendering flags, selector rules), read the installed source in
+  `node_modules` before relying on it; reasoning from memory was wrong or unverified each
+  time. Evidence: step 5(b), three Konva 10.11 facts. Transformer anchors cancel only drag
+  events, so pointerdown reached the Stage and deselected the shape (the review's main
+  finding, confirmed at `Transformer.js:692`). `strokeScaleEnabled: false` resets the whole
+  context transform, display scale included (`Context.js:757`), which caused mixed-size
+  annotations. A bare `findAncestor('Transformer')` matches `className`. Each was settled
+  with one grep.
+- KC-2 [open] 2026-12-04 (kit-dev:work-step): treat the interaction model as a product
+  decision and confirm it before building, ideally against a reference app the owner names.
+  Examples: modal tools vs. direct manipulation, what's selected after creating something,
+  and what persists when inputs change. Evidence: step 5(b) shipped a modal Select tool and
+  annotations that survived image changes. The owner compared it with macOS Preview, and
+  both were reworked in the same branch (`beca780`, `bf63d6a`).
+- KC-3 [open] 2026-12-04 (kit-dev:work-step, kit-testing:review-tests): a new test that passes
+  before the implementation is suspect, especially after a signature change. Mutation-check
+  it once the code exists, rather than trusting that it passed. Evidence: step 5(b)'s review
+  fixes changed `onPointerDown(at, hitId)` to take an object. Three new tests (handle press,
+  Escape, unmount) passed against the old code only because it misread the object and drew
+  nothing. Mutations later proved each one catches its behavior.
+- KC-4 [open] 2026-12-04 (kit-testing:review-tests): `mutate.sh` should let a mutation pick
+  the Nth of several identical lines, and its notes should say to mutate a condition rather
+  than delete a line that a following `else` depends on (which yields a `killed?` syntax
+  error, not a test result). Evidence: step 5(b). The two identical `clearAnnotations()`
+  calls in `store/imageSlots.ts` needed a manual backup, mutate and restore, and deleting
+  `if (gesture.current) setDraft(...)` left a dangling `else`.
+- KC-5 [open] 2026-12-04 (kit-browser:browser-check): extend the "no browser tools" fallback
+  (see the 2026-12-03 browser-check candidate above) with a hand-off step. Give the user a
+  numbered checklist with one expected outcome per behavior, keep the dev server running,
+  and treat the screenshots they send back as the visual evidence. Evidence: step 5(b),
+  where all visual checks ran this way. The owner's screenshots found three real issues: the
+  canvas overflowing the page, soft and mixed-size annotations, and clunky modal selection.
+- KC-6 [open] 2026-12-04 (new, or kit-dev:work-step): when a feature has an established
+  reference app (Preview for markup, Figma for design), list its core interaction
+  conventions at planning time and record the chosen ones in a repo conventions skill, so
+  later steps build on them. Evidence: this repo's `.claude/skills/canvas-conventions`,
+  written after step 5(b)'s Preview-driven rework, for 5(c), step 7 and multi-image to build
+  on.
