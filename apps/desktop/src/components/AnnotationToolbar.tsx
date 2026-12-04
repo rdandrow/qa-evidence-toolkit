@@ -3,6 +3,7 @@ import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useCanvasViewStore } from '../store/canvasView'
 import { nearestOption, type Tool } from '../lib/annotationTools'
+import { ShortcutsHelp } from './ShortcutsHelp'
 
 const TOOLS: { tool: Tool; label: string }[] = [
   { tool: 'select', label: 'Select' },
@@ -113,6 +114,7 @@ export function AnnotationToolbar() {
           Redo
         </button>
       </div>
+      <ShortcutsHelp />
     </div>
   )
 }

@@ -135,6 +135,14 @@ describe('AnnotationToolbar', () => {
     })
   })
 
+  it('offers the keyboard shortcuts panel', async () => {
+    render(<AnnotationToolbar />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
+
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+  })
+
   describe('undo and redo', () => {
     let stop: () => void
 

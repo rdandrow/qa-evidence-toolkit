@@ -46,6 +46,27 @@ describe('TextEditor', () => {
     })
   })
 
+  it('shows which keys finish and add a line, just below the text, and describes the field with it', async () => {
+    act(() => editor().startNew({ x: 100, y: 60 }))
+    render(<TextEditor />)
+
+    const hint = screen.getByText('Enter to finish · Shift+Enter for a new line')
+    expect(field()).toHaveAccessibleDescription(hint.textContent!)
+    expect(hint).toHaveStyle({ left: '50px', top: `${30 + DEFAULT_FONT_SIZE + 8}px` })
+
+    await userEvent.type(field(), 'one{Shift>}{Enter}{/Shift}two')
+    expect(hint).toHaveStyle({ top: `${30 + 2 * DEFAULT_FONT_SIZE + 8}px` })
+  })
+
+  it('hides the hint when the editor closes', async () => {
+    act(() => editor().startNew({ x: 0, y: 0 }))
+    render(<TextEditor />)
+
+    await userEvent.type(field(), 'Hi{Enter}')
+
+    expect(screen.queryByText(/to finish/)).toBeNull()
+  })
+
   it('adds the typed text on Enter', async () => {
     act(() => editor().startNew({ x: 100, y: 60 }))
     render(<TextEditor />)

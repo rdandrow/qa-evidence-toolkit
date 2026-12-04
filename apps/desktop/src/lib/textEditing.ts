@@ -46,3 +46,21 @@ export function textEditorPlacement(
     color: target.color,
   }
 }
+
+/** Space between the editor's bottom edge and its hint, in screen px (clears its outline). */
+const HINT_GAP = 8
+
+/**
+ * Where the key hint goes: under the editor, aligned with its left edge. The editor grows
+ * with its content, one line height per line, so the hint moves down as lines are added.
+ */
+export function textHintPosition(
+  placement: TextEditorPlacement,
+  draft: string,
+): { left: number; top: number } {
+  const lines = draft.split('\n').length
+  return {
+    left: placement.left,
+    top: placement.top + lines * placement.fontSize * TEXT_LINE_HEIGHT + HINT_GAP,
+  }
+}

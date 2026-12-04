@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { isApplePlatform, shortcutGroups, textEditingHint } from './shortcuts'
+
+describe('isApplePlatform', () => {
+  it.each(['MacIntel', 'macOS', 'iPhone', 'iPad', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'])(
+    'is true for %s',
+    (platform) => expect(isApplePlatform(platform)).toBe(true),
+  )
+
+  it.each(['Win32', 'Linux x86_64', 'Windows', ''])('is false for %s', (platform) =>
+    expect(isApplePlatform(platform)).toBe(false),
+  )
+})
+
+describe('shortcutGroups', () => {
+  const keysFor = (apple: boolean, action: string) =>
+    shortcutGroups(apple)
+      .flatMap((group) => group.shortcuts)
+      .find((s) => s.action === action)?.keys
+
+  it('labels undo and redo with ⌘ on Apple platforms', () => {
+    expect(keysFor(true, 'Undo')).toEqual(['⌘Z'])
+    expect(keysFor(true, 'Redo')).toEqual(['⇧⌘Z'])
+  })
+
+  it('labels undo and redo with Ctrl elsewhere, including Ctrl+Y for redo', () => {
+    expect(keysFor(false, 'Undo')).toEqual(['Ctrl+Z'])
+    expect(keysFor(false, 'Redo')).toEqual(['Ctrl+Shift+Z', 'Ctrl+Y'])
+  })
+
+  it('calls the text keys Return on Apple platforms and Enter elsewhere', () => {
+    expect(keysFor(true, 'Finish text')).toEqual(['Return'])
+    expect(keysFor(true, 'New line')).toEqual(['⇧Return'])
+    expect(keysFor(false, 'Finish text')).toEqual(['Enter'])
+    expect(keysFor(false, 'New line')).toEqual(['Shift+Enter'])
+  })
+
+  it('lists every shortcut the canvas handles, in groups', () => {
+    const groups = shortcutGroups(false)
+
+    expect(groups.map((g) => g.title)).toEqual(['Annotations', 'Text', 'Help'])
+    expect(groups.flatMap((g) => g.shortcuts.map((s) => s.action))).toEqual([
+      'Undo',
+      'Redo',
+      'Delete the selection',
+      'Deselect, or cancel a drawing',
+      'Finish text',
+      'New line',
+      'Cancel text',
+      'Edit existing text',
+      'Show shortcuts',
+    ])
+  })
+})
+
+describe('textEditingHint', () => {
+  it('names the platform’s keys', () => {
+    expect(textEditingHint(true)).toBe('Return to finish · ⇧Return for a new line')
+    expect(textEditingHint(false)).toBe('Enter to finish · Shift+Enter for a new line')
+  })
+})
