@@ -40,7 +40,9 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 - `packages/*` — more shared workspaces (`triage`) are added as the phase plan reaches them.
   Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative
   path.
-- Root: `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
+- `apps/desktop/fixtures/`: synthetic sample screenshots (`expected.png`, `actual.png`),
+  safe for a public repo, for browser checks and later e2e tests.
+- Root: `.mcp.json` (the project's Playwright MCP server, for browser checks), `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
   (shared compiler options), `tsconfig.json` (project references), `.oxlintrc.json` (one lint
   config for the whole repo).
 
@@ -98,8 +100,11 @@ every pull request and on pushes to `main`, using the Node version in `.nvmrc`. 
 uploaded as an artifact; it's a guide, not a gate. Keep CI green: run the same commands locally
 before pushing.
 
-Before calling frontend work done: tests green, lint clean, typecheck clean, and the change
-verified in-browser (`kit-dev:run-locally` + `kit-browser:browser-check`).
+Before calling frontend work done: tests green, lint clean, typecheck clean, the change
+verified in-browser (`kit-dev:run-locally` + `kit-browser:browser-check`, through the
+Playwright MCP server in `.mcp.json`), and the owner has confirmed it by eye. The browser
+tools are an extra check, not a substitute: leave the dev server running, and list what to
+look at, before asking to open the PR.
 
 ## Vite conventions
 

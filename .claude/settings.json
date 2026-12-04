@@ -1,7 +1,10 @@
 {
   "extraKnownMarketplaces": {
     "agent-skills-kit": {
-      "source": { "source": "github", "repo": "rdandrow/agent-skills-kit" }
+      "source": {
+        "source": "github",
+        "repo": "rdandrow/agent-skills-kit"
+      }
     }
   },
   "enabledPlugins": {
@@ -10,5 +13,16 @@
     "kit-browser@agent-skills-kit": true,
     "kit-ci@agent-skills-kit": true,
     "kit-agents@agent-skills-kit": true
+  },
+  "permissions": {
+    "allow": [
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_console_messages",
+      "mcp__playwright__browser_network_requests",
+      "mcp__playwright__browser_network_request",
+      "mcp__playwright__browser_find",
+      "mcp__playwright__browser_wait_for"
+    ]
   }
 }

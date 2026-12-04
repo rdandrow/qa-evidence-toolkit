@@ -119,43 +119,76 @@ server is the whole app.
 
 ## Browser
 
-- **Harness:** no Playwright harness and **no Playwright CLI**. `@playwright/test` isn't
-  installed and there's no `testDir`, so browser-check's "scratch check" path doesn't
-  apply. Don't add Playwright for it. Use the browser MCP tools for everything,
-  multi-step checks included:
-  - `mcp__client__openBrowserPage`: reuse an open page for the host
-  - `mcp__client__readPage`: accessibility snapshot; prefer it for element refs
-  - `mcp__client__screenshotPage`: a blank frame means it didn't render
-  - `mcp__client__clickElement`, `mcp__client__typeInPage`, `mcp__client__dragElement`
-  - `mcp__client__runPlaywrightCode`: for scripted steps such as `setInputFiles`. Reach
-    `document` / `window` only through `page.evaluate(...)`.
-
-  There's no `chromium-cli` here.
-- **URLs / accounts:** `http://localhost:5173/`, one page, no logins. Representative
-  check:
+- **Harness:** the project-scoped **Playwright MCP server** in `.mcp.json`
+  (`@playwright/mcp`, pinned; added 2026-12-04). It runs your installed Chrome, headed so
+  you can watch, with `--isolated` (fresh profile each session), `--caps vision`
+  (coordinate mouse tools, needed to draw on the canvas), a 1440x900 viewport, and
+  output in `.playwright-mcp/` (git-ignored). Claude Code asks once to approve the
+  project's MCP servers, and they load at session start: after changing `.mcp.json`,
+  restart. There's still no `@playwright/test` and no Playwright CLI (step 8 adds them),
+  so browser-check's "scratch check" path doesn't apply.
+  Tools (`mcp__playwright__*`):
+  - `browser_navigate`, `browser_snapshot` (accessibility tree, for element refs),
+    `browser_take_screenshot`, `browser_console_messages`
+  - `browser_click`, `browser_type`, `browser_press_key`, `browser_select_option`
+  - canvas: `browser_mouse_click_xy` (`clickCount: 2` for a double-click),
+    `browser_mouse_move_xy`, `browser_mouse_down` / `browser_mouse_up` (freehand),
+    `browser_mouse_drag_xy`. Coordinates are viewport CSS px.
+  - `browser_evaluate` to read state; `browser_run_code_unsafe` for Playwright steps such
+    as `setInputFiles`; `browser_drop` to drop files onto an element.
+- **Permissions:** the read-only tools (`browser_snapshot`, `browser_take_screenshot`,
+  `browser_console_messages`, `browser_network_request(s)`, `browser_find`,
+  `browser_wait_for`) are pre-allowed in `.claude/settings.json`. Everything that acts
+  on the page (clicks, typing, mouse, `browser_evaluate`, `browser_run_code_unsafe`)
+  still prompts.
+- **Planned (owner's call, 2026-12-04):** a local canvas-check skill, written at step 6
+  (undo and redo) from step 5(c)'s working steps, once a second use shows what repeats.
+  Two hooks were considered and skipped for now: lint-on-edit (lint already runs before
+  each commit, and it would be noisy during test-first edits) and a PR-confirmation hook
+  (`work-step` already asks before pushing).
+- **URLs / accounts:** `http://localhost:5173/`, one page, no logins.
+- **Sample images:** `apps/desktop/fixtures/expected.png` and `actual.png`
+  (synthetic, 900x560, safe for a public repo: the button moves and changes color, and
+  an error line appears). Load them with
+  `browser_run_code_unsafe`: `page.locator('[aria-label="Choose file for Expected"]').setInputFiles('apps/desktop/fixtures/expected.png')`,
+  and the same for "Actual". Paths are relative to the repo root.
+- **Representative check:**
   1. Both slots render, with the headings "Expected" and "Actual", each with a "Paste,
      drop, or choose a screenshot" prompt and a "Choose file" button.
-  2. `setInputFiles` a real image onto a slot's hidden input
-     (`[aria-label="Choose file for Expected"]` or `... Actual"]`).
-  3. That slot shows the preview, the filename, and a "Clear" button.
-- **Viewports / themes:** desktop, for now
+  2. Load the sample images. Each slot shows its preview, filename and "Clear", and the
+     canvas appears.
+  3. For canvas changes, read the geometry first:
+     `browser_evaluate` on `() => { const s = Konva.stages[0]; const r = s.container().getBoundingClientRect(); return { left: r.left, top: r.top, scale: s.scaleX() } }`.
+     A canvas point (x, y) is on screen at (left + x * scale, top + y * scale).
+     With the sample pair at 1440x900: left 24, top 440, scale ≈ 0.772.
+  4. Act with the mouse and keyboard tools, then check **both** a screenshot (read it)
+     and the numbers: `window.Konva.stages[0].find('.annotation')` gives each
+     annotation's node (`getClientRect()`, `text()`, `fontSize()`, `visible()`), and
+     `findOne('Transformer').nodes()` the selection. Compare an overlay (the text
+     editor) with the node it covers by their bounding rects.
+- **Owner confirmation:** the browser tools are an extra check, not a replacement. The
+  owner also confirms user-visible changes by eye before the PR is opened, so list what
+  to look at, with the dev server left running.
+- **Viewports / themes:** desktop (1440x900), for now.
 - **Stale-build guard:** n/a. The dev server reflects the working tree.
-- **PR screenshots:** n/a so far. If needed, use the kit's `publish-shots.sh`. The repo is
-  public, so only use non-sensitive sample images.
+- **PR screenshots:** n/a so far. If needed, use the kit's `publish-shots.sh`. Only the
+  sample images above (the repo is public).
 - **Tool quirks:**
-  - The file inputs are visually hidden (`sr-only`) behind the "Choose file" button,
-    so clicking the button can't pick a file remotely. Use `runPlaywrightCode` with
-    `setInputFiles` on the hidden input.
-  - OS-level drag-and-drop and clipboard paste can't be driven. Those paths are covered
-    by `apps/desktop/src/components/ImageSlot.test.tsx`.
-  - The first use of these tools in a session needs a permission prompt. "Permission
-    request aborted" means it wasn't approved, so ask; don't retry.
-  - Some sessions don't load the `mcp__client__*` tools at all (2026-12-03,
-    PR #9's check). Then fall back to: the page contains `@vite/client`;
-    `/src/main.tsx`, `/src/App.tsx`, `/src/components/ComparisonCanvas.tsx` and the
-    `react-konva` dep under `/node_modules/.vite/deps/` each return 200 through `curl`;
-    the dev log shows no errors. Say plainly that no visual check was done, and ask the
-    user to look if the change affects rendering.
+  - `browser_take_screenshot` with a `filename` saves it **relative to the repo root**,
+    not in `--output-dir`. Leave out `filename` (it's then auto-named in
+    `.playwright-mcp/`), or give a path inside `.playwright-mcp/`.
+  - The slot file inputs are visually hidden (`sr-only`) behind the "Choose file"
+    button, so use `setInputFiles` on the hidden input, not a click.
+  - Clipboard paste isn't driven yet. It's covered by `ImageSlot.test.tsx`.
+  - The canvas cursor is set on the Stage's container, so it doesn't show in
+    screenshots. `cursorFor` is unit tested.
+  - Without a session restart, the same server can be driven over stdio (JSON-RPC
+    `initialize`, then `tools/call`), headless, from a scratch script. That's how
+    step 5(c)'s check was run before the server was loaded.
+  - If the tools still don't load, fall back: the page contains `@vite/client`;
+    `/src/main.tsx`, `/src/App.tsx` and `/src/components/ComparisonCanvas.tsx` each
+    return 200 through `curl`; the dev log shows no errors. Say plainly that no visual
+    check was done.
 
 ## CI
 
@@ -323,6 +356,24 @@ format (no ID) are still read; they get IDs when a harvest's report is applied.
   `git ls-files --others --exclude-standard` alongside the diff. Evidence: step 5(c)'s
   branch, where 6 of the 16 changed files (3 sources and their 3 tests) were new and
   untracked.
+- KC-2 [open] 2026-12-04 (kit-browser:browser-check, kit-dev:project-profile): when the
+  profile's browser tools come from the client (present in some sessions, missing in
+  others), recommend a project-scoped Playwright MCP server in `.mcp.json`, pinned, and
+  have `project-profile` check for one. Probe it before writing the profile: `--help`
+  for flags, and a JSON-RPC `tools/list` over stdio for the real tool names (canvas apps
+  need `--caps vision` for the coordinate mouse tools). The same stdio route lets a
+  session that started before the server was added still run the check headless.
+  Evidence: #9 and step 5(c) had no browser tools; the stdio-driven check of 5(c) then
+  measured the text editor and the committed text at the same rect.
+- KC-3 [open] 2026-12-04 (kit-browser:browser-check): for canvas UIs (Konva, Fabric,
+  plain `<canvas>`), check by numbers as well as screenshots. Read the scene graph with
+  `browser_evaluate` (Konva sets `window.Konva`; `Konva.stages[0]` gives nodes,
+  `getClientRect()` and the Transformer's nodes), map canvas to screen coordinates from
+  the stage's rect and scale, and compare an HTML overlay with the node it covers by
+  bounding rect. Also, `browser_take_screenshot` with `filename` writes relative to the
+  workspace root, not `--output-dir`, so stray PNGs can land in the repo. Evidence:
+  step 5(c), where 4 screenshots landed in the repo root and the rect comparison gave
+  410,556 210.8x48 for both.
 - 2026-12-04 (kit-testing:review-tests, kit-testing:playwright-e2e; revisit at section 10
   step 8): two e2e ideas the owner raised, to settle once this repo has real Playwright
   specs.
