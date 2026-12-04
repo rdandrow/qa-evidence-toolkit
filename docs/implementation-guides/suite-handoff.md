@@ -82,16 +82,17 @@ Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and th
 - **Resize and layout (#2):** a pure `computeLayout` function (`apps/desktop/src/lib/layout.ts`) with four normalization modes (match height, match width, fit with letterboxing, stretch), an optional `gap` parameter (default 4 px, with no UI control yet), and unit tests. A `ComparisonView` has a normalization selector and a thin `ComparisonCanvas` wrapper that renders the result in Konva.
 - **State:** Zustand stores `imageSlots`, `layoutMode` and `annotations` in `apps/desktop/src/store`, kept plain and serializable.
 - **Annotation model (Phase 1 step 5a):** `apps/desktop/src/lib/annotations.ts` defines six annotation kinds (rectangle, ellipse, arrow, freehand, text, numbered marker) as plain data in composite-canvas coordinates, with pure create, move and resize (`transformAnnotation`, matching Konva's Transformer output) functions. The `annotations` store holds the list and the selection.
-- **Annotation tools (Phase 1 step 5b):** an `AnnotationLayer` on the Konva stage and an `AnnotationToolbar`. Rectangle, ellipse, arrow and numbered-marker tools draw with live preview. Shapes are selected by clicking them with any tool (as in macOS Preview), then moved, resized (Transformer) or deleted (toolbar, Delete or Backspace). The canvas is displayed scaled to fit the page while staying at native resolution. Annotations follow their image when an image is replaced or cleared, or the normalization mode changes. The rules are in `.claude/skills/canvas-conventions`. Text and freehand tools come in 5(c).
+- **Annotation tools (Phase 1 step 5b):** an `AnnotationLayer` on the Konva stage and an `AnnotationToolbar`. Rectangle, ellipse, arrow, freehand and numbered-marker tools draw with live preview. Shapes are selected by clicking them with any tool (as in macOS Preview), then moved, resized (Transformer) or deleted (toolbar, Delete or Backspace). The canvas is displayed scaled to fit the page while staying at native resolution. Annotations follow their image when an image is replaced or cleared, or the normalization mode changes. The rules are in `.claude/skills/canvas-conventions`.
+- **Text tool (Phase 1 step 5c):** click to place text and type it in place (an HTML textarea laid over the Stage, matched to the display scale), double-click text to edit it, Enter to commit, Escape to cancel. The editing session is the `textEditor` store.
 - **Core (Phase 0 step 3):** `packages/core` (`@qa-evidence-toolkit/core`) holds the shared evidence model: a versioned `Finding` type (`schemaVersion: 1`) and `validateFinding`, which returns every problem with a path. It's source-only (no build step), environment-neutral (no DOM or Node globals), and has its own Vitest project. The desktop app imports it by workspace name, through `toScreenshotAttachment` in `apps/desktop/src/lib/finding.ts`.
-- **Tests:** unit and component tests next to the code, written test-first (254 tests as of step 5b: 217 desktop and 37 core).
+- **Tests:** unit and component tests next to the code, written test-first (296 tests as of step 5c: 259 desktop and 37 core).
 - **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. One local skill remains: `vite-conventions`, for Vite changes. These guides live in `docs/implementation-guides/`.
 - **License (#7):** MIT, in `LICENSE` at the root, with `"license": "MIT"` in each workspace `package.json`.
 - **Workflow:** feature (`feature/…`) and tooling (`chore/…`) branches, merged by pull request with merge commits.
 
 ### 5.2 What does not exist yet
 
-The text and freehand annotation tools (5c), undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
+Undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -226,7 +227,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 **Phase 1: finish the Compare MVP (in `apps/desktop`)**
 
-5. ⏭️ **Next.** **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
+5. ✅ **Done.** **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
    - ✅ **5(a) done:** the annotation model (`src/lib/annotations.ts`: all six kinds, create, move, resize) and the `annotations` store (add, select, move, transform, setText, remove, clear), with no canvas yet.
    - ✅ **5(b) done:** the annotation layer, the toolbar (Select, Rectangle, Ellipse, Arrow and Marker tools, color, stroke width, Delete), and gesture logic for all six tools. It also covers:
      - select, move, resize and delete through Konva's Transformer
@@ -236,8 +237,8 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
      - annotations following their image when an image or the mode changes
 
      The rules are in the local `canvas-conventions` skill.
-   - ⏭️ **5(c) next:** the text tool (create and edit in place, matched to the display scale) and the freehand tool. Their gesture logic already exists in `lib/annotationTools.ts`.
-6. **Undo and redo** on the serializable stores. *Done when:* any annotation action can be undone and redone in tests.
+   - ✅ **5(c) done:** the freehand tool, and the text tool: click to place, edit in place in an HTML textarea matched to the display scale, double-click to re-edit, Enter commits, Shift+Enter adds a line, Escape cancels.
+6. ⏭️ **Next.** **Undo and redo** on the serializable stores. *Done when:* any annotation action can be undone and redone in tests.
 7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model. Note from step 3's review: core requires image attachments to have a positive width and height, but intake can load an SVG with no intrinsic size as 0×0. Decide whether intake rejects such files or normalizes them before the stub is built.
 8. **Add Playwright** for the web build and write the first end-to-end tests (paste, annotate, export). *Done when:* they run in CI.
 9. **Add the Electron shell** with native dialogs and clipboard. *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes.

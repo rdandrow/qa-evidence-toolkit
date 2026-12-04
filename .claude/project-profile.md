@@ -316,6 +316,13 @@ format (no ID) are still read; they get IDs when a harvest's report is applied.
   until it appears), then `gh run watch <id> --exit-status`. Evidence: #16 (checks
   reported none while its run was `in_progress`) and #17 (the SHA-matched
   `gh run watch` gave `435d1aa success`).
+- KC-1 [open] 2026-12-04 (kit-testing:review-tests): quick mode's scope for a commit,
+  `git diff HEAD`, leaves out untracked files, so a feature's new modules and new test
+  files (often most of the change) aren't in the diff that gets reviewed. Run
+  `git add -N <paths>` (intent to add, which stages no content) first, or list
+  `git ls-files --others --exclude-standard` alongside the diff. Evidence: step 5(c)'s
+  branch, where 6 of the 16 changed files (3 sources and their 3 tests) were new and
+  untracked.
 - 2026-12-04 (kit-testing:review-tests, kit-testing:playwright-e2e; revisit at section 10
   step 8): two e2e ideas the owner raised, to settle once this repo has real Playwright
   specs.

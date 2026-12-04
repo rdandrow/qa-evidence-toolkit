@@ -1,6 +1,6 @@
 ---
 name: canvas-conventions
-description: Conventions for the Compare canvas and annotations in apps/desktop (Konva/react-konva). Covers coordinates and display scale, sizes chosen on screen, Preview-style selection, gesture handling, Transformer settings, hit testing, and what's testable where. Use before changing ComparisonCanvas, AnnotationLayer, the annotation model, tools, or stores, or before adding a tool, export, or multi-image layout.
+description: Conventions for the Compare canvas and annotations in apps/desktop (Konva/react-konva). Covers coordinates and display scale, sizes chosen on screen, Preview-style selection, gesture handling, in-place text editing, Transformer settings, hit testing, and what's testable where. Use before changing ComparisonCanvas, AnnotationLayer, the annotation model, tools, or stores, or before adding a tool, export, or multi-image layout.
 ---
 
 These rules were settled in Phase 1 step 5(a)/(b), and most came from the owner's review
@@ -53,8 +53,9 @@ interaction choices with the owner before building them.
   click (under `MIN_DRAG`) creates nothing.
 - The selection and its handles show with any tool. The Select tool is the default, a mode
   where a press never draws.
-- Cursor (`cursorFor`): move over an annotation, a crosshair where a drawing tool would draw
-  and throughout a drawing, and the default arrow otherwise.
+- Cursor (`cursorFor`): move over an annotation, a text I-beam where the text tool would
+  start typing, a crosshair where another drawing tool would draw and throughout a
+  drawing, and the default arrow otherwise.
 - Drawing moves and the release are heard on the whole window. A drag that leaves the
   canvas keeps following the pointer, clamped to the edge (`clampPoint`), until it's
   released. Escape, `pointercancel` or the window losing focus cancels a drawing (Escape
@@ -79,6 +80,35 @@ interaction choices with the owner before building them.
   - text is placed by its origin, since its rendered size isn't known outside Konva
 
   The image-slots store itself knows nothing about annotations.
+
+## Text: edited in place by an HTML textarea over the Stage
+
+Settled with the owner in step 5(c):
+- With the text tool, a **click** on empty canvas opens the editor at that point, which
+  becomes the text's top-left corner. Double-clicking existing text, with any tool,
+  edits it. Enter (or leaving the field) commits, Shift+Enter adds a line, and Escape
+  cancels: new text is dropped, and an edit leaves the text as it was. Committing
+  empty or whitespace-only text adds nothing, or deletes the existing text.
+- Text has a fixed starting size (`DEFAULT_FONT_SIZE` on screen) and is resized with
+  the corner handles. Stroke width doesn't apply, so the toolbar disables it for the
+  text tool and for selected text. There's no font-size control yet.
+
+How it's built:
+- The session (`editing`, `draft`) lives in `store/textEditor.ts`. Nothing reaches the
+  annotations store until `commit`, which is **idempotent** (a no-op when idle), because
+  Enter, blur, a canvas press and a layout change can each end the same edit.
+- `TextEditor` (plain DOM, tested with Testing Library) is a sibling of the Stage inside
+  a `relative` wrapper at the Stage's top-left. `textEditorPlacement` (`lib/textEditing.ts`)
+  gives its position and size in **screen** px (canvas px times the display scale).
+  Konva's `Text` and the textarea share `TEXT_FONT_FAMILY` and `TEXT_LINE_HEIGHT`, with
+  no padding or border, so the text doesn't shift when editing starts or ends.
+- The editor opens on **release**, not on the press: the press's own default focus
+  change would blur, and so commit, an editor opened during it.
+- While an edit is open, a canvas press only commits it (`useAnnotationDrawing`), and
+  the text being edited is hidden on the canvas, with no Transformer.
+- `syncAnnotationsWithLayout` commits an open edit before it places annotations,
+  because a dropped file changes the layout without blurring the editor.
+- An Enter that ends an input-method composition (`isComposing`) doesn't commit.
 
 ## Transformer settings and hit testing
 
