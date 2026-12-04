@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { AnnotationToolbar } from './AnnotationToolbar'
+import { useAnnotationToolStore } from '../store/annotationTool'
+import { useAnnotationsStore } from '../store/annotations'
+import { useCanvasViewStore } from '../store/canvasView'
+import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+
+const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, { color: '#00aa00', strokeWidth: 6 })
+
+describe('AnnotationToolbar', () => {
+  beforeEach(() => {
+    useAnnotationToolStore.setState({ tool: 'select', style: DEFAULT_STYLE })
+    useAnnotationsStore.setState({ annotations: [], selectedId: null })
+    useCanvasViewStore.setState({ scale: 1 })
+  })
+
+  afterEach(cleanup)
+
+  it('offers the select tool and the four drawing tools of this step, with select active', () => {
+    render(<AnnotationToolbar />)
+
+    const tools = screen.getByRole('group', { name: /annotation tools/i })
+    const names = ['Select', 'Rectangle', 'Ellipse', 'Arrow', 'Marker']
+    for (const name of names) {
+      expect(tools).toContainElement(screen.getByRole('button', { name }))
+    }
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Marker' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('switches the active tool', async () => {
+    render(<AnnotationToolbar />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Arrow' }))
+
+    expect(useAnnotationToolStore.getState().tool).toBe('arrow')
+    expect(screen.getByRole('button', { name: 'Arrow' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('keeps the selection when switching tools (it stays visible with any tool)', async () => {
+    useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
+    render(<AnnotationToolbar />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rectangle' }))
+
+    expect(useAnnotationsStore.getState().selectedId).toBe('r1')
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+  })
+
+  it('sets the color and stroke width for new annotations', async () => {
+    render(<AnnotationToolbar />)
+
+    fireEvent.input(screen.getByLabelText('Color'), { target: { value: '#0000ff' } })
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stroke width' }), '8')
+
+    expect(useAnnotationToolStore.getState().style).toEqual({ color: '#0000ff', strokeWidth: 8 })
+  })
+
+  it('shows the selected annotation’s style, and restyles it when changed', async () => {
+    useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
+    render(<AnnotationToolbar />)
+
+    expect(screen.getByLabelText('Color')).toHaveValue('#00aa00')
+    expect(screen.getByRole('combobox', { name: 'Stroke width' })).toHaveValue('6')
+
+    fireEvent.input(screen.getByLabelText('Color'), { target: { value: '#0000ff' } })
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stroke width' }), '2')
+
+    expect(useAnnotationsStore.getState().annotations[0]).toMatchObject({
+      color: '#0000ff',
+      strokeWidth: 2,
+    })
+  })
+
+  it('shows and sets a selected annotation’s stroke width as it looks on screen', async () => {
+    // Drawn at 6 screen px when the canvas was shown at half size: 12 canvas px.
+    const wide = { ...rect, strokeWidth: 12 }
+    useCanvasViewStore.setState({ scale: 0.5 })
+    useAnnotationsStore.setState({ annotations: [wide], selectedId: 'r1' })
+    render(<AnnotationToolbar />)
+
+    expect(screen.getByRole('combobox', { name: 'Stroke width' })).toHaveValue('6')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stroke width' }), '2')
+
+    expect(useAnnotationsStore.getState().annotations[0]).toMatchObject({ strokeWidth: 4 })
+    expect(useAnnotationToolStore.getState().style.strokeWidth).toBe(2)
+  })
+
+  it('disables Delete until something is selected, then deletes it', async () => {
+    useAnnotationsStore.setState({ annotations: [rect], selectedId: null })
+    render(<AnnotationToolbar />)
+    const del = screen.getByRole('button', { name: 'Delete' })
+
+    expect(del).toBeDisabled()
+
+    act(() => useAnnotationsStore.getState().select('r1'))
+    expect(del).toBeEnabled()
+
+    await userEvent.click(del)
+
+    expect(useAnnotationsStore.getState().annotations).toEqual([])
+    expect(del).toBeDisabled()
+  })
+})

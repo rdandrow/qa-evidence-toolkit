@@ -1,0 +1,119 @@
+---
+name: canvas-conventions
+description: Conventions for the Compare canvas and annotations in apps/desktop (Konva/react-konva). Covers coordinates and display scale, sizes chosen on screen, Preview-style selection, gesture handling, Transformer settings, hit testing, and what's testable where. Use before changing ComparisonCanvas, AnnotationLayer, the annotation model, tools, or stores, or before adding a tool, export, or multi-image layout.
+---
+
+These rules were settled in Phase 1 step 5(a)/(b), and most came from the owner's review
+in a real browser. The owner's interaction baseline is **macOS Preview's markup**: when in
+doubt about how something should feel, ask how Preview does it, and confirm new
+interaction choices with the owner before building them.
+
+## Coordinates: one native canvas, displayed scaled
+
+- The composite canvas (`computeLayout(...).canvas`) is at the images' **native
+  resolution**. Annotations are stored in those canvas coordinates (`lib/annotations.ts`).
+  That's what makes export at full resolution (step 7) match the screen.
+- The Stage only *displays* it scaled: `displayScale(canvas, available)` (`lib/layout.ts`)
+  fits the section's width and 75% of the window height, and never enlarges.
+  `ComparisonCanvas` passes `scaleX`/`scaleY`, and publishes the scale to the
+  `canvasView` store.
+- Size the Stage in **whole pixels** (`Math.floor(canvas * scale)`). A fractional size
+  makes the browser resample the canvas and blur everything on it.
+- Convert pointer positions with `stage.getRelativePointerPosition()`, which undoes the
+  display scale. Never use `getPointerPosition()` for annotation coordinates.
+
+## Sizes are chosen on screen, stored in canvas pixels
+
+- Stroke width, marker radius and font size mean "how it looks on screen when drawn".
+  `finishGesture`/`previewGesture` divide them by the display scale, and the toolbar
+  converts a selected annotation's width both ways (`nearestOption` for the fixed list).
+- Everything about an annotation then scales with the image (strokes included), so the
+  export matches the screen and resizing the window keeps proportions.
+- **Don't set `strokeScaleEnabled: false`.** Konva implements it by resetting the whole
+  drawing transform (display scale included; `konva/lib/Context.js`, `_stroke`), so strokes
+  end up in screen pixels while everything else is in canvas pixels.
+
+## Model: geometry relative to an origin
+
+- Each annotation has an origin (`x`, `y`), where its Konva node sits. Geometry is relative
+  to it (rect and text: top-left; ellipse and marker: center; arrow and freehand: first
+  point). `AnnotationLayer` renders each one as a `Group` at the origin, with the body
+  drawn from 0,0.
+- So a drag is `moveTo(id, node.x(), node.y())`, and a resize is
+  `transform(id, {x, y, scaleX, scaleY})` from the Transformer, after which the node's
+  scale is reset to 1. A resize scales geometry, not stroke width.
+- Normalize `-0` in scaled geometry (`clean` in `lib/annotations.ts`; see `CLAUDE.md`).
+
+## Interaction: Preview-style direct manipulation
+
+- **With any tool**, pressing an annotation selects it (Konva drags it), and pressing a
+  Transformer handle is left to the Transformer.
+- Pressing empty canvas clears the selection. With a drawing tool it also starts a
+  gesture, and the finished shape is **selected** so it can be adjusted at once. A stray
+  click (under `MIN_DRAG`) creates nothing.
+- The selection and its handles show with any tool. The Select tool is the default, a mode
+  where a press never draws.
+- Cursor (`cursorFor`): move over an annotation, a crosshair where a drawing tool would draw
+  and throughout a drawing, and the default arrow otherwise.
+- Drawing moves and the release are heard on the whole window. A drag that leaves the
+  canvas keeps following the pointer, clamped to the edge (`clampPoint`), until it's
+  released. Escape, `pointercancel` or the window losing focus cancels a drawing (Escape
+  also clears the selection). Delete or Backspace removes the selection, except while
+  typing in a text field (selects, color pickers and buttons don't block it) or while the
+  canvas is hidden. Only the primary button counts.
+- Pointer thresholds are in **screen** px, like sizes: `MIN_DRAG` is divided by the display
+  scale (gesture points are in canvas px), and `hitStrokeWidth` makes lines at least
+  `HIT_STROKE` screen px wide to grab, and never narrower than the stroke.
+  `limitResize`'s `MIN_SIZE` is already in screen px, because Konva's `boundBoxFunc`
+  works in absolute coordinates.
+- Annotations follow the image they were drawn on (`lib/annotationPlacement.ts`, run by
+  `store/annotationLayoutSync.ts`, started in `main.tsx`). When an image is replaced or
+  cleared, or the normalization mode changes, each annotation is assigned to the image it
+  **overlaps most** (or, touching neither, the nearest one):
+  - on an image that's still there, it moves and scales with it (stroke, radius and font
+    included), so a mode switch never drops anything
+  - on a replaced image, it's dropped (including one crossing the divider that's mostly
+    over that image)
+  - while an image is missing, everything is kept until the next pair is placed, so
+    re-capturing "Actual" keeps the markup on "Expected"
+  - text is placed by its origin, since its rendered size isn't known outside Konva
+
+  The image-slots store itself knows nothing about annotations.
+
+## Transformer settings and hit testing
+
+- Use `transformerOptions(kind)` and `boundBoxFunc={limitResize}`:
+  - no rotation (it isn't modeled)
+  - no flipping for text (the origin can't be corrected without the rendered size)
+  - proportional, corner-only handles for markers and text
+  - `ignoreStroke`
+- Konva's Transformer anchors cancel only **drag** events. A pointerdown on a handle still
+  bubbles to the Stage, so the Stage handler must detect it
+  (`target.findAncestor('Transformer')`, which matches by `className`) and not treat it as
+  an empty-canvas press.
+- Find the annotation under the pointer with
+  `target.findAncestor('.annotation', true)?.id()` (`ANNOTATION_NAME`).
+
+## Where logic lives, and how it's tested
+
+- The press-move-release flow lives in `lib/useAnnotationDrawing.ts`, gesture and
+  Transformer rules in `lib/annotationTools.ts`, and the model in `lib/annotations.ts`, all
+  unit tested. Konva components only convert events into a `CanvasPress` or a point, and
+  render.
+- Hooks that need the DOM (`useAvailableSize`, `useAnnotationKeyboard`) are tested with
+  `renderHook`. jsdom lacks `ResizeObserver`, so stub it (see `useAvailableSize.test.ts`).
+- Rendering fidelity (crisp strokes, handles following the pointer, cursors) is checked
+  by eye: `kit-dev:run-locally`, then `kit-browser:browser-check`, or the profile's
+  hand-off checklist when no browser tools are available. Playwright pixel checks arrive
+  in step 8.
+
+## Known limits (deliberate, for now)
+
+- A new shape can't be started on top of an existing one (the press grabs it), as in
+  Preview.
+- Arrowheads add a little padding to an arrow's resize box, so arrow resizes can land
+  slightly short.
+- While a resize handle is dragged, the stroke stretches with the shape until release.
+- An annotation that crosses the divider moves with whichever image it overlaps most, so
+  after a layout change its far end may no longer point at the same spot on the other
+  image.

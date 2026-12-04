@@ -26,7 +26,8 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 **Non-goals for v1**
 
 - Cloud sync, accounts, or shared team history.
-- Video or multi-image (more than two) comparison.
+- Video comparison.
+- ~~Multi-image (more than two) comparison.~~ Moved into scope by the owner on 2026-12-04: comparing three or more images (for example a Figma mock with iOS and Android screenshots) is required before Compare is complete. See the suite handoff, section 7.1 and the Phase 1 note in section 10.
 - Full image editing (cropping tools, filters, retouching).
 
 ## 3. Core features (MVP)

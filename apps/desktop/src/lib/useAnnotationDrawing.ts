@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Annotation, Point } from './annotations'
+import {
+  extendGesture,
+  finishGesture,
+  previewGesture,
+  startGesture,
+  type Gesture,
+} from './annotationTools'
+import { useAnnotationToolStore } from '../store/annotationTool'
+import { useAnnotationsStore } from '../store/annotations'
+import { useCanvasViewStore } from '../store/canvasView'
+
+const randomId = () => crypto.randomUUID()
+
+/** A press on the canvas, as the Konva component reports it. */
+export interface CanvasPress {
+  /** Canvas coordinates. */
+  at: Point
+  /** The annotation under the pointer, if any. */
+  hitId: string | null
+  /** True when the press is on a resize handle (Konva's Transformer). */
+  onHandle: boolean
+  /** The mouse button (`PointerEvent.button`): 0 is the primary button. */
+  button: number
+}
+
+/**
+ * The press-move-release flow on the annotation canvas, modeled on macOS Preview's markup.
+ * The Konva component only turns its events into a `CanvasPress` or a canvas point.
+ *
+ * - With any tool, pressing an annotation selects it (Konva then drags it), and pressing a
+ *   resize handle leaves the selection for the Transformer to resize.
+ * - Pressing empty canvas clears the selection. With a drawing tool it also starts a
+ *   gesture: moves update `draft` (the shape to preview), and the release adds the finished
+ *   annotation and selects it (or adds nothing, for a stray click). The release is heard
+ *   anywhere in the window, so leaving the canvas mid-drag doesn't end the gesture early.
+ *   Escape, a cancelled pointer, or the window losing focus cancels it.
+ * - Only primary-button presses count.
+ */
+export function useAnnotationDrawing(newId: () => string = randomId) {
+  // A ref, not state: a move and a release can arrive before React re-renders.
+  const gesture = useRef<Gesture | null>(null)
+  const [draft, setDraft] = useState<Annotation | null>(null)
+
+  const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
+    if (button !== 0 || onHandle) return
+    const { select } = useAnnotationsStore.getState()
+    select(hitId)
+    // A press alone draws nothing visible; the draft appears on the first move.
+    if (!hitId) gesture.current = startGesture(useAnnotationToolStore.getState().tool, at)
+  }, [])
+
+  const onPointerMove = useCallback((at: Point) => {
+    if (!gesture.current) return
+    gesture.current = extendGesture(gesture.current, at)
+    const { style } = useAnnotationToolStore.getState()
+    setDraft(previewGesture(gesture.current, style, useCanvasViewStore.getState().scale))
+  }, [])
+
+  const onPointerUp = useCallback(() => {
+    const finished = gesture.current
+    gesture.current = null
+    setDraft(null)
+    if (!finished) return
+    const { annotations, add } = useAnnotationsStore.getState()
+    const { style } = useAnnotationToolStore.getState()
+    const { scale } = useCanvasViewStore.getState()
+    const annotation = finishGesture(finished, { id: newId(), style, annotations, scale })
+    if (!annotation) return
+    add(annotation)
+    useAnnotationsStore.getState().select(annotation.id)
+  }, [newId])
+
+  const cancel = useCallback(() => {
+    gesture.current = null
+    setDraft(null)
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancel()
+    }
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('keydown', onKeyDown)
+    // No pointerup follows a cancelled pointer or a switch to another app.
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [onPointerUp, cancel])
+
+  return { draft, onPointerDown, onPointerMove, onPointerUp, cancel }
+}

@@ -41,4 +41,5 @@ describe('useImageSlotsStore', () => {
 
     expect(useImageSlotsStore.getState().slots.B).toBeNull()
   })
+
 })

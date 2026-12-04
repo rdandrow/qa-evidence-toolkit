@@ -81,16 +81,17 @@ Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and th
 - **Image intake (#1):** two image slots (labeled Expected and Actual) accepting clipboard paste, drag-and-drop, and file selection, with helper logic in `apps/desktop/src/lib` (`clipboard`, `dragDrop`, `image`, `useHtmlImage`).
 - **Resize and layout (#2):** a pure `computeLayout` function (`apps/desktop/src/lib/layout.ts`) with four normalization modes (match height, match width, fit with letterboxing, stretch), an optional `gap` parameter (default 4 px, with no UI control yet), and unit tests. A `ComparisonView` has a normalization selector and a thin `ComparisonCanvas` wrapper that renders the result in Konva.
 - **State:** Zustand stores `imageSlots`, `layoutMode` and `annotations` in `apps/desktop/src/store`, kept plain and serializable.
-- **Annotation model (Phase 1 step 5a):** `apps/desktop/src/lib/annotations.ts` defines six annotation kinds (rectangle, ellipse, arrow, freehand, text, numbered marker) as plain data in composite-canvas coordinates, with pure create, move and resize (`transformAnnotation`, matching Konva's Transformer output) functions. The `annotations` store holds the list and the selection. There's no canvas layer or tool UI yet (5b, 5c).
+- **Annotation model (Phase 1 step 5a):** `apps/desktop/src/lib/annotations.ts` defines six annotation kinds (rectangle, ellipse, arrow, freehand, text, numbered marker) as plain data in composite-canvas coordinates, with pure create, move and resize (`transformAnnotation`, matching Konva's Transformer output) functions. The `annotations` store holds the list and the selection.
+- **Annotation tools (Phase 1 step 5b):** an `AnnotationLayer` on the Konva stage and an `AnnotationToolbar`. Rectangle, ellipse, arrow and numbered-marker tools draw with live preview. Shapes are selected by clicking them with any tool (as in macOS Preview), then moved, resized (Transformer) or deleted (toolbar, Delete or Backspace). The canvas is displayed scaled to fit the page while staying at native resolution. Annotations follow their image when an image is replaced or cleared, or the normalization mode changes. The rules are in `.claude/skills/canvas-conventions`. Text and freehand tools come in 5(c).
 - **Core (Phase 0 step 3):** `packages/core` (`@qa-evidence-toolkit/core`) holds the shared evidence model: a versioned `Finding` type (`schemaVersion: 1`) and `validateFinding`, which returns every problem with a path. It's source-only (no build step), environment-neutral (no DOM or Node globals), and has its own Vitest project. The desktop app imports it by workspace name, through `toScreenshotAttachment` in `apps/desktop/src/lib/finding.ts`.
-- **Tests:** unit and component tests next to the code, written test-first (118 tests as of step 5a: 81 desktop, 41 of them for the annotation model and store, and 37 core).
+- **Tests:** unit and component tests next to the code, written test-first (254 tests as of step 5b: 217 desktop and 37 core).
 - **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. One local skill remains: `vite-conventions`, for Vite changes. These guides live in `docs/implementation-guides/`.
 - **License (#7):** MIT, in `LICENSE` at the root, with `"license": "MIT"` in each workspace `package.json`.
 - **Workflow:** feature (`feature/…`) and tooling (`chore/…`) branches, merged by pull request with merge commits.
 
 ### 5.2 What does not exist yet
 
-Annotation tools on the canvas (the model and store exist), undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
+The text and freehand annotation tools (5c), undo and redo, PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -148,6 +149,13 @@ Functional scope carried over from the original Splitshot plan:
 - **Export** the flattened composite as a full-resolution PNG, as a file or copied to the clipboard; the exported image must match the screen, including annotations and labels.
 - **Editable labels** (for example Expected and Actual, or build numbers).
 - **Electron shell** with native open and save dialogs and reliable clipboard access (macOS first).
+- **Multi-image comparison (required; added by the owner on 2026-12-04):** compare three or more images side by side, for example a Figma mock with an iOS and an Android screenshot of the same screen. This is part of Compare's scope, not optional post-MVP work: Compare isn't complete without it. What it touches:
+  - `computeLayout` and the normalization modes generalize from a pair to N cells. Match height and match width extend directly; fit and stretch use one shared cell size.
+  - Image slots go from a fixed `'A' | 'B'` to a list, so a slot can be added or removed, with editable labels (Figma, iOS, Android), building on step 7's editable labels.
+  - Annotations need no model change: they're stored in whole-canvas coordinates. `reconcileAnnotations` (step 5b) already keeps each annotation on the image that contains it as the layout changes; it generalizes from slots A and B to a list.
+  - Show the canvas as soon as one image is loaded, with an empty panel for each missing image, so markup can start before every capture is in. Today nothing is drawn until both images exist, a simplification from the first build steps.
+  - Mixed sizes are the normal case here (a phone screenshot beside a desktop-width mock), so test the layout modes with extreme aspect ratios (see the Compare spec's risks).
+  - Open question for the owner: pair-based features (diff mode, the overlay slider) need a rule for which two images they compare, such as a chosen baseline against each of the others.
 - **Post-MVP:** pixel diff mode with `pixelmatch`, an overlay slider, metadata stamping, project save and load, and a global capture hotkey (macOS requires the user to grant Screen Recording permission on first use, so plan a first-run prompt).
 
 *Done when:* a user can paste two screenshots, annotate them, undo changes, and export or copy a PNG that matches what is on screen, in both the browser and the Electron app.
@@ -220,12 +228,21 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 5. ⏭️ **Next.** **Annotation model and tools**, test-first, with the model in `src/lib` and thin Konva rendering. *Done when:* all tools can create, select, move, resize, and delete shapes.
    - ✅ **5(a) done:** the annotation model (`src/lib/annotations.ts`: all six kinds, create, move, resize) and the `annotations` store (add, select, move, transform, setText, remove, clear), with no canvas yet.
-   - ⏭️ **5(b) next:** the annotation layer on the Konva stage, the toolbar, and the rectangle, ellipse and arrow tools, with select, move, resize and delete through Konva's Transformer. Follow the Transformer constraints documented on `AnnotationTransform`: no rotation, no flipping for text, and ignore a click that never became a drag.
-   - **5(c):** the text, freehand and numbered-marker tools.
+   - ✅ **5(b) done:** the annotation layer, the toolbar (Select, Rectangle, Ellipse, Arrow and Marker tools, color, stroke width, Delete), and gesture logic for all six tools. It also covers:
+     - select, move, resize and delete through Konva's Transformer
+     - Preview-style direct manipulation: click a shape with any tool, and new shapes are selected
+     - keyboard shortcuts
+     - the canvas scaled to fit the page, with sizes chosen on screen
+     - annotations following their image when an image or the mode changes
+
+     The rules are in the local `canvas-conventions` skill.
+   - ⏭️ **5(c) next:** the text tool (create and edit in place, matched to the display scale) and the freehand tool. Their gesture logic already exists in `lib/annotationTools.ts`.
 6. **Undo and redo** on the serializable stores. *Done when:* any annotation action can be undone and redone in tests.
 7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model. Note from step 3's review: core requires image attachments to have a positive width and height, but intake can load an SVG with no intrinsic size as 0×0. Decide whether intake rejects such files or normalizes them before the stub is built.
 8. **Add Playwright** for the web build and write the first end-to-end tests (paste, annotate, export). *Done when:* they run in CI.
 9. **Add the Electron shell** with native dialogs and clipboard. *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes.
+
+- **Owner-added, not yet scheduled: multi-image comparison** (three or more images, such as Figma, iOS and Android; see section 7.1). It's required before Compare, and the project, count as complete. It's left unnumbered so existing step numbers and PR titles stay valid. Suggested timing: after step 7, which adds editable labels and export, both of which it builds on. Schedule it by inserting it before the step it should precede, and mark it like the numbered steps.
 
 **Phase 2: Report**
 

@@ -3,6 +3,7 @@ import {
   moveAnnotation,
   transformAnnotation,
   type Annotation,
+  type AnnotationStyle,
   type AnnotationTransform,
 } from '../lib/annotations'
 
@@ -15,8 +16,17 @@ export interface AnnotationsState {
   /** Selects an existing annotation, or clears the selection with null. Unknown ids are ignored. */
   select: (id: string | null) => void
   move: (id: string, dx: number, dy: number) => void
+  /** Moves an annotation's origin to (x, y), as a Konva drag reports it. */
+  moveTo: (id: string, x: number, y: number) => void
   transform: (id: string, transform: AnnotationTransform) => void
   setText: (id: string, text: string) => void
+  /** Changes the color and/or stroke width of one annotation. */
+  restyle: (id: string, style: Partial<AnnotationStyle>) => void
+  /**
+   * Replaces the whole list (used when the layout changes; see annotationLayoutSync). The
+   * selection is kept only if its annotation is still there.
+   */
+  replaceAll: (annotations: Annotation[]) => void
   remove: (id: string) => void
   clear: () => void
 }
@@ -52,10 +62,25 @@ export const useAnnotationsStore = create<AnnotationsState>((set) => ({
       (id === null || has(state, id)) && id !== state.selectedId ? { selectedId: id } : state,
     ),
   move: (id, dx, dy) => set((state) => updateOne(state, id, (a) => moveAnnotation(a, dx, dy))),
+  moveTo: (id, x, y) =>
+    set((state) => updateOne(state, id, (a) => (a.x === x && a.y === y ? a : { ...a, x, y }))),
   transform: (id, transform) =>
     set((state) => updateOne(state, id, (a) => transformAnnotation(a, transform))),
   setText: (id, text) =>
     set((state) => updateOne(state, id, (a) => (a.kind === 'text' ? { ...a, text } : a))),
+  restyle: (id, style) =>
+    set((state) =>
+      updateOne(state, id, (a) => {
+        const next = { ...a, ...style }
+        return next.color === a.color && next.strokeWidth === a.strokeWidth ? a : next
+      }),
+    ),
+  replaceAll: (annotations) =>
+    set((state) => {
+      if (annotations === state.annotations) return state
+      const kept = annotations.some((a) => a.id === state.selectedId)
+      return { annotations, selectedId: kept ? state.selectedId : null }
+    }),
   remove: (id) =>
     set((state) => {
       if (!has(state, id)) return state

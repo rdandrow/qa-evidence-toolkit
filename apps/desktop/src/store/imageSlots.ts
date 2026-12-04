@@ -5,7 +5,9 @@ export type SlotId = 'A' | 'B'
 
 export interface ImageSlotsState {
   slots: Record<SlotId, LoadedImage | null>
+  /** Sets or replaces a slot's image. (Annotations follow via annotationLayoutSync.) */
   setSlotImage: (slot: SlotId, image: LoadedImage) => void
+  /** Empties a slot. */
   clearSlot: (slot: SlotId) => void
 }
 
