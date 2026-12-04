@@ -120,6 +120,21 @@ export function finishGesture(gesture: Gesture, ctx: FinishContext): Annotation 
   }
 }
 
+/**
+ * The canvas cursor: a move cursor over an annotation (pressing grabs it, with any tool), a
+ * crosshair where a drawing tool would draw (and throughout a drawing), and the default
+ * arrow otherwise.
+ */
+export function cursorFor(
+  tool: Tool,
+  overAnnotation: boolean,
+  drawing = false,
+): 'move' | 'crosshair' | 'default' {
+  if (drawing) return 'crosshair'
+  if (overAnnotation) return 'move'
+  return tool === 'select' ? 'default' : 'crosshair'
+}
+
 /** The option closest to `value`, e.g. to show a scaled stroke width in a fixed list. */
 export function nearestOption(value: number, options: readonly number[]): number {
   return options.reduce((best, option) =>

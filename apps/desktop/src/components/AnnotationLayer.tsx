@@ -5,7 +5,6 @@ import type { KonvaEventObject } from 'konva/lib/Node'
 import type { Annotation } from '../lib/annotations'
 import { limitResize, transformerOptions } from '../lib/annotationTools'
 import { useAnnotationsStore } from '../store/annotations'
-import { useAnnotationToolStore } from '../store/annotationTool'
 
 /** Konva name on each annotation's Group, used to find which annotation a press hit. */
 export const ANNOTATION_NAME = 'annotation'
@@ -85,11 +84,11 @@ function onTransformEnd(a: Annotation, event: KonvaEventObject<Event>) {
 export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
   const annotations = useAnnotationsStore((state) => state.annotations)
   const selectedId = useAnnotationsStore((state) => state.selectedId)
-  const selecting = useAnnotationToolStore((state) => state.tool === 'select')
   const layerRef = useRef<Konva.Layer>(null)
   const transformerRef = useRef<Konva.Transformer>(null)
 
-  // Choosing a drawing tool clears the selection (AnnotationToolbar), so no tool check here.
+  // Annotations can be grabbed with any tool (see useAnnotationDrawing), so the selection
+  // and its handles show whatever tool is active.
   const selected = annotations.find((a) => a.id === selectedId)
 
   useEffect(() => {
@@ -106,8 +105,7 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
           name={ANNOTATION_NAME}
           x={a.x}
           y={a.y}
-          draggable={selecting}
-          listening={selecting}
+          draggable
           onDragEnd={(event) => onDragEnd(a, event)}
           onTransformEnd={(event) => onTransformEnd(a, event)}
         >

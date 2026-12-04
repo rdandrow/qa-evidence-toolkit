@@ -89,17 +89,43 @@ describe('useAnnotationDrawing', () => {
         rect,
         expect.objectContaining({ id: 'id-1', kind: 'ellipse', x: 30, y: 20, ...style }),
       ])
+      // The new shape is selected, so it can be adjusted straight away.
+      expect(selectedId()).toBe('id-1')
     })
 
-    it('draws even when the press lands on an existing annotation', () => {
+    it('deselects, then draws, when empty canvas is pressed', () => {
+      useAnnotationsStore.setState({ selectedId: 'r1' })
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown(press(50, 50)))
+      expect(selectedId()).toBeNull()
+
+      act(() => result.current.onPointerMove({ x: 90, y: 90 }))
+      expect(result.current.draft).toMatchObject({ kind: 'rect' })
+    })
+
+    it('selects a pressed annotation instead of drawing, as in Preview', () => {
       const { result } = setup('rect')
 
       act(() => result.current.onPointerDown(press(5, 5, 'r1')))
       act(() => result.current.onPointerMove({ x: 40, y: 40 }))
       act(() => result.current.onPointerUp())
 
-      expect(annotations()).toHaveLength(2)
-      expect(selectedId()).toBeNull()
+      expect(selectedId()).toBe('r1')
+      expect(result.current.draft).toBeNull()
+      expect(annotations()).toEqual([rect])
+    })
+
+    it('leaves the selection to the resize handles when one is pressed', () => {
+      useAnnotationsStore.setState({ selectedId: 'r1' })
+      const { result } = setup('ellipse')
+
+      act(() => result.current.onPointerDown(press(12, 12, null, { onHandle: true })))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      act(() => result.current.onPointerUp())
+
+      expect(selectedId()).toBe('r1')
+      expect(annotations()).toEqual([rect])
     })
 
     it('adds nothing for a click that never became a drag', () => {

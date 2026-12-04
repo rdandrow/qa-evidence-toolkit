@@ -26,16 +26,17 @@ export interface CanvasPress {
 }
 
 /**
- * The press-move-release flow on the annotation canvas. The Konva component only turns
- * its events into a `CanvasPress` or a canvas point.
+ * The press-move-release flow on the annotation canvas, modeled on macOS Preview's markup.
+ * The Konva component only turns its events into a `CanvasPress` or a canvas point.
  *
- * - Select tool: pressing an annotation selects it, pressing empty canvas deselects, and
- *   pressing a resize handle leaves the selection for the Transformer to resize.
- * - Drawing tools: a press starts a gesture, moves update `draft` (the shape to preview),
- *   and the release adds the finished annotation (or nothing, for a stray click). The
- *   release is heard anywhere in the window, so leaving the canvas mid-drag doesn't end the
- *   gesture early. Escape cancels it.
- * - Only the primary button presses count.
+ * - With any tool, pressing an annotation selects it (Konva then drags it), and pressing a
+ *   resize handle leaves the selection for the Transformer to resize.
+ * - Pressing empty canvas clears the selection. With a drawing tool it also starts a
+ *   gesture: moves update `draft` (the shape to preview), and the release adds the finished
+ *   annotation and selects it (or adds nothing, for a stray click). The release is heard
+ *   anywhere in the window, so leaving the canvas mid-drag doesn't end the gesture early.
+ *   Escape cancels it.
+ * - Only primary-button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
   // A ref, not state: a move and a release can arrive before React re-renders.
@@ -43,10 +44,11 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
   const [draft, setDraft] = useState<Annotation | null>(null)
 
   const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
-    if (button !== 0) return
+    if (button !== 0 || onHandle) return
+    const { select } = useAnnotationsStore.getState()
+    select(hitId)
     // A press alone draws nothing visible; the draft appears on the first move.
-    gesture.current = startGesture(useAnnotationToolStore.getState().tool, at)
-    if (!gesture.current && !onHandle) useAnnotationsStore.getState().select(hitId)
+    if (!hitId) gesture.current = startGesture(useAnnotationToolStore.getState().tool, at)
   }, [])
 
   const onPointerMove = useCallback((at: Point) => {
@@ -65,7 +67,9 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     const { style } = useAnnotationToolStore.getState()
     const { scale } = useCanvasViewStore.getState()
     const annotation = finishGesture(finished, { id: newId(), style, annotations, scale })
-    if (annotation) add(annotation)
+    if (!annotation) return
+    add(annotation)
+    useAnnotationsStore.getState().select(annotation.id)
   }, [newId])
 
   const cancel = useCallback(() => {

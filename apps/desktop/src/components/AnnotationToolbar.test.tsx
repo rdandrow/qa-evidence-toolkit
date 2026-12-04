@@ -40,16 +40,14 @@ describe('AnnotationToolbar', () => {
     expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('clears the selection when a drawing tool is chosen', async () => {
+  it('keeps the selection when switching tools (it stays visible with any tool)', async () => {
     useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
     render(<AnnotationToolbar />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Select' }))
-    expect(useAnnotationsStore.getState().selectedId).toBe('r1')
-
     await userEvent.click(screen.getByRole('button', { name: 'Rectangle' }))
-    expect(useAnnotationsStore.getState().selectedId).toBeNull()
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled()
+
+    expect(useAnnotationsStore.getState().selectedId).toBe('r1')
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
   })
 
   it('sets the color and stroke width for new annotations', async () => {

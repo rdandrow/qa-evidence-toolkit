@@ -29,7 +29,6 @@ export function AnnotationToolbar() {
   )
   const restyle = useAnnotationsStore((state) => state.restyle)
   const remove = useAnnotationsStore((state) => state.remove)
-  const select = useAnnotationsStore((state) => state.select)
   const scale = useCanvasViewStore((state) => state.scale)
 
   // With a selection, the controls show and change its style; new shapes follow along.
@@ -38,12 +37,6 @@ export function AnnotationToolbar() {
   const strokeWidth = selected
     ? nearestOption(selected.strokeWidth * scale, STROKE_WIDTHS)
     : toolStyle.strokeWidth
-
-  function chooseTool(next: Tool) {
-    setTool(next)
-    // Drawing tools hide the selection, so drop it: restyle and Delete can't act on it unseen.
-    if (next !== 'select') select(null)
-  }
 
   function changeColor(color: string) {
     setColor(color)
@@ -63,7 +56,7 @@ export function AnnotationToolbar() {
             key={option.tool}
             type="button"
             aria-pressed={tool === option.tool}
-            onClick={() => chooseTool(option.tool)}
+            onClick={() => setTool(option.tool)}
             className={buttonClass}
           >
             {option.label}

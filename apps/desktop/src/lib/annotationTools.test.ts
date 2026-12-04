@@ -12,6 +12,7 @@ import {
   finishGesture,
   limitResize,
   MIN_DRAG,
+  cursorFor,
   MIN_SIZE,
   nearestOption,
   previewGesture,
@@ -157,6 +158,25 @@ describe('sizes chosen on screen, stored at canvas resolution', () => {
       radius: DEFAULT_MARKER_RADIUS,
       strokeWidth: style.strokeWidth,
     })
+  })
+})
+
+describe('cursorFor', () => {
+  it('shows a move cursor over an annotation, with any tool', () => {
+    expect(cursorFor('select', true)).toBe('move')
+    expect(cursorFor('rect', true)).toBe('move')
+  })
+
+  it('shows a crosshair over empty canvas with a drawing tool', () => {
+    expect(cursorFor('arrow', false)).toBe('crosshair')
+  })
+
+  it('shows the default cursor over empty canvas with the select tool', () => {
+    expect(cursorFor('select', false)).toBe('default')
+  })
+
+  it('keeps the crosshair while drawing, even across an existing annotation', () => {
+    expect(cursorFor('rect', true, true)).toBe('crosshair')
   })
 })
 

@@ -2,12 +2,13 @@ import { Stage, Layer, Rect, Image as KonvaImage } from 'react-konva'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { computeLayout, displayScale } from '../lib/layout'
+import { cursorFor } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
 import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
 import { useAvailableSize } from '../lib/useAvailableSize'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useCanvasViewStore } from '../store/canvasView'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
 import type { KonvaEventObject } from 'konva/lib/Node'
 
@@ -23,7 +24,8 @@ export function ComparisonCanvas() {
   const imageA = useHtmlImage(slotA?.dataUrl ?? null)
   const imageB = useHtmlImage(slotB?.dataUrl ?? null)
   const drawing = useAnnotationDrawing()
-  const drawingTool = useAnnotationToolStore((state) => state.tool !== 'select')
+  const tool = useAnnotationToolStore((state) => state.tool)
+  const [overAnnotation, setOverAnnotation] = useState(false)
   const [measureRef, available] = useAvailableSize()
   const setViewScale = useCanvasViewStore((state) => state.setScale)
 
@@ -44,18 +46,22 @@ export function ComparisonCanvas() {
 
   // Konva events -> canvas points. The relative position undoes the display scale, so
   // annotations are stored in native canvas coordinates.
+  const hitId = (event: KonvaEventObject<PointerEvent>) =>
+    event.target.findAncestor(`.${ANNOTATION_NAME}`, true)?.id() ?? null
+
   function onPointerDown(event: KonvaEventObject<PointerEvent>) {
     const at = event.target.getStage()?.getRelativePointerPosition()
     if (!at) return
     drawing.onPointerDown({
       at,
-      hitId: event.target.findAncestor(`.${ANNOTATION_NAME}`, true)?.id() ?? null,
+      hitId: hitId(event),
       onHandle: Boolean(event.target.findAncestor('Transformer')),
       button: event.evt.button,
     })
   }
 
   function onPointerMove(event: KonvaEventObject<PointerEvent>) {
+    setOverAnnotation(hitId(event) !== null)
     const at = event.target.getStage()?.getRelativePointerPosition()
     if (at) drawing.onPointerMove(at)
   }
@@ -71,7 +77,7 @@ export function ComparisonCanvas() {
         scaleX={scale}
         scaleY={scale}
         className="rounded outline outline-1 outline-neutral-300"
-        style={{ cursor: drawingTool ? 'crosshair' : 'default' }}
+        style={{ cursor: cursorFor(tool, overAnnotation, drawing.draft !== null) }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
       >
