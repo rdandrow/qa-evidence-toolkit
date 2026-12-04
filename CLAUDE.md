@@ -45,9 +45,18 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 ## Project structure (inside `apps/desktop`)
 
 - `src/lib/` — framework-free logic (pure functions, hooks with no JSX). Fully unit tested.
-- `src/store/` — one Zustand store per concern (`imageSlots`, `layoutMode`, ...). State must
-  stay plain/serializable (data URLs, primitives) — no `HTMLImageElement`/DOM handles in a
-  store, so undo/redo and project save/load stay possible later.
+  Geometry that can be scaled by a negative factor (a flip) must normalize `-0` to `0`
+  (see `clean` in `lib/annotations.ts`): `toEqual` treats them as different, and JSON
+  silently writes `-0` as `0`, so un-normalized data stops comparing equal after a save
+  and load or an undo snapshot.
+- `src/store/` — one Zustand store per concern (`imageSlots`, `layoutMode`, `annotations`,
+  ...). State must stay plain/serializable (data URLs, primitives) — no
+  `HTMLImageElement`/DOM handles in a store, so undo/redo and project save/load stay
+  possible later. An action that changes nothing (an unknown id, a repeated value) must
+  return the `state` object itself from `set((state) => ...)`: Zustand notifies every
+  subscriber unless the returned value is identical, so even `{}` re-renders and would
+  record a no-op in undo history. Test it with a `subscribe` spy, not by comparing state
+  objects.
 - `src/components/` — React components. Keep Konva-rendering components thin (props in,
   primitives out); put any real logic in `src/lib` where it's unit-testable.
 
