@@ -269,3 +269,46 @@ Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/wha
   Today the skill has no next step when the MCP tools are missing and the profile rules
   out Playwright. Evidence: #9's check (vite 8.4, konva 10.11), where
   `mcp__client__*` weren't available.
+- 2026-12-04 (kit-testing:review-tests): for state-store code, add a checklist item to
+  test no-op actions with a `subscribe` spy rather than by comparing state objects. A
+  store can keep the same array (so `toBe(before)` passes) while still handing the
+  library a new state object that notifies every subscriber (Zustand does this for
+  `set(() => ({}))`). Evidence: #17. `expect(annotations).toBe(before)` passed while 6
+  no-op actions each notified subscribers. `/code-review` found it, and a
+  `vi.fn()` subscriber test then failed as expected before the fix.
+- 2026-12-04 (kit-testing:review-tests, and any skill with shell loops): the Bash tool's
+  shell here is zsh, which doesn't split an unquoted `$VAR` into words. A
+  `F="a.test.ts b.test.ts"; vitest run $F` passes one nonexistent path, so every run
+  "fails", and a flakiness loop reports 0/10 green on passing tests. Write paths
+  inline, or use an array (`files=(a b); cmd "${files[@]}"`). Evidence: #17's flakiness
+  check showed 0/10. Running the same tests directly passed, and the corrected loop was
+  10/10.
+- 2026-12-04 (kit-testing:review-tests): have `mutate.sh` also write a tab-separated summary
+  (number, file, result, log path) beside its Markdown table. Table cells escape `|` as
+  `\|`, so cutting the table on `|` truncates rows whose mutation contains `||`.
+  Evidence: #17, where the row for a `(id === null || ...)` mutation was cut off before its
+  result and had to be re-run alone.
+- 2026-12-04 (kit-dev:work-step, kit-ci:watch-pr-ci): "no checks reported" doesn't only
+  mean a conflict with the base. Right after a push it also appears before the run has
+  registered, and `gh pr checks --watch` then returns at once. Find the run for the
+  pushed SHA (`gh run list --branch <b> --json databaseId,headSha`, retrying briefly
+  until it appears), then `gh run watch <id> --exit-status`. Evidence: #16 (checks
+  reported none while its run was `in_progress`) and #17 (the SHA-matched
+  `gh run watch` gave `435d1aa success`).
+- 2026-12-04 (kit-testing:review-tests, kit-testing:playwright-e2e; revisit at section 10
+  step 8): two e2e ideas the owner raised, to settle once this repo has real Playwright
+  specs.
+  - (a) An e2e-focused review: `review-tests` already covers e2e hygiene (its quick
+    checklist's e2e section, mutation, flakiness) and `kit-agents:coverage-assessor` maps
+    requirements to tests. The likely gap is a step that maps a feature's **user flows**
+    to specs and lists the flows with no spec.
+  - (b) A "write e2e for a new feature" skill: `playwright-e2e` covers how to write
+    specs, and `work-step` step 4 sends page-level behavior to e2e. The likely gap is
+    *choosing* the flows (which acceptance criteria need e2e and which unit tests already
+    cover).
+
+  Decide at step 8 whether each is a new skill or a section in the existing one.
+  Separately, this repo will need a local **canvas e2e** skill: Konva shapes aren't in
+  the accessibility tree, and step 7 already requires an export-matches-screen pixel
+  check. Write it once step 8 shows what works. Evidence: the owner's request on
+  2026-12-04, during step 5(a) (#17).
