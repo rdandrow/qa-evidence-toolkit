@@ -10,6 +10,7 @@ export interface AnnotationsState {
   /** In drawing order: later entries render on top. */
   annotations: Annotation[]
   selectedId: string | null
+  /** Appends in drawing order. An id that's already used is ignored. */
   add: (annotation: Annotation) => void
   /** Selects an existing annotation, or clears the selection with null. Unknown ids are ignored. */
   select: (id: string | null) => void
@@ -21,38 +22,43 @@ export interface AnnotationsState {
 }
 
 /**
- * Replaces the annotation with `id` by `update(annotation)`. Returns the state unchanged
- * (same array) when no annotation has that id, so an unknown id is a no-op.
+ * Replaces the annotation with `id` by `update(annotation)`. Returns `state` itself when no
+ * annotation has that id, or when `update` returns the annotation unchanged: Zustand skips the update and notifies no subscriber only when
+ * the returned value is the identical state object (an empty `{}` still notifies).
  */
 function updateOne(
-  annotations: Annotation[],
+  state: AnnotationsState,
   id: string,
   update: (annotation: Annotation) => Annotation,
-): Partial<AnnotationsState> {
-  const index = annotations.findIndex((a) => a.id === id)
-  if (index === -1) return {}
-  return { annotations: annotations.with(index, update(annotations[index])) }
+): AnnotationsState | Partial<AnnotationsState> {
+  const index = state.annotations.findIndex((a) => a.id === id)
+  if (index === -1) return state
+  const next = update(state.annotations[index])
+  if (next === state.annotations[index]) return state
+  return { annotations: state.annotations.with(index, next) }
 }
+
+const has = (state: AnnotationsState, id: string) => state.annotations.some((a) => a.id === id)
 
 export const useAnnotationsStore = create<AnnotationsState>((set) => ({
   annotations: [],
   selectedId: null,
-  add: (annotation) => set((state) => ({ annotations: [...state.annotations, annotation] })),
+  add: (annotation) =>
+    set((state) =>
+      has(state, annotation.id) ? state : { annotations: [...state.annotations, annotation] },
+    ),
   select: (id) =>
     set((state) =>
-      id === null || state.annotations.some((a) => a.id === id) ? { selectedId: id } : {},
+      (id === null || has(state, id)) && id !== state.selectedId ? { selectedId: id } : state,
     ),
-  move: (id, dx, dy) =>
-    set((state) => updateOne(state.annotations, id, (a) => moveAnnotation(a, dx, dy))),
+  move: (id, dx, dy) => set((state) => updateOne(state, id, (a) => moveAnnotation(a, dx, dy))),
   transform: (id, transform) =>
-    set((state) => updateOne(state.annotations, id, (a) => transformAnnotation(a, transform))),
+    set((state) => updateOne(state, id, (a) => transformAnnotation(a, transform))),
   setText: (id, text) =>
-    set((state) =>
-      updateOne(state.annotations, id, (a) => (a.kind === 'text' ? { ...a, text } : a)),
-    ),
+    set((state) => updateOne(state, id, (a) => (a.kind === 'text' ? { ...a, text } : a))),
   remove: (id) =>
     set((state) => {
-      if (!state.annotations.some((a) => a.id === id)) return {}
+      if (!has(state, id)) return state
       return {
         annotations: state.annotations.filter((a) => a.id !== id),
         selectedId: state.selectedId === id ? null : state.selectedId,

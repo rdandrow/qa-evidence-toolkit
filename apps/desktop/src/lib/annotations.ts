@@ -75,7 +75,16 @@ export type Annotation =
 
 export type AnnotationKind = Annotation['kind']
 
-/** The new node position and scale, as Konva's Transformer reports them. */
+/**
+ * The new node position and scale, as Konva's Transformer reports them.
+ *
+ * Constraints on the Transformer that feeds this (canvas layer, steps 5b and 5c):
+ * - Rotation is not modeled, so set `rotateEnabled={false}`.
+ * - Text can't be flipped correctly here: a negative scale leaves Konva's node origin on
+ *   the text's far edge, and correcting it needs the rendered text size, which only Konva
+ *   knows. Set `flipEnabled={false}` for text (markers and ellipses are centered, so a flip
+ *   doesn't move them; rects, arrows and freehand handle it here).
+ */
 export interface AnnotationTransform {
   x: number
   y: number
@@ -196,6 +205,8 @@ export function transformAnnotation<T extends Annotation>(
   annotation: T,
   { x, y, scaleX, scaleY }: AnnotationTransform,
 ): T {
+  // A zero or non-finite scale (a node squashed flat) would store a zero size or NaN.
+  if (![scaleX, scaleY].every((s) => Number.isFinite(s) && s !== 0)) return annotation
   // Each branch builds the same kind it was given; TypeScript can't narrow T itself.
   const a: Annotation = annotation
   switch (a.kind) {

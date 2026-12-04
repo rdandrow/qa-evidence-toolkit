@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createArrow,
   createMarker,
@@ -29,6 +29,14 @@ describe('useAnnotationsStore', () => {
     state().add(arrow)
 
     expect(state().annotations).toEqual([rect, arrow])
+  })
+
+  it('ignores adding an annotation whose id is already used', () => {
+    state().add(rect)
+
+    state().add({ ...arrow, id: 'r1' })
+
+    expect(state().annotations).toEqual([rect])
   })
 
   it('selects an annotation by id, and clears the selection with null', () => {
@@ -97,6 +105,24 @@ describe('useAnnotationsStore', () => {
     state().remove('missing')
 
     expect(state().annotations).toBe(before)
+  })
+
+  it('does not notify subscribers when an action changes nothing', () => {
+    state().add(rect)
+    const listener = vi.fn()
+    const unsubscribe = useAnnotationsStore.subscribe(listener)
+
+    state().add(rect)
+    state().select('missing')
+    state().move('missing', 1, 1)
+    state().transform('missing', { x: 0, y: 0, scaleX: 2, scaleY: 2 })
+    state().setText('missing', 'x')
+    state().remove('missing')
+    state().setText('r1', 'not a text annotation')
+    state().transform('r1', { x: 0, y: 0, scaleX: 0, scaleY: 1 })
+    unsubscribe()
+
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('removes an annotation, clearing the selection if it was selected', () => {

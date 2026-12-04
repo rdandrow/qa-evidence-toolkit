@@ -252,6 +252,17 @@ describe('transformAnnotation', () => {
     })
   })
 
+  it.each([0, Infinity, NaN])(
+    'ignores a degenerate scale (%s), so NaN or zero size never reaches the store',
+    (bad) => {
+      const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, style)
+      const text = createText('t1', { x: 0, y: 0 }, 'Hi', style)
+
+      expect(transformAnnotation(rect, { x: 5, y: 5, scaleX: bad, scaleY: 1 })).toBe(rect)
+      expect(transformAnnotation(text, { x: 5, y: 5, scaleX: 1, scaleY: bad })).toBe(text)
+    },
+  )
+
   it('leaves id, kind, and style untouched', () => {
     const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, style)
 
