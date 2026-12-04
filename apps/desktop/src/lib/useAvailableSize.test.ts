@@ -15,8 +15,9 @@ class FakeResizeObserver {
     this.observed.push(element)
   }
   disconnect = vi.fn()
+  /** Like the real one, it only reports elements it was asked to observe. */
   fire() {
-    this.callback()
+    if (this.observed.length > 0) this.callback()
   }
 }
 
