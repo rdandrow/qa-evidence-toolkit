@@ -1,5 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import { useImageSlotsStore } from './imageSlots'
+import { useAnnotationsStore } from './annotations'
+import { createRect, DEFAULT_STYLE } from '../lib/annotations'
 
 const sampleImage = {
   name: 'shot.png',
@@ -40,5 +42,26 @@ describe('useImageSlotsStore', () => {
     useImageSlotsStore.getState().clearSlot('B')
 
     expect(useImageSlotsStore.getState().slots.B).toBeNull()
+  })
+
+  describe('annotations, which belong to the images they were drawn on', () => {
+    const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+
+    beforeEach(() => {
+      useImageSlotsStore.setState({ slots: { A: sampleImage, B: sampleImage } })
+      useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
+    })
+
+    it('are cleared, with the selection, when an image is replaced', () => {
+      useImageSlotsStore.getState().setSlotImage('B', { ...sampleImage, name: 'new.png' })
+
+      expect(useAnnotationsStore.getState()).toMatchObject({ annotations: [], selectedId: null })
+    })
+
+    it('are cleared, with the selection, when an image is cleared', () => {
+      useImageSlotsStore.getState().clearSlot('A')
+
+      expect(useAnnotationsStore.getState()).toMatchObject({ annotations: [], selectedId: null })
+    })
   })
 })
