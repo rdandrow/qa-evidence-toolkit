@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createMarker,
+  createRect,
+  type AnnotationKind,
+  type AnnotationStyle,
+} from './annotations'
+import {
+  extendGesture,
+  finishGesture,
+  limitResize,
+  MIN_DRAG,
+  MIN_SIZE,
+  previewGesture,
+  startGesture,
+  transformerOptions,
+  type Box,
+} from './annotationTools'
+
+const style: AnnotationStyle = { color: '#123456', strokeWidth: 2 }
+const ctx = { id: 'new', style, annotations: [] }
+
+function drag(tool: AnnotationKind, ...points: { x: number; y: number }[]) {
+  const [first, ...rest] = points
+  let gesture = startGesture(tool, first)!
+  for (const p of rest) gesture = extendGesture(gesture, p)
+  return gesture
+}
+
+describe('startGesture', () => {
+  it('starts nothing for the select tool', () => {
+    expect(startGesture('select', { x: 1, y: 1 })).toBeNull()
+  })
+
+  it('records the start point for a drawing tool', () => {
+    expect(startGesture('rect', { x: 1, y: 2 })).toEqual({ tool: 'rect', points: [{ x: 1, y: 2 }] })
+  })
+})
+
+describe('extendGesture', () => {
+  it('keeps only the start and the latest point for shape tools', () => {
+    const gesture = drag('rect', { x: 0, y: 0 }, { x: 5, y: 5 }, { x: 9, y: 7 })
+
+    expect(gesture.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 9, y: 7 },
+    ])
+  })
+
+  it('keeps every point for freehand', () => {
+    const gesture = drag('freehand', { x: 0, y: 0 }, { x: 5, y: 5 }, { x: 9, y: 7 })
+
+    expect(gesture.points).toHaveLength(3)
+  })
+})
+
+describe('finishGesture', () => {
+  it.each(['rect', 'ellipse', 'arrow'] as const)('creates a %s from a drag', (tool) => {
+    const annotation = finishGesture(drag(tool, { x: 0, y: 0 }, { x: 40, y: 30 }), ctx)
+
+    expect(annotation).toMatchObject({ id: 'new', kind: tool, ...style })
+  })
+
+  it('creates a rect spanning the drag', () => {
+    expect(finishGesture(drag('rect', { x: 50, y: 40 }, { x: 10, y: 0 }), ctx)).toMatchObject({
+      x: 10,
+      y: 0,
+      width: 40,
+      height: 40,
+    })
+  })
+
+  it.each(['rect', 'ellipse', 'arrow', 'freehand'] as const)(
+    'ignores a %s gesture that never became a drag',
+    (tool) => {
+      const almost = MIN_DRAG - 1
+
+      expect(finishGesture(drag(tool, { x: 10, y: 10 }), ctx)).toBeNull()
+      expect(finishGesture(drag(tool, { x: 10, y: 10 }, { x: 10 + almost, y: 10 }), ctx)).toBeNull()
+    },
+  )
+
+  it('creates a shape once the drag reaches the minimum in either direction', () => {
+    expect(finishGesture(drag('arrow', { x: 0, y: 0 }, { x: 0, y: MIN_DRAG }), ctx)).not.toBeNull()
+  })
+
+  it('creates a freehand stroke from every point once it spans the minimum', () => {
+    const stroke = finishGesture(drag('freehand', { x: 0, y: 0 }, { x: 2, y: 3 }, { x: 8, y: 1 }), ctx)
+
+    expect(stroke).toMatchObject({ kind: 'freehand', x: 0, y: 0, points: [0, 0, 2, 3, 8, 1] })
+  })
+
+  it('places a marker at the click point with the next free number', () => {
+    const annotations = [createMarker('m1', { x: 0, y: 0 }, 1, style)]
+
+    expect(finishGesture(drag('marker', { x: 30, y: 20 }), { ...ctx, annotations })).toMatchObject({
+      kind: 'marker',
+      x: 30,
+      y: 20,
+      number: 2,
+    })
+  })
+
+  it('places a marker at the press point even if the pointer moved', () => {
+    expect(finishGesture(drag('marker', { x: 30, y: 20 }, { x: 90, y: 90 }), ctx)).toMatchObject({
+      x: 30,
+      y: 20,
+    })
+  })
+
+  it('creates text only when text is supplied', () => {
+    const click = drag('text', { x: 5, y: 6 })
+
+    expect(finishGesture(click, ctx)).toBeNull()
+    expect(finishGesture(click, { ...ctx, text: '' })).toBeNull()
+    expect(finishGesture(click, { ...ctx, text: 'Typo' })).toMatchObject({
+      kind: 'text',
+      x: 5,
+      y: 6,
+      text: 'Typo',
+    })
+  })
+})
+
+describe('previewGesture', () => {
+  it('previews drag shapes while drawing, even below the minimum drag', () => {
+    expect(previewGesture(drag('ellipse', { x: 0, y: 0 }, { x: 2, y: 2 }), style)).toMatchObject({
+      kind: 'ellipse',
+      radiusX: 1,
+      radiusY: 1,
+    })
+  })
+
+  it('has nothing to preview for click tools', () => {
+    expect(previewGesture(drag('marker', { x: 0, y: 0 }), style)).toBeNull()
+    expect(previewGesture(drag('text', { x: 0, y: 0 }), style)).toBeNull()
+  })
+})
+
+describe('transformerOptions', () => {
+  const kinds: AnnotationKind[] = ['rect', 'ellipse', 'arrow', 'freehand', 'text', 'marker']
+
+  it.each(kinds)('never allows rotation (%s)', (kind) => {
+    expect(transformerOptions(kind).rotateEnabled).toBe(false)
+  })
+
+  it('does not let text be flipped', () => {
+    expect(transformerOptions('text').flipEnabled).toBe(false)
+    expect(transformerOptions('rect').flipEnabled).toBe(true)
+  })
+
+  it('keeps markers and text in proportion, with corner handles only', () => {
+    for (const kind of ['marker', 'text'] as const) {
+      expect(transformerOptions(kind)).toMatchObject({
+        keepRatio: true,
+        enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+      })
+    }
+  })
+
+  it('lets shapes stretch freely on every side', () => {
+    expect(transformerOptions('rect').keepRatio).toBe(false)
+    expect(transformerOptions('rect').enabledAnchors).toHaveLength(8)
+  })
+})
+
+describe('limitResize', () => {
+  const box = (width: number, height: number): Box => ({ x: 0, y: 0, width, height, rotation: 0 })
+
+  it('accepts a resize that stays above the minimum size', () => {
+    const next = box(50, 50)
+
+    expect(limitResize(box(100, 100), next)).toBe(next)
+  })
+
+  it('rejects a resize that shrinks a side below the minimum', () => {
+    const old = box(100, 100)
+
+    expect(limitResize(old, box(MIN_SIZE - 1, 100))).toBe(old)
+    expect(limitResize(old, box(100, -(MIN_SIZE - 1)))).toBe(old)
+  })
+
+  it('still lets a thin shape (a horizontal arrow) be resized along its length', () => {
+    const next = box(200, 2)
+
+    expect(limitResize(box(100, 2), next)).toBe(next)
+  })
+})
+
+describe('the shapes these create stay plain data', () => {
+  it('round-trips through JSON', () => {
+    const rect = finishGesture(drag('rect', { x: 0, y: 0 }, { x: 10, y: 10 }), ctx)
+
+    expect(JSON.parse(JSON.stringify(rect))).toEqual(rect)
+    expect(rect).toEqual(createRect('new', { x: 0, y: 0 }, { x: 10, y: 10 }, style))
+  })
+})
