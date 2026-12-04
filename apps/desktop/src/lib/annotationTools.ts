@@ -12,6 +12,8 @@ import {
   createMarker,
   createRect,
   createText,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_MARKER_RADIUS,
   nextMarkerNumber,
   type Annotation,
   type AnnotationKind,
@@ -67,9 +69,22 @@ function dragShape(gesture: Gesture, id: string, style: AnnotationStyle): Annota
   }
 }
 
+/**
+ * A style chosen on screen, in canvas pixels. At display scale `scale` (screen px per
+ * canvas px), a stroke that should look `w` px wide is `w / scale` canvas px. Everything
+ * then scales with the image, so the export matches the screen.
+ */
+function forScreen(style: AnnotationStyle, scale: number): AnnotationStyle {
+  return { ...style, strokeWidth: style.strokeWidth / scale }
+}
+
 /** The shape to draw while the pointer is still down (marker and text have none). */
-export function previewGesture(gesture: Gesture, style: AnnotationStyle): Annotation | null {
-  return dragShape(gesture, 'preview', style)
+export function previewGesture(
+  gesture: Gesture,
+  style: AnnotationStyle,
+  scale = 1,
+): Annotation | null {
+  return dragShape(gesture, 'preview', forScreen(style, scale))
 }
 
 export interface FinishContext {
@@ -79,6 +94,8 @@ export interface FinishContext {
   annotations: readonly Annotation[]
   /** The text for a text annotation; text is created only when this is non-empty. */
   text?: string
+  /** The display scale (screen px per canvas px, default 1); sizes are chosen on screen. */
+  scale?: number
 }
 
 /**
@@ -87,14 +104,27 @@ export interface FinishContext {
  */
 export function finishGesture(gesture: Gesture, ctx: FinishContext): Annotation | null {
   const start = gesture.points[0]
+  const scale = ctx.scale ?? 1
+  const style = forScreen(ctx.style, scale)
   switch (gesture.tool) {
-    case 'marker':
-      return createMarker(ctx.id, start, nextMarkerNumber(ctx.annotations), ctx.style)
+    case 'marker': {
+      const marker = createMarker(ctx.id, start, nextMarkerNumber(ctx.annotations), style)
+      return { ...marker, radius: DEFAULT_MARKER_RADIUS / scale }
+    }
     case 'text':
-      return ctx.text ? createText(ctx.id, start, ctx.text, ctx.style) : null
+      return ctx.text
+        ? { ...createText(ctx.id, start, ctx.text, style), fontSize: DEFAULT_FONT_SIZE / scale }
+        : null
     default:
-      return spansMinDrag(gesture.points) ? dragShape(gesture, ctx.id, ctx.style) : null
+      return spansMinDrag(gesture.points) ? dragShape(gesture, ctx.id, style) : null
   }
+}
+
+/** The option closest to `value`, e.g. to show a scaled stroke width in a fixed list. */
+export function nearestOption(value: number, options: readonly number[]): number {
+  return options.reduce((best, option) =>
+    Math.abs(option - value) < Math.abs(best - value) ? option : best,
+  )
 }
 
 const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
@@ -126,8 +156,8 @@ export function transformerOptions(kind: AnnotationKind): TransformerOptions {
     flipEnabled: kind !== 'text',
     keepRatio: proportional,
     enabledAnchors: proportional ? CORNER_ANCHORS : ALL_ANCHORS,
-    // Strokes don't scale with the shape (strokeScaleEnabled: false), so size the handles
-    // to the stroke-free geometry; the reported scale then applies to the model exactly.
+    // A resize scales the geometry, not the stroke width (transformAnnotation), so size the
+    // handles to the stroke-free geometry; the reported scale then applies exactly.
     ignoreStroke: true,
   }
 }

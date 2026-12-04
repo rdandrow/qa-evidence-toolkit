@@ -18,7 +18,8 @@ const HIT_STROKE = 12
  * relative to the origin, so every kind draws from 0,0).
  */
 function Body({ annotation: a }: { annotation: Annotation }) {
-  const stroke = { stroke: a.color, strokeWidth: a.strokeWidth, strokeScaleEnabled: false }
+  // Strokes scale with the canvas like everything else (sizes are stored in canvas px).
+  const stroke = { stroke: a.color, strokeWidth: a.strokeWidth }
   switch (a.kind) {
     case 'rect':
       return <Rect width={a.width} height={a.height} {...stroke} />

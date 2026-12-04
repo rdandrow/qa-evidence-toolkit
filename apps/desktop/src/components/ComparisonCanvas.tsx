@@ -6,6 +6,8 @@ import { useHtmlImage } from '../lib/useHtmlImage'
 import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
 import { useAvailableSize } from '../lib/useAvailableSize'
 import { useAnnotationToolStore } from '../store/annotationTool'
+import { useCanvasViewStore } from '../store/canvasView'
+import { useEffect } from 'react'
 import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
 import type { KonvaEventObject } from 'konva/lib/Node'
 
@@ -23,16 +25,22 @@ export function ComparisonCanvas() {
   const drawing = useAnnotationDrawing()
   const drawingTool = useAnnotationToolStore((state) => state.tool !== 'select')
   const [measureRef, available] = useAvailableSize()
+  const setViewScale = useCanvasViewStore((state) => state.setScale)
 
-  if (!slotA || !slotB) return null
-
-  const layout = computeLayout(slotA, slotB, mode)
+  const layout = slotA && slotB ? computeLayout(slotA, slotB, mode) : null
   // The canvas keeps its native size (annotation coordinates, export); the Stage only
   // displays it scaled down to fit the page.
-  const scale = displayScale(layout.canvas, {
-    width: available.width,
-    height: available.height * MAX_HEIGHT_FRACTION,
-  })
+  const scale = layout
+    ? displayScale(layout.canvas, {
+        width: available.width,
+        height: available.height * MAX_HEIGHT_FRACTION,
+      })
+    : 1
+
+  // Tools read the scale to make sizes chosen on screen look as chosen.
+  useEffect(() => setViewScale(scale), [scale, setViewScale])
+
+  if (!layout) return null
 
   // Konva events -> canvas points. The relative position undoes the display scale, so
   // annotations are stored in native canvas coordinates.
@@ -57,8 +65,9 @@ export function ComparisonCanvas() {
     // An outline (not a border) keeps the frame from adding to the measured width.
     <div ref={measureRef} className="flex w-full justify-center">
       <Stage
-        width={layout.canvas.width * scale}
-        height={layout.canvas.height * scale}
+        // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
+        width={Math.floor(layout.canvas.width * scale)}
+        height={Math.floor(layout.canvas.height * scale)}
         scaleX={scale}
         scaleY={scale}
         className="rounded outline outline-1 outline-neutral-300"

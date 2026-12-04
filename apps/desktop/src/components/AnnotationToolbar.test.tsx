@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { AnnotationToolbar } from './AnnotationToolbar'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
+import { useCanvasViewStore } from '../store/canvasView'
 import { createRect, DEFAULT_STYLE } from '../lib/annotations'
 
 const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, { color: '#00aa00', strokeWidth: 6 })
@@ -12,6 +13,7 @@ describe('AnnotationToolbar', () => {
   beforeEach(() => {
     useAnnotationToolStore.setState({ tool: 'select', style: DEFAULT_STYLE })
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
+    useCanvasViewStore.setState({ scale: 1 })
   })
 
   afterEach(cleanup)
@@ -73,6 +75,21 @@ describe('AnnotationToolbar', () => {
       color: '#0000ff',
       strokeWidth: 2,
     })
+  })
+
+  it('shows and sets a selected annotation’s stroke width as it looks on screen', async () => {
+    // Drawn at 6 screen px when the canvas was shown at half size: 12 canvas px.
+    const wide = { ...rect, strokeWidth: 12 }
+    useCanvasViewStore.setState({ scale: 0.5 })
+    useAnnotationsStore.setState({ annotations: [wide], selectedId: 'r1' })
+    render(<AnnotationToolbar />)
+
+    expect(screen.getByRole('combobox', { name: 'Stroke width' })).toHaveValue('6')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stroke width' }), '2')
+
+    expect(useAnnotationsStore.getState().annotations[0]).toMatchObject({ strokeWidth: 4 })
+    expect(useAnnotationToolStore.getState().style.strokeWidth).toBe(2)
   })
 
   it('disables Delete until something is selected, then deletes it', async () => {

@@ -9,6 +9,7 @@ import {
 } from './annotationTools'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
+import { useCanvasViewStore } from '../store/canvasView'
 
 const randomId = () => crypto.randomUUID()
 
@@ -51,7 +52,8 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
   const onPointerMove = useCallback((at: Point) => {
     if (!gesture.current) return
     gesture.current = extendGesture(gesture.current, at)
-    setDraft(previewGesture(gesture.current, useAnnotationToolStore.getState().style))
+    const { style } = useAnnotationToolStore.getState()
+    setDraft(previewGesture(gesture.current, style, useCanvasViewStore.getState().scale))
   }, [])
 
   const onPointerUp = useCallback(() => {
@@ -61,7 +63,8 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     if (!finished) return
     const { annotations, add } = useAnnotationsStore.getState()
     const { style } = useAnnotationToolStore.getState()
-    const annotation = finishGesture(finished, { id: newId(), style, annotations })
+    const { scale } = useCanvasViewStore.getState()
+    const annotation = finishGesture(finished, { id: newId(), style, annotations, scale })
     if (annotation) add(annotation)
   }, [newId])
 

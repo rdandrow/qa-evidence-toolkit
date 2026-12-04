@@ -5,6 +5,7 @@ import { createMarker, createRect, DEFAULT_STYLE } from './annotations'
 import type { Tool } from './annotationTools'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
+import { useCanvasViewStore } from '../store/canvasView'
 
 const style = { color: '#00ff00', strokeWidth: 2 }
 const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
@@ -29,6 +30,7 @@ const selectedId = () => useAnnotationsStore.getState().selectedId
 describe('useAnnotationDrawing', () => {
   beforeEach(() => {
     useAnnotationsStore.setState({ annotations: [rect], selectedId: null })
+    useCanvasViewStore.setState({ scale: 1 })
   })
 
   describe('with the select tool', () => {
@@ -180,6 +182,18 @@ describe('useAnnotationDrawing', () => {
       fireEvent.pointerUp(window)
 
       expect(annotations()).toEqual([rect])
+    })
+
+    it('draws at the current display scale, so sizes look as chosen on screen', () => {
+      useCanvasViewStore.setState({ scale: 0.25 })
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown(press(0, 0)))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      expect(result.current.draft).toMatchObject({ strokeWidth: style.strokeWidth * 4 })
+      act(() => result.current.onPointerUp())
+
+      expect(annotations()[1]).toMatchObject({ strokeWidth: style.strokeWidth * 4 })
     })
 
     it('drops the gesture on cancel', () => {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   createMarker,
   createRect,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_MARKER_RADIUS,
   type AnnotationKind,
   type AnnotationStyle,
 } from './annotations'
@@ -11,6 +13,7 @@ import {
   limitResize,
   MIN_DRAG,
   MIN_SIZE,
+  nearestOption,
   previewGesture,
   startGesture,
   transformerOptions,
@@ -122,6 +125,50 @@ describe('finishGesture', () => {
   })
 })
 
+describe('sizes chosen on screen, stored at canvas resolution', () => {
+  // At a display scale of 0.5, one screen pixel is two canvas pixels.
+  const half = { ...ctx, scale: 0.5 }
+
+  it('stores the stroke width so it looks as chosen at the current display scale', () => {
+    expect(finishGesture(drag('rect', { x: 0, y: 0 }, { x: 40, y: 30 }), half)).toMatchObject({
+      color: style.color,
+      strokeWidth: style.strokeWidth * 2,
+    })
+  })
+
+  it('sizes markers and text for the screen the same way', () => {
+    expect(finishGesture(drag('marker', { x: 0, y: 0 }), half)).toMatchObject({
+      radius: DEFAULT_MARKER_RADIUS * 2,
+      strokeWidth: style.strokeWidth * 2,
+    })
+    expect(finishGesture(drag('text', { x: 0, y: 0 }), { ...half, text: 'Hi' })).toMatchObject({
+      fontSize: DEFAULT_FONT_SIZE * 2,
+    })
+  })
+
+  it('previews at the size the shape will be created at', () => {
+    expect(previewGesture(drag('arrow', { x: 0, y: 0 }, { x: 9, y: 9 }), style, 0.5)).toMatchObject({
+      strokeWidth: style.strokeWidth * 2,
+    })
+  })
+
+  it('keeps the chosen sizes at full size (scale 1, the default)', () => {
+    expect(finishGesture(drag('marker', { x: 0, y: 0 }), ctx)).toMatchObject({
+      radius: DEFAULT_MARKER_RADIUS,
+      strokeWidth: style.strokeWidth,
+    })
+  })
+})
+
+describe('nearestOption', () => {
+  it('picks the closest option, so a resized view still shows a valid choice', () => {
+    expect(nearestOption(4.4, [2, 4, 6, 8])).toBe(4)
+    expect(nearestOption(5.1, [2, 4, 6, 8])).toBe(6)
+    expect(nearestOption(0.3, [2, 4, 6, 8])).toBe(2)
+    expect(nearestOption(40, [2, 4, 6, 8])).toBe(8)
+  })
+})
+
 describe('previewGesture', () => {
   it('previews drag shapes while drawing, even below the minimum drag', () => {
     expect(previewGesture(drag('ellipse', { x: 0, y: 0 }, { x: 2, y: 2 }), style)).toMatchObject({
@@ -145,8 +192,8 @@ describe('transformerOptions', () => {
   })
 
   it.each(kinds)('sizes the handles to the shape without its stroke (%s)', (kind) => {
-    // Strokes don't scale (strokeScaleEnabled: false), so the box must exclude them or
-    // the reported scale over- or under-shoots the geometry.
+    // A resize scales the geometry but not the stroke width, so the box must exclude the
+    // stroke or the reported scale over- or under-shoots the geometry.
     expect(transformerOptions(kind).ignoreStroke).toBe(true)
   })
 

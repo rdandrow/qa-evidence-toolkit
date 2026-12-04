@@ -1,6 +1,7 @@
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
-import type { Tool } from '../lib/annotationTools'
+import { useCanvasViewStore } from '../store/canvasView'
+import { nearestOption, type Tool } from '../lib/annotationTools'
 
 // Text and freehand arrive in step 5(c).
 const TOOLS: { tool: Tool; label: string }[] = [
@@ -29,9 +30,14 @@ export function AnnotationToolbar() {
   const restyle = useAnnotationsStore((state) => state.restyle)
   const remove = useAnnotationsStore((state) => state.remove)
   const select = useAnnotationsStore((state) => state.select)
+  const scale = useCanvasViewStore((state) => state.scale)
 
   // With a selection, the controls show and change its style; new shapes follow along.
-  const style = selected ?? toolStyle
+  // Stroke widths are chosen as they look on screen; annotations store canvas pixels.
+  const color = selected ? selected.color : toolStyle.color
+  const strokeWidth = selected
+    ? nearestOption(selected.strokeWidth * scale, STROKE_WIDTHS)
+    : toolStyle.strokeWidth
 
   function chooseTool(next: Tool) {
     setTool(next)
@@ -46,7 +52,7 @@ export function AnnotationToolbar() {
 
   function changeStrokeWidth(strokeWidth: number) {
     setStrokeWidth(strokeWidth)
-    if (selected) restyle(selected.id, { strokeWidth })
+    if (selected) restyle(selected.id, { strokeWidth: strokeWidth / scale })
   }
 
   return (
@@ -68,7 +74,7 @@ export function AnnotationToolbar() {
         Color
         <input
           type="color"
-          value={style.color}
+          value={color}
           onChange={(event) => changeColor(event.target.value)}
           className="h-7 w-10 cursor-pointer rounded border border-neutral-300"
         />
@@ -76,7 +82,7 @@ export function AnnotationToolbar() {
       <label className="flex items-center gap-2">
         Stroke width
         <select
-          value={style.strokeWidth}
+          value={strokeWidth}
           onChange={(event) => changeStrokeWidth(Number(event.target.value))}
           className="rounded border border-neutral-300 bg-white px-2 py-1 text-sm"
         >
