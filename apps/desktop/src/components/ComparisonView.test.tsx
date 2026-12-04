@@ -1,9 +1,11 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComparisonView } from './ComparisonView'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
+import { useAnnotationsStore } from '../store/annotations'
+import { createRect, DEFAULT_STYLE } from '../lib/annotations'
 
 vi.mock('./ComparisonCanvas', () => ({
   ComparisonCanvas: () => <div data-testid="canvas-stub" />,
@@ -16,6 +18,7 @@ describe('ComparisonView', () => {
     cleanup()
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useLayoutModeStore.setState({ mode: 'match-height' })
+    useAnnotationsStore.setState({ annotations: [], selectedId: null })
   })
 
   it('renders nothing until both slots have an image', () => {
@@ -50,5 +53,41 @@ describe('ComparisonView', () => {
     await user.selectOptions(select, 'fit')
 
     expect(useLayoutModeStore.getState().mode).toBe('fit')
+  })
+
+  it('shows the annotation toolbar with the canvas', () => {
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    useImageSlotsStore.getState().setSlotImage('B', sampleImage)
+
+    render(<ComparisonView />)
+
+    expect(screen.getByRole('group', { name: /annotation tools/i })).toBeInTheDocument()
+  })
+
+  it('deletes the selected annotation with the Delete key, and deselects with Escape', () => {
+    const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+    const other = createRect('r2', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    useImageSlotsStore.getState().setSlotImage('B', sampleImage)
+    useAnnotationsStore.setState({ annotations: [rect, other], selectedId: 'r1' })
+    render(<ComparisonView />)
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+    expect(useAnnotationsStore.getState().annotations).toEqual([other])
+
+    useAnnotationsStore.getState().select('r2')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(useAnnotationsStore.getState().selectedId).toBeNull()
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+    expect(useAnnotationsStore.getState().annotations).toEqual([other])
+  })
+
+  it('hides the annotation toolbar until both slots have an image', () => {
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+
+    render(<ComparisonView />)
+
+    expect(screen.queryByRole('group', { name: /annotation tools/i })).not.toBeInTheDocument()
   })
 })

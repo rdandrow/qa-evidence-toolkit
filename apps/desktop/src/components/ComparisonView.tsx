@@ -2,6 +2,18 @@ import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
 import { ComparisonCanvas } from './ComparisonCanvas'
+import { AnnotationToolbar } from './AnnotationToolbar'
+import { useAnnotationsStore } from '../store/annotations'
+import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
+
+function deleteSelected() {
+  const { selectedId, remove } = useAnnotationsStore.getState()
+  if (selectedId) remove(selectedId)
+}
+
+function deselect() {
+  useAnnotationsStore.getState().select(null)
+}
 
 const MODE_OPTIONS: { value: NormalizationMode; label: string }[] = [
   { value: 'match-height', label: 'Match height' },
@@ -14,6 +26,7 @@ export function ComparisonView() {
   const hasBothImages = useImageSlotsStore((state) => Boolean(state.slots.A && state.slots.B))
   const mode = useLayoutModeStore((state) => state.mode)
   const setMode = useLayoutModeStore((state) => state.setMode)
+  useAnnotationKeyboard({ onDelete: deleteSelected, onDeselect: deselect })
 
   if (!hasBothImages) return null
 
@@ -33,6 +46,7 @@ export function ComparisonView() {
           ))}
         </select>
       </label>
+      <AnnotationToolbar />
       <ComparisonCanvas />
     </section>
   )

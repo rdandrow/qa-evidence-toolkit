@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { useAnnotationDrawing } from './useAnnotationDrawing'
+import { createMarker, createRect, DEFAULT_STYLE } from './annotations'
+import type { Tool } from './annotationTools'
+import { useAnnotationToolStore } from '../store/annotationTool'
+import { useAnnotationsStore } from '../store/annotations'
+
+const style = { color: '#00ff00', strokeWidth: 2 }
+const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+
+function setup(tool: Tool) {
+  useAnnotationToolStore.setState({ tool, style })
+  let n = 0
+  return renderHook(() => useAnnotationDrawing(() => `id-${++n}`))
+}
+
+const annotations = () => useAnnotationsStore.getState().annotations
+const selectedId = () => useAnnotationsStore.getState().selectedId
+
+describe('useAnnotationDrawing', () => {
+  beforeEach(() => {
+    useAnnotationsStore.setState({ annotations: [rect], selectedId: null })
+  })
+
+  describe('with the select tool', () => {
+    it('selects the annotation that was pressed', () => {
+      const { result } = setup('select')
+
+      act(() => result.current.onPointerDown({ x: 5, y: 5 }, 'r1'))
+
+      expect(selectedId()).toBe('r1')
+    })
+
+    it('clears the selection when empty canvas is pressed', () => {
+      useAnnotationsStore.setState({ selectedId: 'r1' })
+      const { result } = setup('select')
+
+      act(() => result.current.onPointerDown({ x: 50, y: 50 }, null))
+
+      expect(selectedId()).toBeNull()
+    })
+
+    it('never draws', () => {
+      const { result } = setup('select')
+
+      act(() => result.current.onPointerDown({ x: 50, y: 50 }, null))
+      act(() => result.current.onPointerMove({ x: 90, y: 90 }))
+      act(() => result.current.onPointerUp())
+
+      expect(result.current.draft).toBeNull()
+      expect(annotations()).toEqual([rect])
+    })
+  })
+
+  describe('with a drawing tool', () => {
+    it('shows a draft while dragging, then adds the shape on release', () => {
+      const { result } = setup('ellipse')
+
+      act(() => result.current.onPointerDown({ x: 10, y: 10 }, null))
+      act(() => result.current.onPointerMove({ x: 50, y: 30 }))
+
+      expect(result.current.draft).toMatchObject({ kind: 'ellipse', radiusX: 20, radiusY: 10 })
+      expect(annotations()).toEqual([rect])
+
+      act(() => result.current.onPointerUp())
+
+      expect(result.current.draft).toBeNull()
+      expect(annotations()).toEqual([
+        rect,
+        expect.objectContaining({ id: 'id-1', kind: 'ellipse', x: 30, y: 20, ...style }),
+      ])
+    })
+
+    it('draws even when the press lands on an existing annotation', () => {
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown({ x: 5, y: 5 }, 'r1'))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      act(() => result.current.onPointerUp())
+
+      expect(annotations()).toHaveLength(2)
+      expect(selectedId()).toBeNull()
+    })
+
+    it('adds nothing for a click that never became a drag', () => {
+      const { result } = setup('arrow')
+
+      act(() => result.current.onPointerDown({ x: 10, y: 10 }, null))
+      act(() => result.current.onPointerMove({ x: 11, y: 11 }))
+      act(() => result.current.onPointerUp())
+
+      expect(annotations()).toEqual([rect])
+      expect(result.current.draft).toBeNull()
+    })
+
+    it('places numbered markers in sequence', () => {
+      useAnnotationsStore.setState({
+        annotations: [createMarker('m1', { x: 0, y: 0 }, 1, style)],
+      })
+      const { result } = setup('marker')
+
+      act(() => result.current.onPointerDown({ x: 30, y: 30 }, null))
+      act(() => result.current.onPointerUp())
+      act(() => result.current.onPointerDown({ x: 60, y: 30 }, null))
+      act(() => result.current.onPointerUp())
+
+      expect(annotations().map((a) => a.kind === 'marker' && a.number)).toEqual([1, 2, 3])
+    })
+
+    it('ignores moves and releases with no press', () => {
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      act(() => result.current.onPointerUp())
+
+      expect(result.current.draft).toBeNull()
+      expect(annotations()).toEqual([rect])
+    })
+
+    it('drops the gesture on cancel', () => {
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown({ x: 0, y: 0 }, null))
+      act(() => result.current.onPointerMove({ x: 40, y: 40 }))
+      act(() => result.current.cancel())
+      act(() => result.current.onPointerUp())
+
+      expect(result.current.draft).toBeNull()
+      expect(annotations()).toEqual([rect])
+    })
+  })
+})
