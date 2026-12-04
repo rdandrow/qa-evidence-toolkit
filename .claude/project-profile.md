@@ -148,6 +148,12 @@ server is the whole app.
     by `apps/desktop/src/components/ImageSlot.test.tsx`.
   - The first use of these tools in a session needs a permission prompt. "Permission
     request aborted" means it wasn't approved, so ask; don't retry.
+  - Some sessions don't load the `mcp__client__*` tools at all (2026-12-03,
+    PR #9's check). Then fall back to: the page contains `@vite/client`;
+    `/src/main.tsx`, `/src/App.tsx`, `/src/components/ComparisonCanvas.tsx` and the
+    `react-konva` dep under `/node_modules/.vite/deps/` each return 200 through `curl`;
+    the dev log shows no errors. Say plainly that no visual check was done, and ask the
+    user to look if the change affects rendering.
 
 ## CI
 
@@ -177,6 +183,19 @@ server is the whole app.
 - **Held packages:** none
 - **Tooling traps:** a Vite config change can affect both dev and test, because the
   workspace `vite.config.ts` is shared. Run `npm test` after any change to it.
+- **Types packages:** `@types/node` follows the major in `.nvmrc`. Node types load only
+  in the `tsconfig.node.json` files (root and `apps/desktop`, for `vite.config.ts`); the
+  app uses `vite/client` and `packages/core` uses `"types": []`. For a types bump, check
+  that `npm ls <pkg> --all` dedupes to one version, and typecheck with `tsc -b --force`.
+- **Merge order for several open Dependabot PRs:** they all edit the one root
+  `package-lock.json`, so they conflict with each other (and in `apps/desktop/package.json`
+  when they touch neighbouring lines). Merge the grouped minor/patch PR first, then single
+  majors one at a time, with `@dependabot rebase` and a green CI run on the new head
+  between merges.
+- **npm install-scripts warning:** `npm ci` prints `npm warn install-scripts ... Run npm
+  install-scripts ls to review`, but `npm install-scripts ls` reports "No packages with
+  unreviewed install scripts" (2026-12-03). It's noise for now. Re-check it when a new
+  dependency is added.
 
 ## Kit candidates
 
@@ -184,4 +203,41 @@ server is the whole app.
 Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/what happened>
 -->
 
-none yet
+- 2026-12-03 (kit-ci:dependency-upgrades): when several Dependabot PRs share one lockfile,
+  check them pairwise for conflicts at triage (`git merge-tree --write-tree`, which touches
+  no branch) and choose a merge order (grouped first, then majors). Pre-verify the later
+  PRs on their current heads. After each `@dependabot rebase`, confirm that only the
+  lockfile changed and that CI is green on the new head SHA, instead of repeating the
+  full local baseline. The "Several security PRs at once" advice, that lockfile changes
+  to different packages usually merge cleanly and can be tested in one combined
+  worktree, didn't hold for npm. Evidence: #9, #10 and #11 all conflicted in
+  `package-lock.json`, and #10 and #11 also in `apps/desktop/package.json`, so the
+  combined worktree failed. #11 was pre-verified before #10 merged and needed only a
+  CI-on-new-head check after its rebase.
+- 2026-12-03 (kit-ci:dependency-upgrades): for a tool that runs checks, "run both
+  versions" should mean the version the base branch's lockfile installs, not the bottom
+  of the manifest range. When both versions print nothing, plant a known violation (a
+  `debugger` and an unused variable) and confirm both report it identically, so the
+  matching empty output isn't vacuous. Evidence: #9, where `main` resolved oxlint 1.94.0
+  under `^1.90.0`. Both 1.94 and 1.95 printed nothing on the repo, and the planted file
+  gave identical warnings from both.
+- 2026-12-03 (kit-ci:dependency-upgrades): for a major bump of a test-matcher or test-setup
+  library, prove the matchers still register: invert one assertion in a scratch copy and
+  confirm the tests fail with the matcher's own error. A green suite alone can't
+  distinguish that from matchers that silently stopped loading. Evidence: #11
+  (`@testing-library/jest-dom` 8). Flipping `toBeInTheDocument()` to
+  `not.toBeInTheDocument()` in `ImageSlot.test.tsx` failed 4 tests as expected.
+- 2026-12-03 (kit-ci:dependency-upgrades, kit-ci:watch-pr-ci): add a one-command "wait for
+  Dependabot's rebase, then its checks": loop until `gh pr view <n> --json headRefOid`
+  differs from the old SHA, then `gh pr checks <n> --watch`, run in the background. Also
+  set `GH_NO_HINTS=1` in scripted `gh` calls: this `gh` prints a multi-line
+  `gh event listen` hint on every `pr view`/`pr checks`, which buried the output of the
+  wait loops. Evidence: the rebase waits for #10, #11 (twice) on 2026-12-03, where the
+  hint repeated about 10 times per wait.
+- 2026-12-03 (kit-browser:browser-check): add a fallback for when the browser tools the
+  profile names aren't loaded in the session: confirm the dev client is in the page,
+  `curl` the entry and the key modules (each must return 200, which means it compiled),
+  read the dev log for errors, and report explicitly that no visual check was done.
+  Today the skill has no next step when the MCP tools are missing and the profile rules
+  out Playwright. Evidence: #9's check (vite 8.4, konva 10.11), where
+  `mcp__client__*` weren't available.
