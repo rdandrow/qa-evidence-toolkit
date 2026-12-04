@@ -1,0 +1,93 @@
+import { useAnnotationToolStore } from '../store/annotationTool'
+import { useAnnotationsStore } from '../store/annotations'
+import type { Tool } from '../lib/annotationTools'
+
+// Text and freehand arrive in step 5(c).
+const TOOLS: { tool: Tool; label: string }[] = [
+  { tool: 'select', label: 'Select' },
+  { tool: 'rect', label: 'Rectangle' },
+  { tool: 'ellipse', label: 'Ellipse' },
+  { tool: 'arrow', label: 'Arrow' },
+  { tool: 'marker', label: 'Marker' },
+]
+
+// Placeholder choices until the owner picks them (listed in the PR).
+const STROKE_WIDTHS = [2, 4, 6, 8]
+
+const buttonClass =
+  'rounded border border-neutral-300 px-2 py-1 text-sm aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white disabled:opacity-40'
+
+export function AnnotationToolbar() {
+  const tool = useAnnotationToolStore((state) => state.tool)
+  const toolStyle = useAnnotationToolStore((state) => state.style)
+  const setTool = useAnnotationToolStore((state) => state.setTool)
+  const setColor = useAnnotationToolStore((state) => state.setColor)
+  const setStrokeWidth = useAnnotationToolStore((state) => state.setStrokeWidth)
+  const selected = useAnnotationsStore((state) =>
+    state.annotations.find((a) => a.id === state.selectedId),
+  )
+  const restyle = useAnnotationsStore((state) => state.restyle)
+  const remove = useAnnotationsStore((state) => state.remove)
+
+  // With a selection, the controls show and change its style; new shapes follow along.
+  const style = selected ?? toolStyle
+
+  function changeColor(color: string) {
+    setColor(color)
+    if (selected) restyle(selected.id, { color })
+  }
+
+  function changeStrokeWidth(strokeWidth: number) {
+    setStrokeWidth(strokeWidth)
+    if (selected) restyle(selected.id, { strokeWidth })
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm text-neutral-700">
+      <div role="group" aria-label="Annotation tools" className="flex gap-1">
+        {TOOLS.map((option) => (
+          <button
+            key={option.tool}
+            type="button"
+            aria-pressed={tool === option.tool}
+            onClick={() => setTool(option.tool)}
+            className={buttonClass}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2">
+        Color
+        <input
+          type="color"
+          value={style.color}
+          onChange={(event) => changeColor(event.target.value)}
+          className="h-7 w-10 cursor-pointer rounded border border-neutral-300"
+        />
+      </label>
+      <label className="flex items-center gap-2">
+        Stroke width
+        <select
+          value={style.strokeWidth}
+          onChange={(event) => changeStrokeWidth(Number(event.target.value))}
+          className="rounded border border-neutral-300 bg-white px-2 py-1 text-sm"
+        >
+          {STROKE_WIDTHS.map((width) => (
+            <option key={width} value={width}>
+              {width}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        disabled={!selected}
+        onClick={() => selected && remove(selected.id)}
+        className={buttonClass}
+      >
+        Delete
+      </button>
+    </div>
+  )
+}
