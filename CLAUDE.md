@@ -21,6 +21,8 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-ci:dependency-upgrades`: dependency PRs and audit fixes.
 - `kit-dev:wrap-up`: end of a session: clean up, record lessons, hand off.
 - `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
+- `canvas-check` (local): verify a canvas, annotation, or toolbar change in the browser by
+  Konva numbers and screenshots (the Compare version of `browser-check`).
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
   their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,
