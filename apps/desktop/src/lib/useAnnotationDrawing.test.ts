@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationDrawing } from './useAnnotationDrawing'
-import { createMarker, createRect, DEFAULT_STYLE } from './annotations'
+import { createMarker, createRect, createText, DEFAULT_STYLE } from './annotations'
 import type { Tool } from './annotationTools'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
@@ -308,7 +308,7 @@ describe('useAnnotationDrawing', () => {
 
   describe('while text is being edited', () => {
     it.each<Tool>(['text', 'rect', 'select'])(
-      'a press on the canvas (%s tool) only commits the text',
+      'a press on empty canvas (%s tool) only commits the typed text',
       (tool) => {
         useTextEditorStore.getState().startNew({ x: 1, y: 1 })
         useTextEditorStore.getState().setDraft('Hi')
@@ -323,5 +323,54 @@ describe('useAnnotationDrawing', () => {
         expect(result.current.draft).toBeNull()
       },
     )
+
+    it('commits the text and selects a pressed annotation, which Konva then drags', () => {
+      useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+      useTextEditorStore.getState().setDraft('Hi')
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(selectedId()).toBe('r1')
+    })
+
+    it('moves a new, still-empty editor to the next click (so a double-click places it)', () => {
+      const { result } = setup('text')
+      act(() => result.current.onPointerDown(press(30, 40, null)))
+      act(() => result.current.onPointerUp())
+
+      act(() => result.current.onPointerDown(press(31, 41, null)))
+      act(() => result.current.onPointerUp())
+
+      expect(useTextEditorStore.getState().editing).toEqual({ id: null, at: { x: 31, y: 41 } })
+      expect(annotations()).toEqual([rect])
+    })
+
+    it('ends there after deleting existing text that was cleared (a click away)', () => {
+      const note = createText('t1', { x: 5, y: 5 }, 'Note', DEFAULT_STYLE)
+      useAnnotationsStore.setState({ annotations: [rect, note] })
+      useTextEditorStore.getState().startEdit('t1')
+      useTextEditorStore.getState().setDraft('')
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(50, 50, null)))
+      act(() => result.current.onPointerUp())
+
+      expect(annotations()).toEqual([rect])
+      expect(useTextEditorStore.getState().editing).toBeNull()
+    })
+
+    it('lets a press draw with another tool once an empty new editor is dropped', () => {
+      useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+      const { result } = setup('rect')
+
+      act(() => result.current.onPointerDown(press(50, 50, null)))
+      act(() => result.current.onPointerMove({ x: 90, y: 90 }))
+      act(() => result.current.onPointerUp())
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(annotations()).toEqual([rect, expect.objectContaining({ kind: 'rect' })])
+    })
   })
 })

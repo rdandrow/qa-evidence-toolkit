@@ -38,7 +38,8 @@ export interface CanvasPress {
  *   anywhere in the window, so leaving the canvas mid-drag doesn't end the gesture early.
  *   Escape, a cancelled pointer, or the window losing focus cancels it.
  * - With the text tool, the release opens the in-place text editor (`store/textEditor`) at
- *   the press point. While it's open, a press on the canvas only commits the text.
+ *   the press point. While it's open, a press commits the text first: on an annotation it
+ *   then selects it; on empty canvas it ends there, unless nothing was typed yet.
  * - Only primary-button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
@@ -48,13 +49,16 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
 
   const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
     if (button !== 0 || onHandle) return
-    // While text is being edited, a press on the canvas only ends the edit, as in Preview.
+    const { select } = useAnnotationsStore.getState()
+    // While text is being edited, a press commits it. A press on empty canvas then does
+    // nothing more (it was a click away), unless the editor was new and still empty: then
+    // the press acts as usual, so a second click (or a double-click) places it anew.
     const textEditor = useTextEditorStore.getState()
     if (textEditor.editing) {
+      const typed = textEditor.editing.id !== null || textEditor.draft.trim() !== ''
       textEditor.commit()
-      return
+      if (typed && !hitId) return
     }
-    const { select } = useAnnotationsStore.getState()
     select(hitId)
     // A press alone draws nothing visible; the draft appears on the first move.
     if (!hitId) gesture.current = startGesture(useAnnotationToolStore.getState().tool, at)

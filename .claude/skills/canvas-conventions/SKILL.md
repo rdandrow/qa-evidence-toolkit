@@ -88,7 +88,8 @@ Settled with the owner in step 5(c):
   becomes the text's top-left corner. Double-clicking existing text, with any tool,
   edits it. Enter (or leaving the field) commits, Shift+Enter adds a line, and Escape
   cancels: new text is dropped, and an edit leaves the text as it was. Committing
-  empty or whitespace-only text adds nothing, or deletes the existing text.
+  empty or whitespace-only text adds nothing, or deletes the existing text. Trailing
+  blank lines and spaces are trimmed (they'd make the text's box taller than it looks).
 - Text has a fixed starting size (`DEFAULT_FONT_SIZE` on screen) and is resized with
   the corner handles. Stroke width doesn't apply, so the toolbar disables it for the
   text tool and for selected text. There's no font-size control yet.
@@ -104,11 +105,18 @@ How it's built:
   no padding or border, so the text doesn't shift when editing starts or ends.
 - The editor opens on **release**, not on the press: the press's own default focus
   change would blur, and so commit, an editor opened during it.
-- While an edit is open, a canvas press only commits it (`useAnnotationDrawing`), and
-  the text being edited is hidden on the canvas, with no Transformer.
+- While an edit is open, a canvas press commits it first (`useAnnotationDrawing`). On an
+  annotation, the press then selects it as usual (Konva drags it). On empty canvas it
+  ends there (a click away), unless the editor was new and still empty: then the press
+  acts as usual, so a second click, or a double-click, moves the editor there.
+- The text being edited is hidden on the canvas, with no Transformer.
+- Only a blur **inside the page** commits (`document.hasFocus()`): switching to another
+  app blurs the field too, and committing then could delete text the user just cleared
+  to retype.
 - `syncAnnotationsWithLayout` commits an open edit before it places annotations,
   because a dropped file changes the layout without blurring the editor.
-- An Enter that ends an input-method composition (`isComposing`) doesn't commit.
+- Enter and Escape during an input-method composition (`isComposing`) belong to the
+  composition: they neither commit nor cancel.
 
 ## Transformer settings and hit testing
 

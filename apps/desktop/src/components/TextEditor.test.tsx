@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TextEditor } from './TextEditor'
@@ -94,6 +94,31 @@ describe('TextEditor', () => {
     act(() => field().blur())
 
     expect(annotations().at(-1)).toMatchObject({ kind: 'text', text: 'Hello' })
+  })
+
+  it('stays open when the window loses focus (switching apps), keeping what was typed', async () => {
+    act(() => editor().startEdit('t1'))
+    render(<TextEditor />)
+    await userEvent.clear(field())
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+
+    act(() => field().blur())
+
+    hasFocus.mockRestore()
+    expect(editor().editing).toEqual({ id: 't1' })
+    expect(editor().draft).toBe('')
+    expect(annotations()).toEqual([note])
+  })
+
+  it('does not cancel on an Escape that backs out of an input-method composition', () => {
+    act(() => editor().startNew({ x: 0, y: 0 }))
+    render(<TextEditor />)
+
+    fireEvent.change(field(), { target: { value: 'にほん' } })
+    fireEvent.keyDown(field(), { key: 'Escape', isComposing: true })
+
+    expect(editor().editing).not.toBeNull()
+    expect(editor().draft).toBe('にほん')
   })
 
   describe('on existing text', () => {

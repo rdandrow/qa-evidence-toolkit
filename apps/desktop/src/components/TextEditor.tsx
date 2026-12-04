@@ -33,8 +33,9 @@ export function TextEditor() {
   const { setDraft, commit, cancel } = useTextEditorStore.getState()
 
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-    // An Enter that confirms an input-method composition belongs to the composition.
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    // Enter and Escape during an input-method composition belong to the composition.
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       commit()
     } else if (event.key === 'Escape') {
@@ -53,7 +54,10 @@ export function TextEditor() {
       spellCheck={false}
       onChange={(event) => setDraft(event.target.value)}
       onKeyDown={onKeyDown}
-      onBlur={() => commit()}
+      // Switching to another app blurs the field too; the edit stays open for the return.
+      onBlur={() => {
+        if (document.hasFocus()) commit()
+      }}
       // Grows with its content (field-sizing), with no padding or border, so the text sits
       // exactly where the canvas will draw it.
       className="absolute m-0 min-w-[1ch] resize-none overflow-hidden border-0 bg-transparent p-0 whitespace-pre outline-1 outline-offset-2 outline-neutral-500 outline-dashed [field-sizing:content]"

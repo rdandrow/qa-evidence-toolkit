@@ -58,6 +58,15 @@ describe('useTextEditorStore', () => {
       expect(added).toMatchObject({ kind: 'text', fontSize: DEFAULT_FONT_SIZE / 0.5 })
     })
 
+    it('drops trailing blank lines and spaces, which would make its box too tall', () => {
+      editor().startNew({ x: 0, y: 0 })
+      editor().setDraft('  Bug here \n\n')
+
+      editor().commit(newId)
+
+      expect(annotations().at(-1)).toMatchObject({ text: '  Bug here' })
+    })
+
     it('keeps line breaks in the text', () => {
       editor().startNew({ x: 0, y: 0 })
       editor().setDraft('one\ntwo')
@@ -129,6 +138,26 @@ describe('useTextEditorStore', () => {
 
       expect(annotations()).toEqual([rect])
       expect(selectedId()).toBeNull()
+    })
+
+    it('changes nothing when committed with the same text', () => {
+      editor().startEdit('t1')
+      const listener = vi.fn()
+      const unsubscribe = useAnnotationsStore.subscribe(listener)
+
+      editor().commit(newId)
+
+      unsubscribe()
+      expect(listener).not.toHaveBeenCalled()
+    })
+
+    it('trims trailing blank lines from edited text too', () => {
+      editor().startEdit('t1')
+      editor().setDraft('After\n')
+
+      editor().commit(newId)
+
+      expect(annotations()).toEqual([rect, { ...text, text: 'After' }])
     })
 
     it('leaves the text unchanged on cancel', () => {

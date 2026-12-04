@@ -81,9 +81,9 @@ function onDragEnd(a: Annotation, event: KonvaEventObject<DragEvent>) {
   useAnnotationsStore.getState().moveTo(a.id, event.target.x(), event.target.y())
 }
 
-/** Double-clicking text, with any tool, edits it in place (as in Preview). */
+/** Double-clicking text, with any tool, edits it in place (as in Preview); other kinds are ignored. */
 function onDblClick(a: Annotation) {
-  if (a.kind === 'text') useTextEditorStore.getState().startEdit(a.id)
+  useTextEditorStore.getState().startEdit(a.id)
 }
 
 function onTransformEnd(a: Annotation, event: KonvaEventObject<Event>) {

@@ -17,8 +17,9 @@ export interface TextEditorState {
   setDraft: (draft: string) => void
   /**
    * Writes the draft: new text is added (in the tool style, sized on screen) and selected;
-   * existing text is changed. Empty or whitespace-only text adds nothing, or deletes the
-   * existing text.
+   * existing text is changed. Trailing blank lines and spaces are dropped (they'd make the
+   * text's box taller than what shows). Empty or whitespace-only text adds nothing, or
+   * deletes the existing text.
    */
   commit: (newId?: () => string) => void
   /** Closes the editor without writing anything. */
@@ -43,11 +44,12 @@ export const useTextEditorStore = create<TextEditorState>((set, get) => ({
   },
   setDraft: (draft) => set((state) => (state.draft === draft ? state : { draft })),
   commit: (newId = randomId) => {
-    const { editing, draft } = get()
+    const { editing } = get()
     if (!editing) return
+    const draft = get().draft.trimEnd()
     set({ editing: null, draft: '' })
     const annotations = useAnnotationsStore.getState()
-    const empty = draft.trim() === ''
+    const empty = draft === ''
     if (editing.id !== null) {
       if (empty) annotations.remove(editing.id)
       else annotations.setText(editing.id, draft)

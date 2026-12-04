@@ -67,7 +67,7 @@ export const useAnnotationsStore = create<AnnotationsState>((set) => ({
   transform: (id, transform) =>
     set((state) => updateOne(state, id, (a) => transformAnnotation(a, transform))),
   setText: (id, text) =>
-    set((state) => updateOne(state, id, (a) => (a.kind === 'text' ? { ...a, text } : a))),
+    set((state) => updateOne(state, id, (a) => (a.kind === 'text' && a.text !== text ? { ...a, text } : a))),
   restyle: (id, style) =>
     set((state) =>
       updateOne(state, id, (a) => {
