@@ -196,6 +196,14 @@ server is the whole app.
   install-scripts ls to review`, but `npm install-scripts ls` reports "No packages with
   unreviewed install scripts" (2026-12-03). It's noise for now. Re-check it when a new
   dependency is added.
+- **Test tiers for dependency PRs:** today the Baseline (lint, typecheck, Vitest unit and
+  component tests through `coverage`, build, Node import) is every automated test
+  there is: no integration tests (no services) and no e2e yet. Rendering-affecting bumps
+  (`konva`, `react-konva`, `react`, `vite`, `tailwindcss`) can change what the canvas
+  draws, which jsdom can't see. Until Playwright lands (section 10, step 8), cover those
+  with the browser check. Once it lands, add the e2e suite, and step 7's
+  export-matches-screen pixel check, to the verification for those bumps and for any
+  `@playwright/test` bump.
 
 ## Kit candidates
 
@@ -238,6 +246,22 @@ Format: - YYYY-MM-DD (<kit skill, or "new">): <lesson>. Evidence: <commit/PR/wha
   don't rely on it: print only the lines the loop needs, and evaluate
   `gh event listen` as the waiting primitive once it's out of preview. Evidence: the
   rebase waits for #10 and #11 (twice) on 2026-12-03, and #16's `gh pr create`.
+- 2026-12-03 (kit-ci:dependency-upgrades): add a "which test tiers" step to triage. Map
+  each kind of bump to the test tiers that can actually detect a regression in it, and
+  read them from the profile:
+  - types and lint tools: typecheck and lint
+  - test libraries: unit tests plus an inverted-assertion probe
+  - rendering, UI and build tooling: e2e and visual or pixel checks
+  - database drivers and ORMs: integration tests against a real database
+  - everything: the unit suite
+
+  When a needed tier doesn't exist yet, say so in the triage comment and use the
+  manual check that stands in for it, rather than letting green unit tests imply
+  coverage. Today the skill says "run the baseline" plus a browser check for tooling,
+  without asking whether the baseline can see the change. Evidence: #9 bumped konva and
+  vite. The 77 Vitest tests run under jsdom with Konva mocked, so they can't see canvas
+  rendering, and with no e2e suite yet (section 10, step 8) the only rendering check was
+  a module-serves check, recorded as "no visual check done".
 - 2026-12-03 (kit-browser:browser-check): add a fallback for when the browser tools the
   profile names aren't loaded in the session: confirm the dev client is in the page,
   `curl` the entry and the key modules (each must return 200, which means it compiled),
