@@ -112,3 +112,13 @@ export function computeLayout(
     },
   }
 }
+
+/**
+ * The factor to display a canvas at so it fits the available space, never enlarging it.
+ * The canvas keeps its native size for annotation coordinates and export; only the
+ * on-screen view is scaled. Unknown space (not measured yet) keeps native size.
+ */
+export function displayScale(canvas: ImageDimensions, available: ImageDimensions): number {
+  if (!(available.width > 0) || !(available.height > 0)) return 1
+  return Math.min(1, available.width / canvas.width, available.height / canvas.height)
+}

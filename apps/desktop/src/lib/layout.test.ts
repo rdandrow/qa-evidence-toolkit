@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeLayout } from './layout'
+import { computeLayout, displayScale } from './layout'
 
 describe('computeLayout', () => {
   describe('match-height', () => {
@@ -106,5 +106,29 @@ describe('computeLayout', () => {
       expect(result.b.x).toBe(120)
       expect(result.canvas.width).toBe(220)
     })
+  })
+})
+
+describe('displayScale', () => {
+  const canvas = { width: 4000, height: 1000 }
+
+  it('shrinks a wide canvas to the available width', () => {
+    expect(displayScale(canvas, { width: 1000, height: 2000 })).toBe(0.25)
+  })
+
+  it('shrinks a tall canvas to the available height when that is tighter', () => {
+    expect(displayScale({ width: 1000, height: 3000 }, { width: 2000, height: 600 })).toBe(0.2)
+  })
+
+  it('never enlarges a canvas that already fits', () => {
+    expect(displayScale({ width: 400, height: 300 }, { width: 2000, height: 2000 })).toBe(1)
+  })
+
+  it.each([
+    { width: 0, height: 800 },
+    { width: 800, height: 0 },
+    { width: Number.NaN, height: 800 },
+  ])('keeps native size while the available space is unknown (%o)', (available) => {
+    expect(displayScale(canvas, available)).toBe(1)
   })
 })
