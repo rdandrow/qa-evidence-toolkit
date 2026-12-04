@@ -97,6 +97,18 @@ describe('useAnnotationsStore', () => {
     expect(state().annotations).toEqual([rect, { ...arrow, color: '#0000ff' }])
   })
 
+  it('replaces the whole list, keeping the selection only if it survives', () => {
+    state().add(rect)
+    state().add(arrow)
+    state().select('a1')
+
+    state().replaceAll([arrow])
+    expect(state()).toMatchObject({ annotations: [arrow], selectedId: 'a1' })
+
+    state().replaceAll([rect])
+    expect(state()).toMatchObject({ annotations: [rect], selectedId: null })
+  })
+
   it('edits the text of a text annotation', () => {
     state().add(text)
 
@@ -138,6 +150,7 @@ describe('useAnnotationsStore', () => {
     state().remove('missing')
     state().restyle('missing', { color: '#0000ff' })
     state().moveTo('r1', rect.x, rect.y)
+    state().replaceAll(state().annotations)
     state().restyle('r1', { color: rect.color, strokeWidth: rect.strokeWidth })
     state().setText('r1', 'not a text annotation')
     state().transform('r1', { x: 0, y: 0, scaleX: 0, scaleY: 1 })

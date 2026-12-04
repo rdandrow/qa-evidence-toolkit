@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+import { syncAnnotationsWithLayout } from './annotationLayoutSync'
+import { useAnnotationsStore } from './annotations'
+import { useImageSlotsStore } from './imageSlots'
+import { useLayoutModeStore } from './layoutMode'
+
+const image = (dataUrl: string, width = 100, height = 100) => ({
+  name: dataUrl,
+  dataUrl,
+  width,
+  height,
+})
+
+// With two 100x100 images in match-height: A is drawn at x 0..100, B at 104..204.
+const onA = createRect('onA', { x: 10, y: 10 }, { x: 30, y: 40 }, DEFAULT_STYLE)
+const onB = createRect('onB', { x: 120, y: 10 }, { x: 150, y: 40 }, DEFAULT_STYLE)
+
+const slots = () => useImageSlotsStore.getState()
+const annotations = () => useAnnotationsStore.getState().annotations
+
+describe('syncAnnotationsWithLayout', () => {
+  let stop: () => void
+
+  beforeEach(() => {
+    useImageSlotsStore.setState({ slots: { A: null, B: null } })
+    useLayoutModeStore.setState({ mode: 'match-height' })
+    useAnnotationsStore.setState({ annotations: [], selectedId: null })
+    stop = syncAnnotationsWithLayout()
+    slots().setSlotImage('A', image('a'))
+    slots().setSlotImage('B', image('b'))
+    useAnnotationsStore.setState({ annotations: [onA, onB], selectedId: 'onB' })
+  })
+
+  afterEach(() => stop())
+
+  it('keeps the annotations on the image that wasn’t replaced', () => {
+    slots().setSlotImage('B', image('b-recaptured'))
+
+    expect(annotations()).toEqual([onA])
+    expect(useAnnotationsStore.getState().selectedId).toBeNull()
+  })
+
+  it('keeps them through a clear, and places them once a new image arrives', () => {
+    slots().clearSlot('B')
+    expect(annotations()).toEqual([onA, onB])
+
+    // In match-height the shorter image sets the height, so a larger B is scaled down to
+    // 100x100 and A is drawn where it was: its annotation stays put.
+    slots().setSlotImage('B', image('b-new', 200, 200))
+    expect(annotations()).toEqual([onA])
+  })
+
+  it('moves annotations with their image when the layout resizes it', () => {
+    // A shorter B (50 tall) makes match-height draw A at half size.
+    slots().setSlotImage('B', image('b-short', 100, 50))
+
+    expect(annotations()).toEqual([
+      { ...onA, x: 5, y: 5, width: 10, height: 15, strokeWidth: DEFAULT_STYLE.strokeWidth / 2 },
+    ])
+  })
+
+  it('moves annotations with their image when the normalization mode changes', () => {
+    // A wide B (200x100) is drawn at x 104..304 in match-height.
+    slots().setSlotImage('B', image('wide', 200, 100))
+    const onWide = createRect('w', { x: 124, y: 10 }, { x: 164, y: 50 }, DEFAULT_STYLE)
+    useAnnotationsStore.setState({ annotations: [onA, onWide] })
+
+    // match-width scales B to 100x50, centered: drawn at (104, 25), half size. A is unchanged.
+    useLayoutModeStore.getState().setMode('match-width')
+
+    expect(annotations()).toEqual([
+      onA,
+      { ...onWide, x: 114, y: 30, width: 20, height: 20, strokeWidth: DEFAULT_STYLE.strokeWidth / 2 },
+    ])
+  })
+
+  it('drops everything once both images have been replaced', () => {
+    slots().clearSlot('A')
+    slots().clearSlot('B')
+    slots().setSlotImage('A', image('new-a'))
+    slots().setSlotImage('B', image('new-b'))
+
+    expect(annotations()).toEqual([])
+  })
+
+  it('stops syncing when stopped', () => {
+    stop()
+    slots().setSlotImage('B', image('b-recaptured'))
+
+    expect(annotations()).toEqual([onA, onB])
+  })
+})

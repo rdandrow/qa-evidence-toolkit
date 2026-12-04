@@ -22,6 +22,11 @@ export interface AnnotationsState {
   setText: (id: string, text: string) => void
   /** Changes the color and/or stroke width of one annotation. */
   restyle: (id: string, style: Partial<AnnotationStyle>) => void
+  /**
+   * Replaces the whole list (used when the layout changes; see annotationLayoutSync). The
+   * selection is kept only if its annotation is still there.
+   */
+  replaceAll: (annotations: Annotation[]) => void
   remove: (id: string) => void
   clear: () => void
 }
@@ -70,6 +75,12 @@ export const useAnnotationsStore = create<AnnotationsState>((set) => ({
         return next.color === a.color && next.strokeWidth === a.strokeWidth ? a : next
       }),
     ),
+  replaceAll: (annotations) =>
+    set((state) => {
+      if (annotations === state.annotations) return state
+      const kept = annotations.some((a) => a.id === state.selectedId)
+      return { annotations, selectedId: kept ? state.selectedId : null }
+    }),
   remove: (id) =>
     set((state) => {
       if (!has(state, id)) return state
