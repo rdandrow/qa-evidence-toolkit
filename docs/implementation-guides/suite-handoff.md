@@ -148,6 +148,12 @@ Functional scope carried over from the original Splitshot plan:
 - **Export** the flattened composite as a full-resolution PNG, as a file or copied to the clipboard; the exported image must match the screen, including annotations and labels.
 - **Editable labels** (for example Expected and Actual, or build numbers).
 - **Electron shell** with native open and save dialogs and reliable clipboard access (macOS first).
+- **Multi-image comparison (required; added by the owner on 2026-12-04):** compare three or more images side by side, for example a Figma mock with an iOS and an Android screenshot of the same screen. This is part of Compare's scope, not optional post-MVP work: Compare isn't complete without it. What it touches:
+  - `computeLayout` and the normalization modes generalize from a pair to N cells. Match height and match width extend directly; fit and stretch use one shared cell size.
+  - Image slots go from a fixed `'A' | 'B'` to a list, so a slot can be added or removed, with editable labels (Figma, iOS, Android), building on step 7's editable labels.
+  - Annotations need no model change: they're stored in whole-canvas coordinates. Clearing them when any image changes (as for two images today) still applies.
+  - Mixed sizes are the normal case here (a phone screenshot beside a desktop-width mock), so test the layout modes with extreme aspect ratios (see the Compare spec's risks).
+  - Open question for the owner: pair-based features (diff mode, the overlay slider) need a rule for which two images they compare, such as a chosen baseline against each of the others.
 - **Post-MVP:** pixel diff mode with `pixelmatch`, an overlay slider, metadata stamping, project save and load, and a global capture hotkey (macOS requires the user to grant Screen Recording permission on first use, so plan a first-run prompt).
 
 *Done when:* a user can paste two screenshots, annotate them, undo changes, and export or copy a PNG that matches what is on screen, in both the browser and the Electron app.
@@ -226,6 +232,8 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model. Note from step 3's review: core requires image attachments to have a positive width and height, but intake can load an SVG with no intrinsic size as 0×0. Decide whether intake rejects such files or normalizes them before the stub is built.
 8. **Add Playwright** for the web build and write the first end-to-end tests (paste, annotate, export). *Done when:* they run in CI.
 9. **Add the Electron shell** with native dialogs and clipboard. *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes.
+
+- **Owner-added, not yet scheduled: multi-image comparison** (three or more images, such as Figma, iOS and Android; see section 7.1). It's required before Compare, and the project, count as complete. It's left unnumbered so existing step numbers and PR titles stay valid. Suggested timing: after step 7, which adds editable labels and export, both of which it builds on. Schedule it by inserting it before the step it should precede, and mark it like the numbered steps.
 
 **Phase 2: Report**
 
