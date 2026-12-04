@@ -151,7 +151,8 @@ Functional scope carried over from the original Splitshot plan:
 - **Multi-image comparison (required; added by the owner on 2026-12-04):** compare three or more images side by side, for example a Figma mock with an iOS and an Android screenshot of the same screen. This is part of Compare's scope, not optional post-MVP work: Compare isn't complete without it. What it touches:
   - `computeLayout` and the normalization modes generalize from a pair to N cells. Match height and match width extend directly; fit and stretch use one shared cell size.
   - Image slots go from a fixed `'A' | 'B'` to a list, so a slot can be added or removed, with editable labels (Figma, iOS, Android), building on step 7's editable labels.
-  - Annotations need no model change: they're stored in whole-canvas coordinates. Clearing them when any image changes (as for two images today) still applies.
+  - Annotations need no model change: they're stored in whole-canvas coordinates. `reconcileAnnotations` (step 5b) already keeps each annotation on the image that contains it as the layout changes; it generalizes from slots A and B to a list.
+  - Show the canvas as soon as one image is loaded, with an empty panel for each missing image, so markup can start before every capture is in. Today nothing is drawn until both images exist, a simplification from the first build steps.
   - Mixed sizes are the normal case here (a phone screenshot beside a desktop-width mock), so test the layout modes with extreme aspect ratios (see the Compare spec's risks).
   - Open question for the owner: pair-based features (diff mode, the overlay slider) need a rule for which two images they compare, such as a chosen baseline against each of the others.
 - **Post-MVP:** pixel diff mode with `pixelmatch`, an overlay slider, metadata stamping, project save and load, and a global capture hotkey (macOS requires the user to grant Screen Recording permission on first use, so plan a first-run prompt).

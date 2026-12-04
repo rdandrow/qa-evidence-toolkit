@@ -59,8 +59,18 @@ interaction choices with the owner before building them.
   it). Escape cancels a drawing and clears the selection, and Delete or Backspace removes
   the selection (not while typing in a field, and not while the canvas is hidden). Only
   the primary button counts.
-- Annotations belong to the current images: replacing or clearing either image clears them
-  (`store/imageSlots.ts`).
+- Annotations follow the image they were drawn on (`lib/annotationPlacement.ts`, run by
+  `store/annotationLayoutSync.ts`, started in `main.tsx`). When an image is replaced or
+  cleared, or the normalization mode changes, each annotation is assigned to the image that
+  fully contains it:
+  - on an image that's still there, it moves and scales with it (stroke, radius and font
+    included)
+  - on a replaced image, or crossing the divider, it's dropped
+  - while an image is missing, everything is kept until the next pair is placed, so
+    re-capturing "Actual" keeps the markup on "Expected"
+  - text is placed by its origin, since its rendered size isn't known outside Konva
+
+  The image-slots store itself knows nothing about annotations.
 
 ## Transformer settings and hit testing
 
@@ -96,5 +106,5 @@ interaction choices with the owner before building them.
 - Arrowheads add a little padding to an arrow's resize box, so arrow resizes can land
   slightly short.
 - While a resize handle is dragged, the stroke stretches with the shape until release.
-- Switching the normalization mode doesn't reposition annotations. Images changing clears
-  them.
+- An annotation that crosses the divider is dropped on any layout change, since it
+  belongs to neither image.
