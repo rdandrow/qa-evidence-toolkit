@@ -99,4 +99,9 @@ the selection, and `?` toggles the shortcuts panel.
   matching rects), plus what each screenshot showed.
 - List for the owner what to try by eye, with the dev server left running. The owner
   confirms UI changes before the PR (`CLAUDE.md`).
+- Once the owner has looked, close the browser with `browser_close`. The MCP server's
+  headed Chrome otherwise stays open until the session ends (it was found still open the
+  next day after step 6). Leave the MCP server process alone: Claude Code started it for
+  this session and stops it at exit, and killing it breaks the browser tools until a
+  restart. A later browser call opens a new browser.
 - Screenshots stay in `.playwright-mcp/` (git-ignored). Never commit them.
