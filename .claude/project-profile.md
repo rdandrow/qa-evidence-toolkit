@@ -444,3 +444,13 @@ format (no ID) are still read; they get IDs when a harvest's report is applied.
   check for sequences" doesn't apply when there's no CLI. Evidence: step 6's undo/redo
   check: draw, move, 2 undos, 2 redos, a mode switch and another undo, all in one call
   that returned positions after each step.
+- KC-9 [open] 2026-12-05 (kit-browser:browser-check, kit-dev:wrap-up): a browser MCP
+  server's headed browser stays open after the check, until the session ends. Close it
+  (`browser_close`) when the check is finished; a later call opens a new one. Leave the
+  server process alone: the client starts stdio servers per session and stops them at
+  exit. At wrap-up, also look for MCP server processes left over from crashed sessions:
+  only those whose parent client process is gone. Never kill one whose parent is a live
+  session (this one or another), since that breaks its tools. Evidence: after step 6
+  (#21), the Playwright MCP Chrome (`--isolated`, headed) had been open about 22 hours;
+  `browser_close` ended it, and the server (PIDs under this session's `claude` process)
+  was left to exit with the session.
