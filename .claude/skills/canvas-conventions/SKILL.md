@@ -1,6 +1,6 @@
 ---
 name: canvas-conventions
-description: Conventions for the Compare canvas and annotations in apps/desktop (Konva/react-konva). Covers coordinates and display scale, sizes chosen on screen, Preview-style selection, gesture handling, in-place text editing, Transformer settings, hit testing, and what's testable where. Use before changing ComparisonCanvas, AnnotationLayer, the annotation model, tools, or stores, or before adding a tool, export, or multi-image layout.
+description: Conventions for the Compare canvas and annotations in apps/desktop (Konva/react-konva). Covers coordinates and display scale, sizes chosen on screen, Preview-style selection, gesture handling, in-place text editing, undo/redo history, the shortcuts list, Transformer settings, hit testing, and what's testable where. Use before changing ComparisonCanvas, AnnotationLayer, the annotation model, tools, or stores, or before adding a tool, shortcut, export, or multi-image layout.
 ---
 
 These rules were settled in Phase 1 step 5(a)/(b), and most came from the owner's review
@@ -117,6 +117,28 @@ How it's built:
   because a dropped file changes the layout without blurring the editor.
 - Enter and Escape during an input-method composition (`isComposing`) belong to the
   composition: they neither commit nor cancel.
+
+## Undo and redo
+
+Settled with the owner in step 6:
+- History covers the **annotation list** only. `trackAnnotationHistory`
+  (`store/annotationHistory.ts`, started in `main.tsx`) subscribes to the annotations store
+  and records the list before every change, so any new action is undoable with no extra
+  wiring. Selection isn't a step; undo restores through `replaceAll`, which keeps the
+  selection if its annotation still exists. 100 steps (`HISTORY_LIMIT`).
+- So **every store action that changes nothing must return `state`** (see `CLAUDE.md`):
+  a fresh array, even an equal one, records a no-op undo step.
+- Layout changes are **not** steps. `syncAnnotationsWithLayout` calls
+  `rebase(update)`, which re-places the current list and every saved step through
+  `reconcileAnnotations` without recording. Annotations dropped with a replaced image
+  stay gone from history too.
+- A write that shouldn't be recorded goes through the history store's own `apply`
+  (undo, redo, rebase). Don't add another way to bypass recording.
+- ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y elsewhere) are in `useAnnotationKeyboard`, and
+  left to the field while typing (the textarea's own undo). The toolbar's Undo/Redo
+  buttons blur an open text edit, which commits it first; undo then removes it.
+- **Shortcuts are listed for users** in `lib/shortcuts.ts` (the "?" panel and the text
+  editor's hint). Add a new shortcut there too, with Apple and non-Apple labels.
 
 ## Transformer settings and hit testing
 

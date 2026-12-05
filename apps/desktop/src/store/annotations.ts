@@ -89,5 +89,10 @@ export const useAnnotationsStore = create<AnnotationsState>((set) => ({
         selectedId: state.selectedId === id ? null : state.selectedId,
       }
     }),
-  clear: () => set({ annotations: [], selectedId: null }),
+  clear: () =>
+    set((state) =>
+      state.annotations.length === 0 && state.selectedId === null
+        ? state
+        : { annotations: [], selectedId: null },
+    ),
 }))

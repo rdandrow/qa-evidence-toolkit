@@ -141,8 +141,9 @@ server is the whole app.
   `browser_wait_for`) are pre-allowed in `.claude/settings.json`. Everything that acts
   on the page (clicks, typing, mouse, `browser_evaluate`, `browser_run_code_unsafe`)
   still prompts.
-- **Planned (owner's call, 2026-12-04):** a local canvas-check skill, written at step 6
-  (undo and redo) from step 5(c)'s working steps, once a second use shows what repeats.
+- **Canvas checks:** the local `canvas-check` skill (added at step 6, from step 5(c)'s and
+  step 6's checks) has the procedure: load the sample pair, read the geometry, drive one
+  scenario per `browser_run_code_unsafe` call, and verify by Konva numbers and screenshots.
   Two hooks were considered and skipped for now: lint-on-edit (lint already runs before
   each commit, and it would be noisy during test-first edits) and a PR-confirmation hook
   (`work-step` already asks before pushing).
@@ -336,7 +337,8 @@ format (no ID) are still read; they get IDs when a harvest's report is applied.
   "fails", and a flakiness loop reports 0/10 green on passing tests. Write paths
   inline, or use an array (`files=(a b); cmd "${files[@]}"`). Evidence: #17's flakiness
   check showed 0/10. Running the same tests directly passed, and the corrected loop was
-  10/10.
+  10/10. It happened again in step 6 (0/10, "No test files found"), and `$RANDOM` seeds in
+  the same loop all came out equal; the array form was 10/10.
 - 2026-12-04 (kit-testing:review-tests): have `mutate.sh` also write a tab-separated summary
   (number, file, result, log path) beside its Markdown table. Table cells escape `|` as
   `\|`, so cutting the table on `|` truncates rows whose mutation contains `||`.
@@ -430,3 +432,15 @@ format (no ID) are still read; they get IDs when a harvest's report is applied.
   later steps build on them. Evidence: this repo's `.claude/skills/canvas-conventions`,
   written after step 5(b)'s Preview-driven rework, for 5(c), step 7 and multi-image to build
   on.
+- KC-7 [open] 2026-12-04 (kit-browser:browser-check): a browser MCP session can silently
+  drop back to `about:blank` mid-session. When a locator times out, take a snapshot
+  before retrying anything; if the URL is `about:blank`, navigate again and redo the
+  setup. Evidence: step 6, where `setInputFiles` timed out after 30 s, and the snapshot
+  showed `about:blank` with an empty console.
+- KC-8 [open] 2026-12-04 (kit-browser:browser-check): with no Playwright CLI in the repo,
+  the MCP server's `browser_run_code_unsafe` is the "sequence" path. Run each scenario
+  (act, then read state) as one call that returns numbers. It's one permission prompt
+  instead of one per click, with no gaps between steps. Section 1's "switch to a scratch
+  check for sequences" doesn't apply when there's no CLI. Evidence: step 6's undo/redo
+  check: draw, move, 2 undos, 2 redos, a mode switch and another undo, all in one call
+  that returned positions after each step.

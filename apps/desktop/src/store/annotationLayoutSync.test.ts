@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+import { trackAnnotationHistory, useAnnotationHistoryStore } from './annotationHistory'
 import { syncAnnotationsWithLayout } from './annotationLayoutSync'
 import { useAnnotationsStore } from './annotations'
 import { useImageSlotsStore } from './imageSlots'
@@ -91,6 +92,37 @@ describe('syncAnnotationsWithLayout', () => {
     slots().setSlotImage('B', image('b-recaptured'))
 
     expect(annotations()).toEqual([onA, onB])
+  })
+
+  describe('with undo history', () => {
+    let stopHistory: () => void
+    const history = () => useAnnotationHistoryStore.getState()
+
+    beforeEach(() => {
+      useAnnotationHistoryStore.setState({ past: [], future: [] })
+      stopHistory = trackAnnotationHistory()
+    })
+
+    afterEach(() => stopHistory())
+
+    it('re-places saved steps on the new layout, and records no step for the change', () => {
+      useAnnotationsStore.getState().remove('onB')
+      useAnnotationsStore.getState().moveTo('onA', 50, 50)
+      history().undo()
+
+      // A shorter B (50 tall) makes match-height draw A at half size.
+      slots().setSlotImage('B', image('b-short', 100, 50))
+      // Removing onB was the only step left to undo, and onB went with its image, so that
+      // step would change nothing: it's gone, and the change itself isn't a step.
+      expect(history().past).toEqual([])
+
+      const half = { strokeWidth: DEFAULT_STYLE.strokeWidth / 2, width: 10, height: 15 }
+      expect(annotations()).toEqual([{ ...onA, ...half, x: 5, y: 5 }])
+      history().redo()
+      expect(annotations()).toEqual([{ ...onA, ...half, x: 25, y: 25 }])
+      history().undo()
+      expect(annotations()).toEqual([{ ...onA, ...half, x: 5, y: 5 }])
+    })
   })
 
   describe('with text being typed (no blur ends it, e.g. a file dropped on a slot)', () => {

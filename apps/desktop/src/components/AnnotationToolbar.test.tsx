@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { AnnotationToolbar } from './AnnotationToolbar'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
+import { trackAnnotationHistory, useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useCanvasViewStore } from '../store/canvasView'
 import { createRect, createText, DEFAULT_STYLE } from '../lib/annotations'
 
@@ -131,6 +132,67 @@ describe('AnnotationToolbar', () => {
       render(<AnnotationToolbar />)
 
       expect(strokeWidth()).toBeEnabled()
+    })
+  })
+
+  it('offers the keyboard shortcuts panel', async () => {
+    render(<AnnotationToolbar />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
+
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+  })
+
+  describe('undo and redo', () => {
+    let stop: () => void
+
+    beforeEach(() => {
+      useAnnotationHistoryStore.setState({ past: [], future: [] })
+      stop = trackAnnotationHistory()
+    })
+
+    afterEach(() => stop())
+
+    it('are disabled with nothing to undo or redo, but stay focusable', () => {
+      render(<AnnotationToolbar />)
+
+      for (const name of ['Undo', 'Redo']) {
+        const button = screen.getByRole('button', { name })
+        expect(button).toHaveAttribute('aria-disabled', 'true')
+        // Not the disabled attribute: that would drop focus when the last step is undone.
+        expect(button).not.toBeDisabled()
+      }
+    })
+
+    it('keep focus on Undo when it undoes the last step', async () => {
+      render(<AnnotationToolbar />)
+      act(() => useAnnotationsStore.getState().add(rect))
+      const undo = screen.getByRole('button', { name: 'Undo' })
+      undo.focus()
+
+      await userEvent.keyboard('{Enter}')
+      expect(undo).toHaveAttribute('aria-disabled', 'true')
+      expect(undo).toHaveFocus()
+
+      await userEvent.keyboard('{Enter}')
+      expect(useAnnotationHistoryStore.getState().future).toHaveLength(1)
+    })
+
+    it('undo the last change, and redo it', async () => {
+      render(<AnnotationToolbar />)
+      act(() => useAnnotationsStore.getState().add(rect))
+      const undo = screen.getByRole('button', { name: 'Undo' })
+      const redo = screen.getByRole('button', { name: 'Redo' })
+      expect(undo).toHaveAttribute('aria-disabled', 'false')
+
+      await userEvent.click(undo)
+      expect(useAnnotationsStore.getState().annotations).toEqual([])
+      expect(undo).toHaveAttribute('aria-disabled', 'true')
+      expect(redo).toHaveAttribute('aria-disabled', 'false')
+
+      await userEvent.click(redo)
+      expect(useAnnotationsStore.getState().annotations).toEqual([rect])
+      expect(redo).toHaveAttribute('aria-disabled', 'true')
     })
   })
 })

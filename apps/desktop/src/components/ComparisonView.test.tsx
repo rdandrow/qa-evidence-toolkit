@@ -5,7 +5,9 @@ import { ComparisonView } from './ComparisonView'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { useAnnotationsStore } from '../store/annotations'
+import { trackAnnotationHistory, useAnnotationHistoryStore } from '../store/annotationHistory'
 import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+import Konva from 'konva'
 
 vi.mock('./ComparisonCanvas', () => ({
   ComparisonCanvas: () => <div data-testid="canvas-stub" />,
@@ -38,6 +40,48 @@ describe('ComparisonView', () => {
 
     expect(screen.getByTestId('canvas-stub')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: /normalization/i })).toBeInTheDocument()
+  })
+
+  it('undoes and redoes annotation changes from the keyboard', () => {
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    useImageSlotsStore.getState().setSlotImage('B', sampleImage)
+    useAnnotationHistoryStore.setState({ past: [], future: [] })
+    const stop = trackAnnotationHistory()
+    const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+    render(<ComparisonView />)
+    useAnnotationsStore.getState().add(rect)
+
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    expect(useAnnotationsStore.getState().annotations).toEqual([])
+
+    fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
+    expect(useAnnotationsStore.getState().annotations).toEqual([rect])
+    stop()
+  })
+
+  it('ignores undo and redo while a shape or handle is being dragged (the drag end would overwrite them)', () => {
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    useImageSlotsStore.getState().setSlotImage('B', sampleImage)
+    useAnnotationHistoryStore.setState({ past: [], future: [] })
+    const stop = trackAnnotationHistory()
+    const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+    render(<ComparisonView />)
+    useAnnotationsStore.getState().add(rect)
+    const dragging = vi.spyOn(Konva, 'isDragging').mockReturnValue(true)
+
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    expect(useAnnotationsStore.getState().annotations).toEqual([rect])
+
+    dragging.mockReturnValue(false)
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    expect(useAnnotationsStore.getState().annotations).toEqual([])
+
+    dragging.mockReturnValue(true)
+    fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
+    expect(useAnnotationsStore.getState().annotations).toEqual([])
+
+    dragging.mockRestore()
+    stop()
   })
 
   it('defaults the selector to match-height and updates the store on change', async () => {

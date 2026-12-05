@@ -9,6 +9,8 @@ import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
 import { useTextEditorStore } from '../store/textEditor'
 
+// The Stage as displayed, in screen px.
+const STAGE = { width: 1000, height: 600 }
 const toolStyle = { color: '#0000ff', strokeWidth: 2 }
 const note = createText('t1', { x: 20, y: 40 }, 'Before', DEFAULT_STYLE)
 
@@ -27,14 +29,14 @@ describe('TextEditor', () => {
   afterEach(cleanup)
 
   it('renders nothing while no text is being edited', () => {
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it('opens focused at the click, sized and colored like the text it will create', () => {
     act(() => editor().startNew({ x: 100, y: 60 }))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     expect(field()).toHaveFocus()
     expect(field()).toHaveStyle({
@@ -46,9 +48,30 @@ describe('TextEditor', () => {
     })
   })
 
+  it('shows which keys finish and add a line, just below the text, and describes the field with it', async () => {
+    act(() => editor().startNew({ x: 100, y: 60 }))
+    render(<TextEditor stage={STAGE} />)
+
+    const hint = screen.getByText('Enter to finish · Shift+Enter for a new line')
+    expect(field()).toHaveAccessibleDescription(hint.textContent!)
+    expect(hint).toHaveStyle({ left: '50px', top: `${30 + DEFAULT_FONT_SIZE + 8}px` })
+
+    await userEvent.type(field(), 'one{Shift>}{Enter}{/Shift}two')
+    expect(hint).toHaveStyle({ top: `${30 + 2 * DEFAULT_FONT_SIZE + 8}px` })
+  })
+
+  it('hides the hint when the editor closes', async () => {
+    act(() => editor().startNew({ x: 0, y: 0 }))
+    render(<TextEditor stage={STAGE} />)
+
+    await userEvent.type(field(), 'Hi{Enter}')
+
+    expect(screen.queryByText(/to finish/)).toBeNull()
+  })
+
   it('adds the typed text on Enter', async () => {
     act(() => editor().startNew({ x: 100, y: 60 }))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     await userEvent.type(field(), 'Hello{Enter}')
 
@@ -58,7 +81,7 @@ describe('TextEditor', () => {
 
   it('adds a line break on Shift+Enter instead of committing', async () => {
     act(() => editor().startNew({ x: 0, y: 0 }))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     await userEvent.type(field(), 'one{Shift>}{Enter}{/Shift}two')
 
@@ -68,7 +91,7 @@ describe('TextEditor', () => {
 
   it('does not commit on an Enter that ends an input-method composition', () => {
     act(() => editor().startNew({ x: 0, y: 0 }))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     fireEvent.change(field(), { target: { value: 'にほん' } })
     fireEvent.keyDown(field(), { key: 'Enter', isComposing: true })
@@ -78,7 +101,7 @@ describe('TextEditor', () => {
 
   it('drops new text on Escape', async () => {
     act(() => editor().startNew({ x: 0, y: 0 }))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     await userEvent.type(field(), 'Hello{Escape}')
 
@@ -88,7 +111,7 @@ describe('TextEditor', () => {
 
   it('commits when focus leaves it (a click elsewhere)', async () => {
     act(() => editor().startNew({ x: 0, y: 0 }))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     await userEvent.type(field(), 'Hello')
     act(() => field().blur())
@@ -98,7 +121,7 @@ describe('TextEditor', () => {
 
   it('stays open when the window loses focus (switching apps), keeping what was typed', async () => {
     act(() => editor().startEdit('t1'))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
     await userEvent.clear(field())
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
 
@@ -112,7 +135,7 @@ describe('TextEditor', () => {
 
   it('does not cancel on an Escape that backs out of an input-method composition', () => {
     act(() => editor().startNew({ x: 0, y: 0 }))
-    render(<TextEditor />)
+    render(<TextEditor stage={STAGE} />)
 
     fireEvent.change(field(), { target: { value: 'にほん' } })
     fireEvent.keyDown(field(), { key: 'Escape', isComposing: true })
@@ -124,7 +147,7 @@ describe('TextEditor', () => {
   describe('on existing text', () => {
     it('covers it, showing its text, at its displayed size and color', () => {
       act(() => editor().startEdit('t1'))
-      render(<TextEditor />)
+      render(<TextEditor stage={STAGE} />)
 
       expect(field()).toHaveValue('Before')
       expect(field()).toHaveStyle({
@@ -137,7 +160,7 @@ describe('TextEditor', () => {
 
     it('puts the caret at the end, so typing continues the text', () => {
       act(() => editor().startEdit('t1'))
-      render(<TextEditor />)
+      render(<TextEditor stage={STAGE} />)
 
       expect(field()).toHaveFocus()
       expect(field()).toHaveProperty('selectionStart', 'Before'.length)
@@ -146,7 +169,7 @@ describe('TextEditor', () => {
 
     it('changes it on Enter', async () => {
       act(() => editor().startEdit('t1'))
-      render(<TextEditor />)
+      render(<TextEditor stage={STAGE} />)
 
       await userEvent.clear(field())
       await userEvent.type(field(), 'After{Enter}')
@@ -156,7 +179,7 @@ describe('TextEditor', () => {
 
     it('leaves it unchanged on Escape', async () => {
       act(() => editor().startEdit('t1'))
-      render(<TextEditor />)
+      render(<TextEditor stage={STAGE} />)
 
       await userEvent.type(field(), ' and more{Escape}')
 

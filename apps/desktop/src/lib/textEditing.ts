@@ -46,3 +46,31 @@ export function textEditorPlacement(
     color: target.color,
   }
 }
+
+/** Space between the editor and its hint, in screen px (clears the editor's outline). */
+const HINT_GAP = 8
+
+/**
+ * The hint's size in screen px, a little over what it renders at (one line of small text),
+ * so it can be kept inside the canvas without measuring it.
+ */
+export const HINT_SIZE = { width: 260, height: 20 }
+
+/**
+ * Where the key hint goes, in screen px: under the editor, aligned with its left edge. The
+ * editor grows with its content, one line height per line, so the hint moves down as lines
+ * are added. It stays inside the Stage (`stage`, its displayed size): above the editor when
+ * there's no room below, and shifted left near the right edge.
+ */
+export function textHintPosition(
+  placement: TextEditorPlacement,
+  draft: string,
+  stage: { width: number; height: number },
+): { left: number; top: number } {
+  const lines = draft.split('\n').length
+  const below = placement.top + lines * placement.fontSize * TEXT_LINE_HEIGHT + HINT_GAP
+  const top =
+    below + HINT_SIZE.height <= stage.height ? below : placement.top - HINT_GAP - HINT_SIZE.height
+  const left = Math.max(0, Math.min(placement.left, stage.width - HINT_SIZE.width))
+  return { left, top }
+}

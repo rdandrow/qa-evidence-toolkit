@@ -85,6 +85,12 @@ export function ComparisonCanvas() {
     setOverAnnotation(hitId(event) !== null)
   }
 
+  // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
+  const stageSize = {
+    width: Math.floor(layout.canvas.width * scale),
+    height: Math.floor(layout.canvas.height * scale),
+  }
+
   return (
     // The wrapper takes the full width and is what gets measured; the Stage sits inside it.
     // An outline (not a border) keeps the frame from adding to the measured width.
@@ -93,9 +99,8 @@ export function ComparisonCanvas() {
       <div className="relative">
         <Stage
           ref={stageRef}
-          // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
-          width={Math.floor(layout.canvas.width * scale)}
-          height={Math.floor(layout.canvas.height * scale)}
+          width={stageSize.width}
+          height={stageSize.height}
           scaleX={scale}
           scaleY={scale}
           className="rounded outline outline-1 outline-neutral-300"
@@ -114,7 +119,7 @@ export function ComparisonCanvas() {
           </Layer>
           <AnnotationLayer draft={drawing.draft} />
         </Stage>
-        <TextEditor />
+        <TextEditor stage={stageSize} />
       </div>
     </div>
   )

@@ -5,6 +5,10 @@ export interface AnnotationKeyboardHandlers {
   onDelete: () => void
   /** Escape: clear the selection. */
   onDeselect: () => void
+  /** ⌘Z (Ctrl+Z off macOS). */
+  onUndo: () => void
+  /** ⇧⌘Z (Ctrl+Shift+Z or Ctrl+Y off macOS). */
+  onRedo: () => void
   /** False while there's no canvas to act on (default true). */
   enabled?: boolean
 }
@@ -21,25 +25,41 @@ const EDITABLE = [
   ),
 ].join(', ')
 
-/** True when the key was typed into a text field, where Backspace and Escape belong to it. */
-function isTyping(target: EventTarget | null): boolean {
+/** True when the key was typed into a text field, where editing keys belong to it. */
+export function isTyping(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(EDITABLE) !== null
+}
+
+/** The undo or redo shortcut `event` is, if either. */
+function historyKey(event: KeyboardEvent): 'undo' | 'redo' | null {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return null
+  const key = event.key.toLowerCase()
+  if (key === 'z') return event.shiftKey ? 'redo' : 'undo'
+  if (key === 'y' && event.ctrlKey && !event.shiftKey) return 'redo'
+  return null
 }
 
 /** Window-level shortcuts for the annotation canvas. */
 export function useAnnotationKeyboard({
   onDelete,
   onDeselect,
+  onUndo,
+  onRedo,
   enabled = true,
 }: AnnotationKeyboardHandlers) {
   useEffect(() => {
     if (!enabled) return
     function onKeyDown(event: KeyboardEvent) {
       if (isTyping(event.target)) return
-      if (event.key === 'Delete' || event.key === 'Backspace') onDelete()
+      const history = historyKey(event)
+      if (history) {
+        event.preventDefault()
+        if (history === 'undo') onUndo()
+        else onRedo()
+      } else if (event.key === 'Delete' || event.key === 'Backspace') onDelete()
       else if (event.key === 'Escape') onDeselect()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onDelete, onDeselect, enabled])
+  }, [onDelete, onDeselect, onUndo, onRedo, enabled])
 }

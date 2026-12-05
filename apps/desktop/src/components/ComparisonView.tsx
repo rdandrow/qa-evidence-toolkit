@@ -1,9 +1,11 @@
+import Konva from 'konva'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
 import { ComparisonCanvas } from './ComparisonCanvas'
 import { AnnotationToolbar } from './AnnotationToolbar'
 import { useAnnotationsStore } from '../store/annotations'
+import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
 
 function deleteSelected() {
@@ -13,6 +15,16 @@ function deleteSelected() {
 
 function deselect() {
   useAnnotationsStore.getState().select(null)
+}
+
+// Not mid-drag (a shape or a resize handle): the drag's end would write its position over
+// the undone state and clear what could be redone.
+function undo() {
+  if (!Konva.isDragging()) useAnnotationHistoryStore.getState().undo()
+}
+
+function redo() {
+  if (!Konva.isDragging()) useAnnotationHistoryStore.getState().redo()
 }
 
 const MODE_OPTIONS: { value: NormalizationMode; label: string }[] = [
@@ -29,6 +41,8 @@ export function ComparisonView() {
   useAnnotationKeyboard({
     onDelete: deleteSelected,
     onDeselect: deselect,
+    onUndo: undo,
+    onRedo: redo,
     enabled: hasBothImages,
   })
 
