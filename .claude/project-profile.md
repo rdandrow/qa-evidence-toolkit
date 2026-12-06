@@ -202,6 +202,8 @@ server is the whole app.
   drops it from the ruleset, so rename both together. Checkout uses
   `persist-credentials: false`.
 - **Lighthouse / perf budgets:** n/a
+- **Artifacts:** `ci.yml`'s `quality` job ("Lint, typecheck, test, build") uploads `coverage` (`coverage/`, kept 14 days) whenever the test step ran, including when tests failed
+- **CI quirks:** <!-- TODO: behavior that differs from a local run (services, env, timeouts, flaky steps) and things that have bitten agents before -->
 
 ## Dependencies
 
@@ -266,49 +268,11 @@ note). Never delete a line, so its ID isn't reused. Lines in the older
 format (no ID) are still read; they get IDs when a harvest's report is applied.
 -->
 
-- 2026-12-03 (kit-ci:dependency-upgrades): when several Dependabot PRs share one lockfile,
-  check them pairwise for conflicts at triage (`git merge-tree --write-tree`, which touches
-  no branch) and choose a merge order (grouped first, then majors). Pre-verify the later
-  PRs on their current heads. After each `@dependabot rebase`, confirm that only the
-  lockfile changed and that CI is green on the new head SHA, instead of repeating the
-  full local baseline. The "Several security PRs at once" advice, that lockfile changes
-  to different packages usually merge cleanly and can be tested in one combined
-  worktree, didn't hold for npm. Evidence: #9, #10 and #11 all conflicted in
-  `package-lock.json`, and #10 and #11 also in `apps/desktop/package.json`, so the
-  combined worktree failed. #11 was pre-verified before #10 merged and needed only a
-  CI-on-new-head check after its rebase.
-- 2026-12-03 (kit-ci:dependency-upgrades): for a tool that runs checks, "run both
-  versions" should mean the version the base branch's lockfile installs, not the bottom
-  of the manifest range. When both versions print nothing, plant a known violation (a
-  `debugger` and an unused variable) and confirm both report it identically, so the
-  matching empty output isn't vacuous. Evidence: #9, where `main` resolved oxlint 1.94.0
-  under `^1.90.0`. Both 1.94 and 1.95 printed nothing on the repo, and the planted file
-  gave identical warnings from both.
-- 2026-12-03 (kit-ci:dependency-upgrades): for a major bump of a test-matcher or test-setup
-  library, prove the matchers still register: invert one assertion in a scratch copy and
-  confirm the tests fail with the matcher's own error. A green suite alone can't
-  distinguish that from matchers that silently stopped loading. Evidence: #11
-  (`@testing-library/jest-dom` 8). Flipping `toBeInTheDocument()` to
-  `not.toBeInTheDocument()` in `ImageSlot.test.tsx` failed 4 tests as expected.
-- 2026-12-03 (kit-ci:dependency-upgrades, kit-ci:watch-pr-ci): add a one-command "wait for
-  Dependabot's rebase, then its checks": loop until `gh pr view <n> --json headRefOid`
-  differs from the old SHA, then `gh pr checks <n> --watch`, run in the background. Note
-  that gh 2.105 sometimes prints a multi-line hint suggesting `gh event listen` (event
-  subscriptions, in preview) after `pr view`/`pr checks`/`pr create`. In the wait loops it
-  repeated about 10 times per wait and buried the output. `GH_NO_HINTS=1` is **not** a
-  documented `gh` variable (it's absent from `gh help environment`) and didn't stop the
-  hint on `pr create`, and in a later test the hint didn't appear with or without it. So
-  don't rely on it: print only the lines the loop needs, and evaluate
-  `gh event listen` as the waiting primitive once it's out of preview. Evidence: the
-  rebase waits for #10 and #11 (twice) on 2026-12-03, and #16's `gh pr create`.
-- 2026-12-03 (kit-ci:dependency-upgrades): add a "which test tiers" step to triage. Map
-  each kind of bump to the test tiers that can actually detect a regression in it, and
-  read them from the profile:
-  - types and lint tools: typecheck and lint
-  - test libraries: unit tests plus an inverted-assertion probe
-  - rendering, UI and build tooling: e2e and visual or pixel checks
-  - database drivers and ORMs: integration tests against a real database
-  - everything: the unit suite
+- KC-13 [covered kit#38] 2026-12-03 (kit-ci:dependency-upgrades): check several Dependabot PRs pairwise with git merge-tree and merge in a chosen order
+- KC-14 [covered kit#38] 2026-12-03 (kit-ci:dependency-upgrades): "before" is the base lockfile's version, with a planted violation when both print nothing
+- KC-15 [covered kit#38] 2026-12-03 (kit-ci:dependency-upgrades): an inverted-assertion probe for test-matcher and test-setup majors
+- KC-16 [covered kit#38] 2026-12-03 (kit-ci:dependency-upgrades, kit-ci:watch-pr-ci): wait for a Dependabot rebase's new head, then CI on it (the gh hint part declined: undocumented and not reproducible)
+- KC-17 [covered kit#38] 2026-12-03 (kit-ci:dependency-upgrades): a "which test tiers can see this bump" step in triage
 
   When a needed tier doesn't exist yet, say so in the triage comment and use the
   manual check that stands in for it, rather than letting green unit tests imply
@@ -317,133 +281,29 @@ format (no ID) are still read; they get IDs when a harvest's report is applied.
   vite. The 77 Vitest tests run under jsdom with Konva mocked, so they can't see canvas
   rendering, and with no e2e suite yet (section 10, step 8) the only rendering check was
   a module-serves check, recorded as "no visual check done".
-- 2026-12-03 (kit-browser:browser-check): add a fallback for when the browser tools the
-  profile names aren't loaded in the session: confirm the dev client is in the page,
-  `curl` the entry and the key modules (each must return 200, which means it compiled),
-  read the dev log for errors, and report explicitly that no visual check was done.
-  Today the skill has no next step when the MCP tools are missing and the profile rules
-  out Playwright. Evidence: #9's check (vite 8.4, konva 10.11), where
-  `mcp__client__*` weren't available.
-- 2026-12-04 (kit-testing:review-tests): for state-store code, add a checklist item to
-  test no-op actions with a `subscribe` spy rather than by comparing state objects. A
-  store can keep the same array (so `toBe(before)` passes) while still handing the
-  library a new state object that notifies every subscriber (Zustand does this for
-  `set(() => ({}))`). Evidence: #17. `expect(annotations).toBe(before)` passed while 6
-  no-op actions each notified subscribers. `/code-review` found it, and a
-  `vi.fn()` subscriber test then failed as expected before the fix.
-- 2026-12-04 (kit-testing:review-tests, and any skill with shell loops): the Bash tool's
-  shell here is zsh, which doesn't split an unquoted `$VAR` into words. A
-  `F="a.test.ts b.test.ts"; vitest run $F` passes one nonexistent path, so every run
-  "fails", and a flakiness loop reports 0/10 green on passing tests. Write paths
-  inline, or use an array (`files=(a b); cmd "${files[@]}"`). Evidence: #17's flakiness
-  check showed 0/10. Running the same tests directly passed, and the corrected loop was
-  10/10. It happened again in step 6 (0/10, "No test files found"), and `$RANDOM` seeds in
-  the same loop all came out equal; the array form was 10/10.
-- 2026-12-04 (kit-testing:review-tests): have `mutate.sh` also write a tab-separated summary
-  (number, file, result, log path) beside its Markdown table. Table cells escape `|` as
-  `\|`, so cutting the table on `|` truncates rows whose mutation contains `||`.
-  Evidence: #17, where the row for a `(id === null || ...)` mutation was cut off before its
-  result and had to be re-run alone.
-- 2026-12-04 (kit-dev:work-step, kit-ci:watch-pr-ci): "no checks reported" doesn't only
-  mean a conflict with the base. Right after a push it also appears before the run has
-  registered, and `gh pr checks --watch` then returns at once. Find the run for the
-  pushed SHA (`gh run list --branch <b> --json databaseId,headSha`, retrying briefly
-  until it appears), then `gh run watch <id> --exit-status`. Evidence: #16 (checks
-  reported none while its run was `in_progress`) and #17 (the SHA-matched
-  `gh run watch` gave `435d1aa success`).
-- KC-1 [open] 2026-12-04 (kit-testing:review-tests): quick mode's scope for a commit,
-  `git diff HEAD`, leaves out untracked files, so a feature's new modules and new test
-  files (often most of the change) aren't in the diff that gets reviewed. Run
-  `git add -N <paths>` (intent to add, which stages no content) first, or list
-  `git ls-files --others --exclude-standard` alongside the diff. Evidence: step 5(c)'s
-  branch, where 6 of the 16 changed files (3 sources and their 3 tests) were new and
-  untracked.
-- KC-2 [open] 2026-12-04 (kit-browser:browser-check, kit-dev:project-profile): when the
-  profile's browser tools come from the client (present in some sessions, missing in
-  others), recommend a project-scoped Playwright MCP server in `.mcp.json`, pinned, and
-  have `project-profile` check for one. Probe it before writing the profile: `--help`
-  for flags, and a JSON-RPC `tools/list` over stdio for the real tool names (canvas apps
-  need `--caps vision` for the coordinate mouse tools). The same stdio route lets a
-  session that started before the server was added still run the check headless.
-  Evidence: #9 and step 5(c) had no browser tools; the stdio-driven check of 5(c) then
-  measured the text editor and the committed text at the same rect.
-- KC-3 [open] 2026-12-04 (kit-browser:browser-check): for canvas UIs (Konva, Fabric,
-  plain `<canvas>`), check by numbers as well as screenshots. Read the scene graph with
-  `browser_evaluate` (Konva sets `window.Konva`; `Konva.stages[0]` gives nodes,
-  `getClientRect()` and the Transformer's nodes), map canvas to screen coordinates from
-  the stage's rect and scale, and compare an HTML overlay with the node it covers by
-  bounding rect. Also, `browser_take_screenshot` with `filename` writes relative to the
-  workspace root, not `--output-dir`, so stray PNGs can land in the repo. Evidence:
-  step 5(c), where 4 screenshots landed in the repo root and the rect comparison gave
-  410,556 210.8x48 for both.
-- 2026-12-04 (kit-testing:review-tests, kit-testing:playwright-e2e; revisit at section 10
-  step 8): two e2e ideas the owner raised, to settle once this repo has real Playwright
-  specs.
-  - (a) An e2e-focused review: `review-tests` already covers e2e hygiene (its quick
-    checklist's e2e section, mutation, flakiness) and `kit-agents:coverage-assessor` maps
-    requirements to tests. The likely gap is a step that maps a feature's **user flows**
-    to specs and lists the flows with no spec.
-  - (b) A "write e2e for a new feature" skill: `playwright-e2e` covers how to write
-    specs, and `work-step` step 4 sends page-level behavior to e2e. The likely gap is
-    *choosing* the flows (which acceptance criteria need e2e and which unit tests already
-    cover).
+- KC-18 [covered kit#38] 2026-12-03 (kit-browser:browser-check): a no-browser-tools fallback: curl the modules, read the dev log, say no visual check was done
+- KC-19 [covered kit#38] 2026-12-04 (kit-testing:review-tests): test store no-ops with a subscribe spy, not by comparing state
+- KC-20 [covered kit#38] 2026-12-04 (kit-testing:review-tests, and any skill with shell loops): use arrays or inline paths in repeat loops: zsh doesn't split an unquoted $VAR
+- KC-21 [covered kit#39] 2026-12-04 (kit-testing:review-tests): mutate.sh writes summary.tsv beside its Markdown table
+- KC-22 [covered kit#38] 2026-12-04 (kit-dev:work-step, kit-ci:watch-pr-ci): "no checks reported" right after a push usually means the run hasn't registered; find it by SHA
+- KC-1 [covered kit#38] 2026-12-04 (kit-testing:review-tests): quick mode adds untracked files to the diff it reviews
+- KC-2 [covered kit#38] 2026-12-04 (kit-browser:browser-check, kit-dev:project-profile): suggest a pinned, project-scoped Playwright MCP server; project-profile reads .mcp.json
+- KC-3 [covered kit#38] 2026-12-04 (kit-browser:browser-check): check canvas UIs by scene-graph numbers as well as screenshots; screenshot filenames land in the workspace root
+- KC-23 [deferred] 2026-12-04 (kit-testing:review-tests, kit-testing:playwright-e2e; revisit at section 10 step 8): two e2e ideas the owner raised, to settle once this repo has real Playwright specs. - (a) An e2e-focused review: `review-tests` already covers e2e hygiene (its quick checklist's e2e section, mutation, flakiness) and `kit-agents:coverage-assessor` maps requirements to tests. The likely gap is a step that maps a feature's **user flows** to specs and lists the flows with no spec. - (b) A "write e2e for a new feature" skill: `playwright-e2e` covers how to write specs, and `work-step` step 4 sends page-level behavior to e2e. The likely gap is *choosing* the flows (which acceptance criteria need e2e and which unit tests already cover).
 
   Decide at step 8 whether each is a new skill or a section in the existing one.
   Separately, this repo will need a local **canvas e2e** skill: Konva shapes aren't in
   the accessibility tree, and step 7 already requires an export-matches-screen pixel
   check. Write it once step 8 shows what works. Evidence: the owner's request on
   2026-12-04, during step 5(a) (#17).
-- KC-1 [open] 2026-12-04 (kit-dev:work-step): when a fix depends on how a library behaves
-  (event bubbling, rendering flags, selector rules), read the installed source in
-  `node_modules` before relying on it; reasoning from memory was wrong or unverified each
-  time. Evidence: step 5(b), three Konva 10.11 facts. Transformer anchors cancel only drag
-  events, so pointerdown reached the Stage and deselected the shape (the review's main
-  finding, confirmed at `Transformer.js:692`). `strokeScaleEnabled: false` resets the whole
-  context transform, display scale included (`Context.js:757`), which caused mixed-size
-  annotations. A bare `findAncestor('Transformer')` matches `className`. Each was settled
-  with one grep.
-- KC-2 [open] 2026-12-04 (kit-dev:work-step): treat the interaction model as a product
-  decision and confirm it before building, ideally against a reference app the owner names.
-  Examples: modal tools vs. direct manipulation, what's selected after creating something,
-  and what persists when inputs change. Evidence: step 5(b) shipped a modal Select tool and
-  annotations that survived image changes. The owner compared it with macOS Preview, and
-  both were reworked in the same branch (`beca780`, `bf63d6a`).
-- KC-3 [open] 2026-12-04 (kit-dev:work-step, kit-testing:review-tests): a new test that passes
-  before the implementation is suspect, especially after a signature change. Mutation-check
-  it once the code exists, rather than trusting that it passed. Evidence: step 5(b)'s review
-  fixes changed `onPointerDown(at, hitId)` to take an object. Three new tests (handle press,
-  Escape, unmount) passed against the old code only because it misread the object and drew
-  nothing. Mutations later proved each one catches its behavior.
-- KC-4 [open] 2026-12-04 (kit-testing:review-tests): `mutate.sh` should let a mutation pick
-  the Nth of several identical lines, and its notes should say to mutate a condition rather
-  than delete a line that a following `else` depends on (which yields a `killed?` syntax
-  error, not a test result). Evidence: step 5(b). The two identical `clearAnnotations()`
-  calls in `store/imageSlots.ts` needed a manual backup, mutate and restore, and deleting
-  `if (gesture.current) setDraft(...)` left a dangling `else`.
-- KC-5 [open] 2026-12-04 (kit-browser:browser-check): extend the "no browser tools" fallback
-  (see the 2026-12-03 browser-check candidate above) with a hand-off step. Give the user a
-  numbered checklist with one expected outcome per behavior, keep the dev server running,
-  and treat the screenshots they send back as the visual evidence. Evidence: step 5(b),
-  where all visual checks ran this way. The owner's screenshots found three real issues: the
-  canvas overflowing the page, soft and mixed-size annotations, and clunky modal selection.
-- KC-6 [open] 2026-12-04 (new, or kit-dev:work-step): when a feature has an established
-  reference app (Preview for markup, Figma for design), list its core interaction
-  conventions at planning time and record the chosen ones in a repo conventions skill, so
-  later steps build on them. Evidence: this repo's `.claude/skills/canvas-conventions`,
-  written after step 5(b)'s Preview-driven rework, for 5(c), step 7 and multi-image to build
-  on.
-- KC-7 [open] 2026-12-04 (kit-browser:browser-check): a browser MCP session can silently
-  drop back to `about:blank` mid-session. When a locator times out, take a snapshot
-  before retrying anything; if the URL is `about:blank`, navigate again and redo the
-  setup. Evidence: step 6, where `setInputFiles` timed out after 30 s, and the snapshot
-  showed `about:blank` with an empty console.
-- KC-8 [open] 2026-12-04 (kit-browser:browser-check): with no Playwright CLI in the repo,
-  the MCP server's `browser_run_code_unsafe` is the "sequence" path. Run each scenario
-  (act, then read state) as one call that returns numbers. It's one permission prompt
-  instead of one per click, with no gaps between steps. Section 1's "switch to a scratch
-  check for sequences" doesn't apply when there's no CLI. Evidence: step 6's undo/redo
-  check: draw, move, 2 undos, 2 redos, a mode switch and another undo, all in one call
-  that returned positions after each step.
+- KC-10 [covered kit#38] 2026-12-04 (kit-dev:work-step): read a library's installed source before a fix depends on how it behaves
+- KC-11 [covered kit#38] 2026-12-04 (kit-dev:work-step): the interaction model is a product decision: confirm it against the user's reference app
+- KC-12 [covered kit#38] 2026-12-04 (kit-dev:work-step, kit-testing:review-tests): a new test that passes before its code exists gets a mutation, including tests added in review fixes
+- KC-4 [covered kit#39] 2026-12-04 (kit-testing:review-tests): mutate.sh's 5th spec field picks the Nth match; mutate a condition, not a line an else needs
+- KC-5 [covered kit#38] 2026-12-04 (kit-browser:browser-check): hand the visual check to the user as a numbered checklist with the dev server running
+- KC-6 [covered kit#38] 2026-12-04 (new, or kit-dev:work-step): record the interaction conventions chosen in the conventions skill (or CLAUDE.md)
+- KC-7 [covered kit#38] 2026-12-04 (kit-browser:browser-check): on a locator timeout, snapshot before retrying: the page may have fallen back to about:blank
+- KC-8 [covered kit#38] 2026-12-04 (kit-browser:browser-check): with no Playwright CLI, the MCP run-code tool is the sequence path
 - KC-9 [open] 2026-12-05 (kit-browser:browser-check, kit-dev:wrap-up): a browser MCP
   server's headed browser stays open after the check, until the session ends. Close it
   (`browser_close`) when the check is finished; a later call opens a new one. Leave the
