@@ -80,6 +80,18 @@ export class ComparePage {
   }
 
   /**
+   * Presses a key in a slot's label field with the caret at the end of the text. The caret
+   * gets there by selecting everything and pressing the right arrow: `End` doesn't move the
+   * caret in a text field on macOS, and focusing a field leaves it at the start.
+   */
+  async pressAtEndOfLabel(label: SlotLabel, key: string) {
+    const field = this.labelField(label)
+    await field.selectText()
+    await field.press('ArrowRight')
+    await field.press(key)
+  }
+
+  /**
    * The pixels of the area above an image where its label is drawn, as a PNG. Labels are
    * canvas pixels, so this is how a spec sees that one changed; compare two of these with
    * `Buffer.equals`, never against a stored file.

@@ -82,8 +82,7 @@ test.describe('image labels', () => {
     await compare.drag({ x: 100, y: 160 }, { x: 300, y: 300 })
     await expect.poll(async () => (await compare.state()).selectedId).not.toBeNull()
 
-    await compare.labelField('Expected').press('End')
-    await compare.labelField('Expected').press('Backspace')
+    await compare.pressAtEndOfLabel('Expected', 'Backspace')
 
     // Backspace edited the label, and did not delete the selected shape.
     await expect.poll(async () => (await compare.state()).labels.A).toBe('Expecte')

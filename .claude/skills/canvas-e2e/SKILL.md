@@ -178,6 +178,11 @@ None exist yet. When the export check is written:
 - Parameter properties (`constructor(private page: Page)`) don't compile here
   (`erasableSyntaxOnly`), and since Playwright 1.65 field initialisers that use one
   break at runtime: assign fields in the constructor body.
+- **Keys that move the caret differ by platform.** `End` and `Home` don't move the caret in
+  a text field on macOS, and focusing a field leaves the caret at the start, so
+  `press('End')` then `press('Backspace')` deletes nothing locally and a character on
+  Linux CI. Put the caret at the end with `selectText()` then `ArrowRight`
+  (`compare.pressAtEndOfLabel`), or replace the whole value with `fill`.
 - A "nothing happens" assertion has nothing to wait for, so find the signal that would be
   there at once if something had happened. For a paste, a slot that took it is in
   `state.loadingSlots` in the same tick, before its image arrives: assert that's empty,
