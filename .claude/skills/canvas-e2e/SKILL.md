@@ -157,12 +157,23 @@ None exist yet. When the export check is written:
 - Pin the font first (suite handoff, section 7.1): text and marker numerals use Arial,
   which a Linux runner may not have.
 
+## Locators: role and name first, a test id where the name isn't stable
+
+- Default to role and accessible name. Such a locator is also a check: it only matches a
+  real button, group or textbox with that name, so losing the role or the name fails a
+  spec, which is an accessibility regression worth hearing about.
+- Use a test id when the name is **user data, generated, or absent**: the slots (their
+  labels are editable, and multi-image adds and removes them) and the canvas container.
+- When a test id replaces a name, keep **one** spec that finds the element by role and
+  name (`slotByName`), so that protection isn't lost.
+- Every locator lives in `ComparePage`, so a renamed control is a one-line change.
+
 ## Traps met so far
 
 - `getByRole('button', { name: 'Choose file' })` matches the hidden file input too
   (`Choose file for Expected`): use `exact: true` or the label locator.
-- A slot is `getByRole('group', { name: 'Expected', exact: true })`; its error is the
-  `alert` **inside** that group, never a page-wide `getByRole('alert')`.
+- A slot's error is the `alert` **inside** that slot (`compare.slotError`), never a
+  page-wide `getByRole('alert')`.
 - `data-active="true"` marks a slot the user pressed, and nothing else.
 - Parameter properties (`constructor(private page: Page)`) don't compile here
   (`erasableSyntaxOnly`), and since Playwright 1.65 field initialisers that use one

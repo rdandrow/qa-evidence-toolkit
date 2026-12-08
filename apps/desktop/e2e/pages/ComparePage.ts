@@ -3,7 +3,10 @@ import type { Locator, Page, Response } from '@playwright/test'
 import type { TestState } from '../../src/store/testState'
 import type { Sample, SamplePair } from '../data/samples'
 
+/** Which slot, by its position: the first is "Expected" and the second "Actual" until the user renames them. */
 export type SlotLabel = 'Expected' | 'Actual'
+
+const SLOT_TEST_ID: Record<SlotLabel, string> = { Expected: 'slot-A-dropzone', Actual: 'slot-B-dropzone' }
 export type ToolName = 'Select' | 'Rectangle' | 'Ellipse' | 'Arrow' | 'Freehand' | 'Text' | 'Marker'
 /** A point in native canvas pixels, the coordinates annotations are stored in. */
 export interface CanvasPoint {
@@ -54,8 +57,16 @@ export class ComparePage {
 
   // --- slots ---
 
+  /**
+   * A slot, found by test id and not by its name: the name is the label the user can edit.
+   * `slotByName` finds one the way assistive technology does, for specs about the name.
+   */
   slot(label: SlotLabel): Locator {
-    return this.page.getByRole('group', { name: label, exact: true })
+    return this.page.getByTestId(SLOT_TEST_ID[label])
+  }
+
+  slotByName(name: string): Locator {
+    return this.page.getByRole('group', { name, exact: true })
   }
 
   slotPreview(label: SlotLabel): Locator {
@@ -67,7 +78,7 @@ export class ComparePage {
   }
 
   async chooseFile(label: SlotLabel, file: string | { name: string; mimeType: string; buffer: Buffer }) {
-    await this.page.getByLabel(`Choose file for ${label}`).setInputFiles(file)
+    await this.slot(label).getByLabel(/^Choose file for /).setInputFiles(file)
   }
 
   /** Loads both images through the file inputs and waits until the canvas is laid out. */

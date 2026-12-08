@@ -6,6 +6,9 @@ test.describe('opening Compare', () => {
     await expect(page).toHaveTitle('Splitshot')
     await expect(compare.slot('Expected')).toBeVisible()
     await expect(compare.slot('Actual')).toBeVisible()
+    // Slots are found by test id; this is the check that each also has its accessible name.
+    await expect(compare.slotByName('Expected')).toHaveCount(1)
+    await expect(compare.slotByName('Actual')).toHaveCount(1)
     await expect(compare.canvas).toHaveCount(0)
     await expect.poll(() => compare.state()).toMatchObject({ slots: { A: null, B: null }, layout: null, annotations: [] })
   })
