@@ -1,0 +1,33 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const PORT = 4317
+const isCI = Boolean(process.env.CI)
+
+// End-to-end tests run against a production build of the app (the e2e build: the same
+// bundle plus the test-only state reader, see src/store/testState.ts), served on its own
+// port. Never the dev server: the built bundle is what the Electron shell will load.
+export default defineConfig({
+  testDir: './e2e',
+  // Playwright's default also matches *.test.ts, which are Vitest's.
+  testMatch: '**/*.spec.ts',
+  fullyParallel: true,
+  forbidOnly: isCI,
+  retries: isCI ? 2 : 0,
+  reporter: isCI ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    // The size the canvas geometry in the browser checks was measured at.
+    viewport: { width: 1440, height: 900 },
+    trace: isCI ? 'on-first-retry' : 'retain-on-failure',
+    // Paste and copy go through the real clipboard.
+    permissions: ['clipboard-read', 'clipboard-write'],
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
+  webServer: {
+    command: 'npm run build:e2e && npm run preview:e2e',
+    url: `http://127.0.0.1:${PORT}`,
+    // Never adopt a server that's already there: it could be serving a stale build.
+    reuseExistingServer: false,
+    timeout: 120_000,
+  },
+})

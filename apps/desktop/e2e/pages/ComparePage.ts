@@ -1,0 +1,183 @@
+import { readFileSync } from 'node:fs'
+import type { Locator, Page, Response } from '@playwright/test'
+import type { TestState } from '../../src/store/testState'
+import type { Sample, SamplePair } from '../data/samples'
+
+export type SlotLabel = 'Expected' | 'Actual'
+export type ToolName = 'Select' | 'Rectangle' | 'Ellipse' | 'Arrow' | 'Freehand' | 'Text' | 'Marker'
+/** A point in native canvas pixels, the coordinates annotations are stored in. */
+export interface CanvasPoint {
+  x: number
+  y: number
+}
+
+/**
+ * The Compare page. Konva shapes aren't in the accessibility tree, so the canvas is driven
+ * by coordinates (canvas px in, converted to screen px here) and read back through the
+ * app's test-only state (`state()`), never through Konva's nodes.
+ */
+export class ComparePage {
+  /** The element the Stage sits in: its top-left is canvas (0, 0). */
+  readonly canvas: Locator
+  readonly modeSelect: Locator
+  readonly tools: Locator
+  readonly textEditor: Locator
+  readonly undoButton: Locator
+  readonly redoButton: Locator
+  readonly deleteButton: Locator
+  readonly main: Locator
+  private readonly page: Page
+
+  constructor(page: Page) {
+    this.page = page
+    this.main = page.getByRole('main')
+    this.canvas = page.getByTestId('comparison-canvas')
+    this.modeSelect = page.getByRole('combobox', { name: 'Normalization' })
+    this.tools = page.getByRole('group', { name: 'Annotation tools' })
+    this.textEditor = page.getByRole('textbox', { name: 'Annotation text' })
+    const history = page.getByRole('group', { name: 'History' })
+    this.undoButton = history.getByRole('button', { name: 'Undo' })
+    this.redoButton = history.getByRole('button', { name: 'Redo' })
+    this.deleteButton = this.main.getByRole('button', { name: 'Delete', exact: true })
+  }
+
+  async open(): Promise<Response | null> {
+    return this.page.goto('/')
+  }
+
+  /** The app's state, as plain data. Poll it: `await expect.poll(() => compare.state())`. */
+  async state(): Promise<TestState> {
+    return this.page.evaluate(() => {
+      const bridge = window.__compareTest
+      if (!bridge) throw new Error('No test bridge: this is not the e2e build (npm run build:e2e)')
+      return bridge.state()
+    })
+  }
+
+  // --- slots ---
+
+  slot(label: SlotLabel): Locator {
+    return this.page.getByRole('group', { name: label, exact: true })
+  }
+
+  slotPreview(label: SlotLabel): Locator {
+    return this.slot(label).getByRole('img')
+  }
+
+  slotError(label: SlotLabel): Locator {
+    return this.slot(label).getByRole('alert')
+  }
+
+  async chooseFile(label: SlotLabel, file: string | { name: string; mimeType: string; buffer: Buffer }) {
+    await this.page.getByLabel(`Choose file for ${label}`).setInputFiles(file)
+  }
+
+  /** Loads both images through the file inputs and waits for the canvas to appear. */
+  async loadPair(samples: SamplePair) {
+    await this.chooseFile('Expected', samples.expected.path)
+    await this.chooseFile('Actual', samples.actual.path)
+    await this.canvas.waitFor()
+  }
+
+  /** Drops a file on a slot, as a drag from the desktop would. Works on a filled slot, which has no file input. */
+  async dropFile(label: SlotLabel, file: { name: string; mimeType: string; text: string }) {
+    const dataTransfer = await this.page.evaluateHandle(({ name, mimeType, text }) => {
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([text], name, { type: mimeType }))
+      return transfer
+    }, file)
+    await this.slot(label).dispatchEvent('drop', { dataTransfer })
+    await dataTransfer.dispose()
+  }
+
+  /** Presses a slot's background (not one of its buttons), which makes it the paste target. */
+  async pressSlot(label: SlotLabel) {
+    await this.slot(label).click({ position: { x: 8, y: 8 } })
+  }
+
+  /** Puts an image on the real clipboard, as a screenshot tool would. */
+  async copyToClipboard(sample: Sample) {
+    const base64 = readFileSync(sample.path).toString('base64')
+    await this.page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })])
+    }, base64)
+  }
+
+  async paste() {
+    await this.page.keyboard.press('ControlOrMeta+V')
+  }
+
+  // --- toolbar ---
+
+  tool(name: ToolName): Locator {
+    return this.tools.getByRole('button', { name, exact: true })
+  }
+
+  async selectTool(name: ToolName) {
+    await this.tool(name).click()
+  }
+
+  async chooseMode(label: string) {
+    await this.modeSelect.selectOption({ label })
+  }
+
+  // --- canvas ---
+
+  /** Where a canvas point is on screen, in viewport px. */
+  async toScreen(point: CanvasPoint): Promise<CanvasPoint> {
+    const box = await this.canvas.boundingBox()
+    if (!box) throw new Error('The canvas is not on the page: load both images first')
+    const { scale } = await this.state()
+    return { x: box.x + point.x * scale, y: box.y + point.y * scale }
+  }
+
+  /** The canvas element's size on screen, in viewport px. */
+  async canvasSizeOnScreen(): Promise<{ width: number; height: number }> {
+    const box = await this.canvas.boundingBox()
+    return { width: box?.width ?? 0, height: box?.height ?? 0 }
+  }
+
+  /** Presses at `from`, moves to `to` in steps, and releases: a draw, a move or a resize. */
+  async drag(from: CanvasPoint, to: CanvasPoint) {
+    const start = await this.toScreen(from)
+    const end = await this.toScreen(to)
+    await this.page.mouse.move(start.x, start.y)
+    await this.page.mouse.down()
+    await this.page.mouse.move(end.x, end.y, { steps: 8 })
+    await this.page.mouse.up()
+  }
+
+  async clickCanvas(point: CanvasPoint) {
+    const at = await this.toScreen(point)
+    await this.page.mouse.click(at.x, at.y)
+  }
+
+  async doubleClickCanvas(point: CanvasPoint) {
+    const at = await this.toScreen(point)
+    await this.page.mouse.dblclick(at.x, at.y)
+  }
+
+  /** Moves the pointer away from the canvas and the slots, so nothing is hovered. */
+  async pressOutsideEverything() {
+    await this.page.getByRole('heading', { level: 1 }).click()
+  }
+
+  // --- keyboard ---
+
+  async undo() {
+    await this.page.keyboard.press('ControlOrMeta+Z')
+  }
+
+  async redo() {
+    await this.page.keyboard.press('ControlOrMeta+Shift+Z')
+  }
+
+  async press(key: string) {
+    await this.page.keyboard.press(key)
+  }
+
+  async type(text: string) {
+    await this.page.keyboard.type(text)
+  }
+}

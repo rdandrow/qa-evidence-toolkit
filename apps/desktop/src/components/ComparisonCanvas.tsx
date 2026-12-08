@@ -96,7 +96,7 @@ export function ComparisonCanvas() {
     // An outline (not a border) keeps the frame from adding to the measured width.
     <div ref={measureRef} className="flex w-full justify-center">
       {/* Positioned at the Stage's top-left, so the text editor can be laid over it. */}
-      <div className="relative">
+      <div className="relative" data-testid="comparison-canvas">
         <Stage
           ref={stageRef}
           width={stageSize.width}

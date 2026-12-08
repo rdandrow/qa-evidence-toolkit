@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
+    "e2e": "npm run e2e -w @qa-evidence-toolkit/desktop",
     "check:node-import": "node --input-type=module -e \"const m = await import('@qa-evidence-toolkit/core'); if (typeof m.validateFinding !== 'function') throw new Error('core loaded without validateFinding')\""
   },
   "devDependencies": {
