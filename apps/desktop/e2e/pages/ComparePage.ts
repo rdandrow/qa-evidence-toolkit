@@ -72,22 +72,34 @@ export class ComparePage {
     await this.page.getByLabel(`Choose file for ${label}`).setInputFiles(file)
   }
 
-  /** Loads both images through the file inputs and waits for the canvas to appear. */
+  /** Loads both images through the file inputs and waits until the canvas is laid out. */
   async loadPair(samples: SamplePair) {
     await this.chooseFile('Expected', samples.expected.path)
     await this.chooseFile('Actual', samples.actual.path)
+    await this.canvasSettled()
+  }
+
+  /**
+   * Resolves once the canvas is on screen at the size the state says it has. The app
+   * publishes the display scale just after the canvas first renders, so until then
+   * `state().scale` is stale and every coordinate computed from it would be off.
+   */
+  async canvasSettled() {
     await this.canvas.waitFor()
+    await this.canvas.waitForFunction((element) => {
+      const state = window.__compareTest?.state()
+      if (!state?.layout) return false
+      const { width, height } = element.getBoundingClientRect()
+      return (
+        width === Math.floor(state.layout.canvas.width * state.scale) &&
+        height === Math.floor(state.layout.canvas.height * state.scale)
+      )
+    })
   }
 
   /** Drops a file on a slot, as a drag from the desktop would. Works on a filled slot, which has no file input. */
   async dropFile(label: SlotLabel, file: { name: string; mimeType: string; text: string }) {
-    const dataTransfer = await this.page.evaluateHandle(({ name, mimeType, text }) => {
-      const transfer = new DataTransfer()
-      transfer.items.add(new File([text], name, { type: mimeType }))
-      return transfer
-    }, file)
-    await this.slot(label).dispatchEvent('drop', { dataTransfer })
-    await dataTransfer.dispose()
+    await this.slot(label).drop({ files: { name: file.name, mimeType: file.mimeType, buffer: Buffer.from(file.text) } })
   }
 
   /** Presses a slot's background (not one of its buttons), which makes it the paste target. */
@@ -138,24 +150,32 @@ export class ComparePage {
     return { width: box?.width ?? 0, height: box?.height ?? 0 }
   }
 
-  /** Presses at `from`, moves to `to` in steps, and releases: a draw, a move or a resize. */
+  /** A canvas point as an offset inside the canvas element, for a locator action's `position`. */
+  private async offset(point: CanvasPoint): Promise<CanvasPoint> {
+    const { scale } = await this.state()
+    return { x: point.x * scale, y: point.y * scale }
+  }
+
+  /**
+   * Presses at `from`, moves to `to` in steps, and releases: a draw, a move or a resize.
+   * The pointer gets to `from` through a locator action, which waits until the canvas is
+   * visible, has stopped moving and would receive the press. The rest has to be raw mouse
+   * calls (the release can be anywhere), and those wait for nothing.
+   */
   async drag(from: CanvasPoint, to: CanvasPoint) {
-    const start = await this.toScreen(from)
+    await this.canvas.hover({ position: await this.offset(from) })
     const end = await this.toScreen(to)
-    await this.page.mouse.move(start.x, start.y)
     await this.page.mouse.down()
     await this.page.mouse.move(end.x, end.y, { steps: 8 })
     await this.page.mouse.up()
   }
 
   async clickCanvas(point: CanvasPoint) {
-    const at = await this.toScreen(point)
-    await this.page.mouse.click(at.x, at.y)
+    await this.canvas.click({ position: await this.offset(point) })
   }
 
   async doubleClickCanvas(point: CanvasPoint) {
-    const at = await this.toScreen(point)
-    await this.page.mouse.dblclick(at.x, at.y)
+    await this.canvas.dblclick({ position: await this.offset(point) })
   }
 
   /** Moves the pointer away from the canvas and the slots, so nothing is hovered. */
@@ -164,6 +184,7 @@ export class ComparePage {
   }
 
   // --- keyboard ---
+  // Undo, redo and paste are window shortcuts, so they use the page's keyboard.
 
   async undo() {
     await this.page.keyboard.press('ControlOrMeta+Z')
@@ -173,11 +194,20 @@ export class ComparePage {
     await this.page.keyboard.press('ControlOrMeta+Shift+Z')
   }
 
+  /**
+   * A shortcut the app hears on the window (Delete, Escape, paste): there's no element to
+   * send it to, so it goes to whatever has focus.
+   */
   async press(key: string) {
     await this.page.keyboard.press(key)
   }
 
-  async type(text: string) {
-    await this.page.keyboard.type(text)
+  /** Types into the open text editor, key by key, after what's already there. */
+  async typeText(text: string) {
+    await this.textEditor.pressSequentially(text)
+  }
+
+  async finishText() {
+    await this.textEditor.press('Enter')
   }
 }

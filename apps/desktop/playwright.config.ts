@@ -13,6 +13,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
+  // A test that passes only on a retry is a bug to fix, not a pass.
+  failOnFlakyTests: isCI,
+  // One worker in CI, as Playwright recommends there: each test gets the whole runner.
+  workers: isCI ? 1 : undefined,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,

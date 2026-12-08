@@ -15,9 +15,9 @@ test.describe('getting screenshots in', () => {
     await compare.paste()
 
     await expect(compare.slotPreview('Actual')).toBeVisible()
-    const state = await compare.state()
-    expect(state.slots.A).toMatchObject({ width: pair.expected.width, height: pair.expected.height })
-    expect(state.slots.B).toMatchObject({ width: pair.expected.width, height: pair.expected.height })
+    await compare.canvasSettled()
+    const size = { width: pair.expected.width, height: pair.expected.height }
+    await expect.poll(async () => (await compare.state()).slots).toMatchObject({ A: size, B: size })
     await expect(compare.canvas).toBeVisible()
   })
 
@@ -26,6 +26,9 @@ test.describe('getting screenshots in', () => {
     await compare.copyToClipboard(pair.actual)
 
     await compare.paste()
+    // Both slots are full and neither was pressed, so the paste goes nowhere. There's nothing
+    // to wait for, so make a round trip to the page before reading.
+    await compare.press('Shift')
     expect(slotNames(await compare.state())).toEqual({ A: pair.expected.name, B: pair.actual.name })
 
     await compare.pressSlot('Expected')
@@ -54,7 +57,7 @@ test.describe('getting screenshots in', () => {
 
     await expect(compare.slotError('Actual')).toHaveText('That file is not an image.')
     await expect(compare.slotPreview('Actual')).toBeVisible()
-    expect((await compare.state()).slots.B?.name).toBe(pair.actual.name)
+    await expect.poll(async () => (await compare.state()).slots.B?.name).toBe(pair.actual.name)
   })
 
   test('says so when a file has no size, and keeps the slot empty', async ({ compare }) => {
@@ -65,6 +68,6 @@ test.describe('getting screenshots in', () => {
     })
 
     await expect(compare.slotError('Expected')).toHaveText('Could not load that file as an image.')
-    expect((await compare.state()).slots.A).toBeNull()
+    await expect.poll(async () => (await compare.state()).slots.A).toBeNull()
   })
 })

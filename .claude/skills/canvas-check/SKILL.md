@@ -3,7 +3,11 @@ name: canvas-check
 description: Check a Compare canvas change in a real browser through the project's Playwright MCP server - load the sample images, read the Stage geometry, drive the canvas with mouse and keyboard, and verify by Konva scene-graph numbers as well as screenshots. Use after any change to the canvas, annotations, tools, text editing, undo/redo, or the toolbar, once the dev server is running (kit-dev:run-locally), and before handing the change to the owner to look at.
 ---
 
-This is `kit-browser:browser-check` for the Compare canvas. That skill has the general rules
+This is `kit-browser:browser-check` for the Compare canvas: a check **by hand**, for looking at a
+change. Behavior that should stay checked belongs in a Playwright spec (`canvas-e2e`), which
+reads the app's test state, not Konva's nodes as this skill does.
+
+`kit-browser:browser-check` has the general rules
 (read every screenshot, MCP quirks). The facts it relies on (fixtures, geometry, tool
 quirks) are in `.claude/project-profile.md` → **Browser**, and the canvas rules being
 checked are in `canvas-conventions`. Written at Phase 1 step 6 from the checks of steps 5(c)

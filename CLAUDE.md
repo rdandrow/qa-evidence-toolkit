@@ -23,6 +23,12 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
 - `canvas-check` (local): verify a canvas, annotation, or toolbar change in the browser by
   Konva numbers and screenshots (the Compare version of `browser-check`).
+- `canvas-e2e` (local): before adding or changing a Playwright spec, the page object, e2e helpers,
+  or `store/testState.ts` (driving the canvas by coordinates, reading the test state, clipboard,
+  samples, proving a spec can fail). Load `kit-testing:playwright-e2e` first.
+- `e2e-review` (local): after `/code-review`, on any branch that touches `apps/desktop/e2e`, the
+  Playwright config, or what specs rely on. It audits what `/code-review` and `review-tests`
+  don't: races, weak locators, specs that can't fail, flows with no spec.
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
   their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,

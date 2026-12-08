@@ -7,7 +7,7 @@ test.describe('opening Compare', () => {
     await expect(compare.slot('Expected')).toBeVisible()
     await expect(compare.slot('Actual')).toBeVisible()
     await expect(compare.canvas).toHaveCount(0)
-    expect(await compare.state()).toMatchObject({ slots: { A: null, B: null }, layout: null, annotations: [] })
+    await expect.poll(() => compare.state()).toMatchObject({ slots: { A: null, B: null }, layout: null, annotations: [] })
   })
 
   test('shows two screenshots side by side, scaled to fit the window', async ({ compare, page }) => {

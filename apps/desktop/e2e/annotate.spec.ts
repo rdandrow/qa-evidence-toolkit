@@ -12,8 +12,8 @@ test.describe('annotating the comparison', () => {
 
     await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
 
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
     const state = await compare.state()
-    expect(state.annotations).toHaveLength(1)
     const [rect] = shapes(state, 'rect')
     // A canvas point lands within one screen pixel of the request.
     expect(Math.abs(rect.x - 100)).toBeLessThanOrEqual(screenPixels(state))
@@ -26,11 +26,12 @@ test.describe('annotating the comparison', () => {
   test('moves a shape by dragging it, with any tool', async ({ compare }) => {
     await compare.selectTool('Rectangle')
     await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
     const before = (await compare.state()).annotations[0]
 
     await compare.drag({ x: 200, y: 190 }, { x: 500, y: 290 })
 
-    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+    await expect.poll(async () => (await compare.state()).annotations[0].x).not.toBe(before.x)
     const state = await compare.state()
     const [after] = state.annotations
     expect(Math.abs(after.x - before.x - 300)).toBeLessThanOrEqual(screenPixels(state, 2))
@@ -40,6 +41,7 @@ test.describe('annotating the comparison', () => {
   test('resizes the selected shape from a corner handle', async ({ compare }) => {
     await compare.selectTool('Rectangle')
     await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
     const [before] = shapes(await compare.state(), 'rect')
 
     await compare.drag(
@@ -47,6 +49,7 @@ test.describe('annotating the comparison', () => {
       { x: before.x + before.width + 150, y: before.y + before.height + 90 },
     )
 
+    await expect.poll(async () => shapes(await compare.state(), 'rect')[0].width).not.toBe(before.width)
     const state = await compare.state()
     const [after] = shapes(state, 'rect')
     expect(state.annotations).toHaveLength(1)
@@ -61,17 +64,17 @@ test.describe('annotating the comparison', () => {
     await compare.clickCanvas({ x: 200, y: 200 })
     await expect(compare.textEditor).toBeFocused()
 
-    await compare.type('Button moved')
-    await compare.press('Enter')
+    await compare.typeText('Button moved')
+    await compare.finishText()
 
     await expect(compare.textEditor).toHaveCount(0)
+    await expect.poll(async () => shapes(await compare.state(), 'text').map((a) => a.text)).toEqual(['Button moved'])
     const [text] = shapes(await compare.state(), 'text')
-    expect(text.text).toBe('Button moved')
 
     await compare.doubleClickCanvas({ x: text.x + text.fontSize, y: text.y + text.fontSize / 2 })
     await expect(compare.textEditor).toHaveValue('Button moved')
-    await compare.type(' right')
-    await compare.press('Enter')
+    await compare.typeText(' right')
+    await compare.finishText()
 
     await expect
       .poll(async () => shapes(await compare.state(), 'text').map((a) => a.text))
@@ -83,8 +86,8 @@ test.describe('annotating the comparison', () => {
     await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
     await compare.selectTool('Arrow')
     await compare.drag({ x: 1000, y: 100 }, { x: 1200, y: 300 })
+    await expect.poll(async () => (await compare.state()).annotations.map((a) => a.kind)).toEqual(['ellipse', 'arrow'])
     const drawn = (await compare.state()).annotations
-    expect(drawn.map((a) => a.kind)).toEqual(['ellipse', 'arrow'])
 
     await compare.undo()
     await expect.poll(async () => (await compare.state()).annotations).toEqual([drawn[0]])
@@ -94,7 +97,7 @@ test.describe('annotating the comparison', () => {
     await compare.redo()
     await compare.redoButton.click()
     await expect.poll(async () => (await compare.state()).annotations).toEqual(drawn)
-    expect(await compare.state()).toMatchObject({ undoSteps: 2, redoSteps: 0 })
+    await expect.poll(() => compare.state()).toMatchObject({ undoSteps: 2, redoSteps: 0 })
   })
 
   test('removes the selected shape with Delete', async ({ compare }) => {
@@ -116,8 +119,8 @@ test.describe('annotations and the layout', () => {
     const { layout } = await compare.state()
     const onActual = { x: layout!.b.x + layout!.b.width * 0.25, y: layout!.b.y + layout!.b.height * 0.25 }
     await compare.drag(onActual, { x: onActual.x + layout!.b.width * 0.2, y: onActual.y + layout!.b.height * 0.2 })
+    await expect.poll(async () => (await compare.state()).undoSteps).toBe(1)
     const before = await compare.state()
-    expect(before.undoSteps).toBe(1)
 
     await compare.chooseMode('Match width')
 
