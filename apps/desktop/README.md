@@ -8,6 +8,8 @@ same size, annotate the differences, and export a single side-by-side PNG for a 
 - Vite + React + TypeScript
 - Tailwind CSS
 - Konva / react-konva for the canvas and annotations
+- Zustand for state
+- Vitest + Testing Library for tests, oxlint for linting
 
 ## Development
 

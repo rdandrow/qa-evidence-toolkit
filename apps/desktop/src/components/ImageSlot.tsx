@@ -1,8 +1,9 @@
-import { useRef, useState, type ChangeEvent, type DragEvent, type ClipboardEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
-import { getImageFileFromClipboard } from '../lib/clipboard'
+import { useSlotPaste } from '../lib/useSlotPaste'
+import { useActiveSlotStore } from '../store/activeSlot'
 
 interface ImageSlotProps {
   slot: SlotId
@@ -14,22 +15,49 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   const setSlotImage = useImageSlotsStore((state) => state.setSlotImage)
   const clearSlot = useImageSlotsStore((state) => state.clearSlot)
   const [error, setError] = useState<string | null>(null)
+  const isActive = useActiveSlotStore((state) => state.active === slot)
+  const setActive = useActiveSlotStore((state) => state.setActive)
+  const setLoading = useActiveSlotStore((state) => state.setLoading)
   const inputRef = useRef<HTMLInputElement>(null)
+  const zoneRef = useRef<HTMLDivElement>(null)
+  const headingId = useId()
+  // Counts attempts (and clears), so a load that finishes after a newer one is ignored.
+  const latestAttempt = useRef(0)
+
+  /** Drops any load still on the way: its result is ignored, and the slot counts as free again. */
+  function abandonLoad() {
+    latestAttempt.current += 1
+    setLoading(slot, false)
+  }
+
+  function reject(message: string) {
+    abandonLoad()
+    setError(message)
+  }
 
   async function acceptFile(file: File | null) {
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      setError('That file is not an image.')
+      reject('That file is not an image.')
       return
     }
 
+    const attempt = ++latestAttempt.current
+    setError(null)
+    setLoading(slot, true)
     try {
       const loaded = await loadImageFile(file)
-      setError(null)
-      setSlotImage(slot, loaded)
+      if (attempt === latestAttempt.current) {
+        setSlotImage(slot, loaded)
+        // This slot has had its turn: the next paste goes to the next empty slot, not over this
+        // one. A failed load leaves it active, so a retry lands here.
+        if (useActiveSlotStore.getState().active === slot) setActive(null)
+      }
     } catch {
-      setError('Could not load that file as an image.')
+      if (attempt === latestAttempt.current) setError('Could not load that file as an image.')
+    } finally {
+      if (attempt === latestAttempt.current) setLoading(slot, false)
     }
   }
 
@@ -39,7 +67,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
 
     const imageFile = getImageFileFromDataTransfer(event.dataTransfer)
     if (!imageFile) {
-      setError('That file is not an image.')
+      reject('That file is not an image.')
       return
     }
 
@@ -50,9 +78,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
     event.preventDefault()
   }
 
-  function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
-    void acceptFile(getImageFileFromClipboard(event.nativeEvent))
-  }
+  useSlotPaste(slot, zoneRef, (file) => void acceptFile(file))
 
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
     void acceptFile(event.target.files?.[0] ?? null)
@@ -60,6 +86,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   }
 
   function handleClear() {
+    abandonLoad()
     clearSlot(slot)
     setError(null)
   }
@@ -67,21 +94,26 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   return (
     <div
       data-testid={`slot-${slot}-dropzone`}
-      tabIndex={0}
+      role="group"
+      aria-labelledby={headingId}
+      ref={zoneRef}
+      data-active={isActive || undefined}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
-      onPaste={handlePaste}
-      className="flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center focus:outline-none focus:ring-2 focus:ring-blue-400"
+      onPointerDown={() => setActive(slot)}
+      className={`flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center ${isActive ? 'ring-2 ring-blue-400' : ''}`}
     >
-      <h2 className="mb-2 text-sm font-medium text-neutral-700">{label}</h2>
+      <h2 id={headingId} className="mb-2 text-sm font-medium text-neutral-700">
+        {label}
+      </h2>
       {image ? (
-        <div className="flex h-full w-full flex-col items-center gap-2 overflow-hidden">
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-hidden">
           <img
             src={image.dataUrl}
             alt={`${label} screenshot`}
-            className="max-h-40 max-w-full object-contain"
+            className="min-h-0 max-w-full flex-1 object-contain"
           />
-          <p className="truncate text-xs text-neutral-500">{image.name}</p>
+          <p className="max-w-full truncate text-xs text-neutral-500">{image.name}</p>
           <button type="button" onClick={handleClear} className="text-xs text-blue-600 underline">
             Clear
           </button>
@@ -104,8 +136,12 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
             className="sr-only"
             onChange={handleFileInputChange}
           />
-          {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
         </>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-red-600">
+          {error}
+        </p>
       )}
     </div>
   )

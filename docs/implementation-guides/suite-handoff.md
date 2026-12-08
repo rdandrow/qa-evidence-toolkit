@@ -1,6 +1,6 @@
 # QA Evidence Kit: Suite Scoping and Implementation Handoff
 
-**Scoping and handoff** | Suite name: **QA Evidence Toolkit** | Repo: `rdandrow/qa-evidence-toolkit` (public; renamed from `rdandrow/splitshot`) | Platform: macOS first | Audience: coding agents (Claude Code in VS Code or a terminal) and the project owner | Last updated: November 29, 2026
+**Scoping and handoff** | Suite name: **QA Evidence Toolkit** | Repo: `rdandrow/qa-evidence-toolkit` (public; renamed from `rdandrow/splitshot`) | Platform: macOS first | Audience: coding agents (Claude Code in VS Code or a terminal) and the project owner | Last updated: December 7, 2026
 
 ## Start here (for an agent with no prior context)
 
@@ -10,7 +10,7 @@
 2. **Report:** turn the annotated image plus logs and environment details into a clean, redacted, Jira-ready bug report.
 3. **Triage:** read CI test results, find flaky tests, cluster failures by cause, and feed a prefilled bug draft back into Report.
 
-**Current status:** Compare's first three build steps (scaffold, image intake, resize and layout) and all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) are done. Phase 1 step 5 (annotations) is next. Section 5 describes exactly what exists, and section 10 marks progress. Everything else in this document is not built yet.
+**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, and undo and redo (Phase 1 steps 5 and 6). Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
 
 **Working principles**
 
@@ -68,32 +68,39 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | AI provider | Claude API by default behind a provider interface; confirm current model names in the Anthropic docs |
 | When to start the Electron shell | After annotations and export work in the browser |
 | Publishing to npm | No |
+| Where the Electron shell lives | Inside `apps/desktop` (section 6 and that package's README). Section 5.4 and the Compare spec once said a separate package; settle it before step 9 |
+| When the AI layer (section 9) is built | After Phase 4, as its own step. No numbered step builds it today, so v1 ships without it unless the owner schedules one |
+| Secrets visible in screenshots | The redaction engine is text-only. Default: say so in the UI and docs, and leave a redact-box annotation tool for after the MVP |
+| The app's look and feel | Decide before the UI polish pass in section 10: a reference app or two, light only or light and dark, and whether tools get icons. Until then the UI stays plain and functional |
+| Scheduled mutation testing | None: mutations are run by hand in review (`kit-testing:review-tests`). Option: a weekly job over `src/lib`, `src/store` and `packages/core`; check that the tool supports the installed Vitest first |
+| A coverage threshold in CI | None: coverage stays a guide. Option: a floor on `src/lib`, `src/store` and `packages/core` only, where the rule is already "fully unit tested" |
+| How Triage's cluster data fits `Finding` | Decide before step 12: a schema version 2 with an optional source block (signature, representative error, affected tests), or carry it in `notes` and attachments |
 
 ## 5. Current state of the repo
 
-Snapshot of `main` as of November 29, 2026, including PR #6 (kit adoption and these guides), #7 (the MIT license), and the CI hardening that followed (token, Dependabot, and the `main` ruleset). Check for newer commits before relying on it.
+Snapshot of `main` as of December 7, 2026, after Phase 1 step 6 (#21) and the pre-step-7 hardening that followed the audit. Check for newer commits before relying on it.
 
 ### 5.1 What exists
 
-- **Monorepo (Phase 0 step 1, #3):** npm workspaces (`apps/*`, `packages/*`). The app lives in `apps/desktop` (`@qa-evidence-toolkit/desktop`), moved with `git mv` so history is intact. At the root: `tsconfig.base.json` with project references, one `.oxlintrc.json`, and a `vitest.config.ts` that lists every workspace as a Vitest project. `packages/` doesn't exist yet.
-- **CI (Phase 0 step 2, #4):** `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It fails first if any PDF is tracked ("No stray documents tracked", added in #6), then runs install, lint, typecheck, test with coverage (uploaded as an artifact, a guide and not a gate), and build. Actions are pinned to commit SHAs, and checkout doesn't persist the token. A ruleset on `main` requires a pull request and the `Lint, typecheck, test, build` check, with the branch up to date. Dependabot runs monthly.
+- **Monorepo (Phase 0 step 1, #3):** npm workspaces (`apps/*`, `packages/*`). The app lives in `apps/desktop` (`@qa-evidence-toolkit/desktop`), moved with `git mv` so history is intact. At the root: `tsconfig.base.json` with project references, one `.oxlintrc.json`, and a `vitest.config.ts` that lists every workspace as a Vitest project.
+- **CI (Phase 0 step 2, #4):** `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It fails first if any PDF is tracked ("No stray documents tracked", added in #6), then runs install, lint, typecheck, test with coverage (uploaded as an artifact, a guide and not a gate), build, and a check that `@qa-evidence-toolkit/core` loads in plain Node. Actions are pinned to commit SHAs, and checkout doesn't persist the token. A ruleset on `main` requires a pull request and the `Lint, typecheck, test, build` check, with the branch up to date. Dependabot runs monthly.
 - **Scaffold and tooling:** Vite 8, React 19, TypeScript 7, Tailwind CSS v4 (via `@tailwindcss/vite`), Konva 10 with `react-konva`, Zustand 5, Vitest 5 with Testing Library and jsdom, `@vitest/coverage-v8`, and oxlint.
-- **Image intake (#1):** two image slots (labeled Expected and Actual) accepting clipboard paste, drag-and-drop, and file selection, with helper logic in `apps/desktop/src/lib` (`clipboard`, `dragDrop`, `image`, `useHtmlImage`).
+- **Image intake (#1):** two image slots (labeled Expected and Actual) accepting clipboard paste, drag-and-drop, and file selection, with helper logic in `apps/desktop/src/lib` (`clipboard`, `dragDrop`, `image`, `useHtmlImage`). Intake rejects a file that isn't an image, can't be decoded, or decodes with a zero width or height (an SVG that declares `width="0"`), and the slot shows the reason whether or not it already holds an image. A paste works anywhere on the page (owner's choice, 2026-12-07): it goes to the active slot, the one the user last pressed (shown with a ring), replacing its image, or else to the first empty slot, preferring one with no image on the way (if the only empty slot is still loading, the newer paste replaces the one on the way). A slot stops being active once an image loads into it by any route, when something outside it is pressed or focused, or on Escape, so two pastes in a row fill Expected and then Actual. A failed load leaves it active, so a retry lands in the same slot. When every slot is full and none is active, a paste does nothing. Keyboard focus doesn't make a slot active: from the keyboard, Clear a slot and paste. The logic is `pasteTarget` and `useSlotPaste` in `src/lib`, with the `activeSlot` store.
 - **Resize and layout (#2):** a pure `computeLayout` function (`apps/desktop/src/lib/layout.ts`) with four normalization modes (match height, match width, fit with letterboxing, stretch), an optional `gap` parameter (default 4 px, with no UI control yet), and unit tests. A `ComparisonView` has a normalization selector and a thin `ComparisonCanvas` wrapper that renders the result in Konva.
-- **State:** Zustand stores `imageSlots`, `layoutMode` and `annotations` in `apps/desktop/src/store`, kept plain and serializable.
+- **State:** one Zustand store per concern in `apps/desktop/src/store`, kept plain and serializable: `imageSlots`, `layoutMode`, `annotations`, `annotationTool` (the tool and style), `canvasView` (the display scale), `textEditor`, `annotationHistory` and `activeSlot` (the paste target). `annotationLayoutSync` keeps annotations on their images as the layout changes.
 - **Annotation model (Phase 1 step 5a):** `apps/desktop/src/lib/annotations.ts` defines six annotation kinds (rectangle, ellipse, arrow, freehand, text, numbered marker) as plain data in composite-canvas coordinates, with pure create, move and resize (`transformAnnotation`, matching Konva's Transformer output) functions. The `annotations` store holds the list and the selection.
-- **Annotation tools (Phase 1 step 5b):** an `AnnotationLayer` on the Konva stage and an `AnnotationToolbar`. Rectangle, ellipse, arrow, freehand and numbered-marker tools draw with live preview. Shapes are selected by clicking them with any tool (as in macOS Preview), then moved, resized (Transformer) or deleted (toolbar, Delete or Backspace). The canvas is displayed scaled to fit the page while staying at native resolution. Annotations follow their image when an image is replaced or cleared, or the normalization mode changes. The rules are in `.claude/skills/canvas-conventions`.
+- **Annotation tools (Phase 1 step 5b):** an `AnnotationLayer` on the Konva stage and an `AnnotationToolbar`. Rectangle, ellipse, arrow and freehand tools draw with a live preview; a numbered marker is placed with a click. Shapes are selected by clicking them with any tool (as in macOS Preview), then moved, resized (Transformer) or deleted (toolbar, Delete or Backspace). The canvas is displayed scaled to fit the page while staying at native resolution. Annotations follow their image when an image is replaced or cleared, or the normalization mode changes. The rules are in `.claude/skills/canvas-conventions`.
 - **Text tool (Phase 1 step 5c):** click to place text and type it in place (an HTML textarea laid over the Stage, matched to the display scale), double-click text to edit it, Enter to commit, Escape to cancel. The editing session is the `textEditor` store. A hint under the editor names the keys (step 6).
 - **Undo and redo (Phase 1 step 6):** the `annotationHistory` store records every change to the annotation list (selection isn't a step, 100 steps kept), through ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y elsewhere) and toolbar buttons. Layout changes aren't steps: saved steps are re-placed on the new layout. A "?" button (or the ? key) opens a panel listing every canvas shortcut.
 - **Core (Phase 0 step 3):** `packages/core` (`@qa-evidence-toolkit/core`) holds the shared evidence model: a versioned `Finding` type (`schemaVersion: 1`) and `validateFinding`, which returns every problem with a path. It's source-only (no build step), environment-neutral (no DOM or Node globals), and has its own Vitest project. The desktop app imports it by workspace name, through `toScreenshotAttachment` in `apps/desktop/src/lib/finding.ts`.
-- **Tests:** unit and component tests next to the code, written test-first (389 tests as of step 6: 352 desktop and 37 core).
-- **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. One local skill remains: `vite-conventions`, for Vite changes. These guides live in `docs/implementation-guides/`.
+- **Tests:** unit and component tests next to the code, written test-first. Run `npm test` for the current count.
+- **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. Three local skills hold what's specific to this repo: `vite-conventions` (Vite changes), `canvas-conventions` (the canvas and annotation rules) and `canvas-check` (checking a canvas change in the browser). These guides live in `docs/implementation-guides/`.
 - **License (#7):** MIT, in `LICENSE` at the root, with `"license": "MIT"` in each workspace `package.json`.
 - **Workflow:** feature (`feature/…`) and tooling (`chore/…`) branches, merged by pull request with merge commits.
 
 ### 5.2 What does not exist yet
 
-PNG export and copy to clipboard, editable labels, the Electron shell, Playwright end-to-end tests, project save and load, and `packages/triage`.
+PNG export and copy to clipboard, editable labels (today's labels are fixed HTML headings, not on the canvas), a builder for the Compare finding stub (only `toScreenshotAttachment` exists, and nothing calls it yet), multi-image comparison, Playwright end-to-end tests, the Electron shell, project save and load, the redaction engine, exporters, the Report UI, the AI provider interface, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -110,7 +117,7 @@ PNG export and copy to clipboard, editable labels, the Electron shell, Playwrigh
 | --- | --- |
 | ESLint | oxlint |
 | Playwright from the start | Not added yet; planned in section 11 |
-| Standalone Electron app | Electron to be added later as a separate package inside the monorepo |
+| Standalone Electron app | Electron to be added later inside the monorepo. Default: in `apps/desktop` (section 6); see the open decision in section 4 |
 | Splitshot as the whole product | Splitshot is now the Compare module of a three-part suite |
 
 **Keep or rebuild (decided: kept):** the repo was kept and converted in place, then renamed to `qa-evidence-toolkit`. GitHub redirects the old `splitshot` name. That preserved the test-first layout logic, the commit and pull request history that shows the TDD workflow, and the conventions in `CLAUDE.md`.
@@ -158,9 +165,22 @@ Functional scope carried over from the original Splitshot plan:
   - Show the canvas as soon as one image is loaded, with an empty panel for each missing image, so markup can start before every capture is in. Today nothing is drawn until both images exist, a simplification from the first build steps.
   - Mixed sizes are the normal case here (a phone screenshot beside a desktop-width mock), so test the layout modes with extreme aspect ratios (see the Compare spec's risks).
   - Open question for the owner: pair-based features (diff mode, the overlay slider) need a rule for which two images they compare, such as a chosen baseline against each of the others.
+- **What export needs first (from the 2026-12-07 audit).** None of this exists yet, and step 7 builds it:
+  - Labels drawn on the canvas, with space for them in `computeLayout`. Hold them as a list (one per image), not a fixed pair, so multi-image doesn't redo them.
+  - A whole-pixel canvas. Match height and match width give fractional sizes (a 1170×2532 phone screenshot beside a 1440×900 one gives a width of 1859.88), and core requires integer image sizes. Round in `computeLayout`.
+  - A way to reach the Konva Stage from outside `ComparisonCanvas`, where the only ref is local today.
+  - An export that leaves out what isn't part of the image: the Transformer's handles and an in-progress draft are on the annotation layer, and the grey background shows in the gap and letterbox areas (decide its export color). An open text edit is committed first, because text being edited is hidden on the Stage.
+  - Export at exactly the layout's canvas size, not the on-screen size. Scaling the displayed Stage back up isn't enough: its size is floored for display, so the result can be a pixel short (the sample pair gives 1804×559 instead of 1804×560). Export from a Stage at scale 1 or pass the width and height, and assert the PNG's size equals the layout's canvas.
+  - One font, set explicitly, for everything drawn. Text sets Arial; marker numerals set nothing and get Konva's default, which is also Arial. The risk for pixel checks is the runner: a Linux CI image may not have Arial and will substitute another font, so bundle a font or run those checks where the font is known to exist.
+- **Robustness for v1 (from the audit):**
+  - Decide a size limit for intake, or prove large retina captures work. Images are held as base64 data URLs with no limit, and the data URL is compared as a string on each layout change.
+  - Guard drops outside a slot. Nothing handles a file dropped elsewhere on the page, so the browser navigates to it and the work is lost.
+  - Accessibility basics: the shortcuts dialog never takes focus, canvas shortcuts stay live while it's open, and the canvas has no keyboard path. Fix the first two; record the last as a known limit. (Done on 2026-12-07: the drop zone is a named group and no longer a tab stop, and slot errors are announced.)
+  - A version on the saved shape (annotations, labels, layout mode, gap) before project save and load, so files can be migrated.
+  - Before Electron: `index.html` uses root-absolute URLs and Vite's `base` is unset, which breaks under `file://`. Set a relative `base` or serve from a custom protocol.
 - **Post-MVP:** pixel diff mode with `pixelmatch`, an overlay slider, metadata stamping, project save and load, and a global capture hotkey (macOS requires the user to grant Screen Recording permission on first use, so plan a first-run prompt).
 
-*Done when:* a user can paste two screenshots, annotate them, undo changes, and export or copy a PNG that matches what is on screen, in both the browser and the Electron app.
+*Done when:* a user can paste two or more screenshots, annotate them, undo changes, and export or copy a PNG that matches what is on screen, including labels, in both the browser and the Electron app.
 
 ### 7.2 Report builder
 
@@ -174,9 +194,18 @@ Functional scope carried over from the original Splitshot plan:
 - **Redaction preview:** show what will be redacted, let the user accept or override each item, and never export unredacted text by accident.
 - Environment details can be filled from the machine automatically and edited.
 
+**What the core model needs for this (from the 2026-12-07 audit):**
+
+- `Finding` has no summary field, though the output above has one. Add it or derive it from the title.
+- `RedactionRecord` holds a rule id and a count. The preview needs each match (where, what, which rule, accepted or overridden), so the engine returns that list and the record stays the saved summary.
+- Image attachments must be data URLs today. Exporting attachments as separate files needs an exporter that writes them out and references them by name.
+- `validateFinding` returns a copy without unknown keys, so a new field must be added to the model before anything relies on it.
+- Text redaction can't see a secret inside a screenshot. Say so next to the redaction preview (see the open decision in section 4).
+- HAR files are large and full of cookies and tokens. Define which fields are kept before redaction runs.
+
 **Later:** optional AI drafting (section 9), saved templates per team, and direct Jira or GitHub push.
 
-*Done when:* a user can go from an annotated comparison to a pasted, redacted Jira-ready report in under a minute, and the output matches the saved template tests.
+*Done when:* a Playwright test goes from an annotated comparison to an exported report without leaving the app, no known secret from the sample set appears in any exported file, and the output matches the saved template tests. (The goal for a person is under a minute; the test is what's checked.)
 
 ### 7.3 Flaky test triage
 
@@ -195,11 +224,20 @@ Functional scope carried over from the original Splitshot plan:
 - **Dashboard:** a self-contained HTML report, plus an optional local server for browsing history.
 - **Link back:** from a failure cluster, produce a finding stub with the signature, representative error, affected tests, and trace link, which Report can open as a prefilled draft.
 
+**To settle before building (from the 2026-12-07 audit):**
+
+- JUnit XML carries no commit or run id, and the flaky definition needs both. `ingest` takes them as options, with defaults read from the CI environment.
+- Give the signature algorithm a version and store it with each signature, so a change to the normalization doesn't silently split old clusters from new ones.
+- `Finding` has no field for the signature, representative error, or affected tests, and `validateFinding` drops unknown keys (see the open decision in section 4).
+- A trace link must be an http(s) URL today, so a local trace file can't be attached. Allow a file reference or decide that local runs link nothing.
+- Check whether Node's built-in SQLite module is stable in the Node version in `.nvmrc` before adding a native dependency.
+- A new package needs a line in the root `tsconfig.json` references and its own Node types (core's tsconfig has neither DOM nor Node types), and the plain-Node import check names only core. Follow `kit-dev:add-package`.
+
 *Done when:* feeding the sanitized sample result files through the CLI produces correct flake rates and clusters (verified by tests against known answers), and a cluster can be turned into a prefilled bug draft.
 
 ## 8. Shared core
 
-**Evidence model (sketch):** a `Finding` holding an id, title, timestamps, environment, steps, expected, actual, optional severity, notes, a list of attachments (screenshot, annotated image, log, HAR, trace link), and a record of redactions applied. Plain serializable data, versioned so saved files can be migrated.
+**Evidence model (sketch):** a `Finding` holding an id, title, timestamps, environment, steps, expected, actual, optional severity, notes, a list of attachments (screenshot, annotated image, log, HAR, trace link), and a record of redactions applied. Plain serializable data, versioned so saved files can be migrated. Version 1 exists. The first change that adds a field (sections 7.2 and 7.3 list the candidates) makes it version 2 and adds a tested migration from version 1.
 
 **Redaction engine:** deterministic, configurable, and heavily tested. It detects API keys and tokens (bearer tokens, JWTs, common cloud and service key formats), cookies and authorization headers, email addresses, phone numbers, IP addresses, and URLs carrying tokens in query strings. It supports user-defined allow and deny patterns and returns both the redacted text and a list of what changed so the UI can show a preview. State plainly in the docs that redaction reduces risk but cannot guarantee that nothing sensitive remains, and that users should review output.
 
@@ -240,29 +278,63 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
      The rules are in the local `canvas-conventions` skill.
    - ✅ **5(c) done (#20):** the freehand tool, and the text tool: click to place, edit in place in an HTML textarea matched to the display scale, double-click to re-edit, Enter commits, Shift+Enter adds a line, Escape cancels.
 6. ✅ **Done.** **Undo and redo** on the serializable stores, plus a keyboard-shortcuts panel and a key hint for the text editor (owner-added). *Done when:* any annotation action can be undone and redone in tests.
-7. ⏭️ **Next.** **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. *Done when:* exported pixels match the screen in a Playwright check and the stub validates against the core model. Note from step 3's review: core requires image attachments to have a positive width and height, but intake can load an SVG with no intrinsic size as 0×0. Decide whether intake rejects such files or normalizes them before the stub is built.
-8. **Add Playwright** for the web build and write the first end-to-end tests (paste, annotate, export). *Done when:* they run in CI.
-9. **Add the Electron shell** with native dialogs and clipboard. *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes.
 
-- **Owner-added, not yet scheduled: multi-image comparison** (three or more images, such as Figma, iOS and Android; see section 7.1). It's required before Compare, and the project, count as complete. It's left unnumbered so existing step numbers and PR titles stay valid. Suggested timing: after step 7, which adds editable labels and export, both of which it builds on. Schedule it by inserting it before the step it should precede, and mark it like the numbered steps.
+   **Order changed on 2026-12-07 (audit):** step 8 now comes before step 7, because step 7's "done when" is a Playwright check. The numbers stay as they were so earlier PR titles remain valid. The order from here is 8(a), 8(b), 7(a), 7(b), 7(c), multi-image, UI polish, 9.
+
+7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. Section 7.1 lists what export needs first. Three parts, one PR each:
+   - **7(a) Editable labels on the canvas.** Labels become data (a list, one per image), are drawn on the Stage with space reserved by `computeLayout`, and can be edited. The canvas is rounded to whole pixels. *Done when:* the layout tests cover label space and whole-pixel sizes, and a Playwright check sees an edited label on the canvas.
+   - **7(b) Export and copy.** A PNG file and a clipboard copy at native size, without selection handles or drafts, with an open text edit committed first, and with one fixed font. *Done when:* exported pixels match the screen in a Playwright check, including annotations and labels, and the copied image pastes as an image.
+   - **7(c) Finding stub.** Build a whole `Finding` (id, title, timestamps, the screenshots and the annotated image) from the comparison. *Done when:* the stub validates against the core model, for every normalization mode.
+
+   Settled from step 3's review: intake rejects an image that decodes with a zero width or height, so a 0×0 attachment can't reach the stub. In Chrome that's an SVG declaring `width="0"` or `height="0"`; one with no size at all loads as 300×150.
+8. ⏭️ **Next.** **Add Playwright** for the web build and write the first end-to-end tests for what exists (load or paste two images, annotate, undo), then extend them with each part of step 7. Two parts:
+   - **8(a) Groundwork, before any spec.** Every later spec builds on these (section 11, "Testability groundwork"):
+     - a documented, test-only way to read canvas state (annotations, selection, stage size, display scale), so specs don't reach into Konva's internals or the `window.Konva` global
+     - stable handles (a role and name, or a test id) on the toolbar controls and the canvas container
+     - shared canvas helpers that turn canvas coordinates into screen coordinates and draw, drag and resize by them, written up as a local canvas e2e skill (kit candidate KC-23)
+     - the reference pairs from section 11
+
+     *Done when:* one spec loads the sample pair, draws a rectangle through the helpers, and reads it back through the test-only state.
+   - **8(b) The first specs.** Cover what jsdom can't reach: the wiring in the two Konva components (pressing, dragging and resizing a shape, double-click to edit text, the display scale), that `main.tsx` starts layout sync and history, and a real paste (grant the clipboard permission and write an image to the clipboard, instead of a synthetic event). Add an automated accessibility scan of the page, and run one smoke spec against the production build (`vite preview`), which is what Electron will load.
+
+   *Done when:* they run in CI, upload a trace when one fails, and failing one on purpose fails the check.
+9. **Add the Electron shell** with native dialogs and clipboard. Settle where it lives first (section 4), and make asset URLs relative (section 7.1). *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes on a macOS runner.
+
+- **Multi-image comparison (owner-added, required; scheduled after step 7(c) and before step 9).** Three or more images, such as Figma, iOS and Android; see section 7.1. It's left unnumbered so existing step numbers and PR titles stay valid; name its PRs "Phase 1, multi-image". What it changes, from the audit: the slot id type and store (`'A' | 'B'`), `computeLayout`'s signature and its `a` and `b` results, the placement logic that keeps annotations on their image, the canvas component, and the four places that wait for both images before drawing anything. Two parts:
+  - **(a)** Show the canvas with one image loaded and an empty panel for each missing one. This is useful on its own and removes the "both images" assumption first.
+  - **(b)** Slots, layout and placement as lists, with slots added and removed.
+
+  *Done when:* three images of mixed sizes can be compared, annotated and exported in every normalization mode, annotations stay on their image when a slot is added, removed or replaced, and the layout tests include extreme aspect ratios.
+- **UI polish for Compare (owner-added on 2026-12-07; scheduled after multi-image and before step 9).** A pass over how the app looks and feels, once its features and layout have stopped moving: restyling earlier means doing it twice, and it should land before the Electron shell and long before the screenshots and demo video in step 15. It's unnumbered for the same reason multi-image is; name its PRs "Phase 1, UI polish". The look is the owner's decision (section 4), so start from a reference and a short written direction, not from code. Scope:
+  - one set of design tokens (color, spacing, type, radius) in Tailwind's theme, used everywhere, in place of one-off classes
+  - the slots, toolbar and canvas frame: hierarchy, spacing, icons for the tools, hover, focus and disabled states, the empty state before any image is loaded
+  - feedback: loading and error states, and what happens when a paste has nowhere to go
+  - a visible keyboard focus everywhere, and text and control contrast that passes the accessibility scan
+  - light and dark themes, if the owner wants both
+  - the app's name, page title and icon
+
+  Exported images must not change: the export pixel check from step 7(b) guards that. *Done when:* the owner approves it by eye at the supported window sizes, the accessibility scan passes, and no end-to-end spec had to change its assertions (only its handles, if any moved).
+- **Before Compare counts as complete:** the robustness items in section 7.1 (a size limit or proof for large captures, the drop guard, the accessibility basics) are each done or recorded as a known limit in the README.
 
 **Phase 2: Report**
 
-10. Redaction engine in the core, test-first, with a large set of known secret samples. *Done when:* known secrets are always caught and known safe strings are not mangled.
-11. Report module UI: editable fields, Markdown preview, redaction preview, environment auto-fill, and export. *Done when:* the end-to-end flow from Compare to an exported report passes a Playwright test.
+10. Redaction engine in the core, test-first, with a large set of known secret samples. It returns the redacted text and every match (section 7.2). *Done when:* every sample in a committed set of known secrets is caught, every string in a committed set of known safe strings comes back unchanged, both sets are table-driven so adding a case is one line, and redacting twice gives the same result as once.
+11. Report module UI: editable fields, Markdown preview, redaction preview, environment auto-fill, and export, built on the design tokens from Compare's UI polish so the two modules look like one app. Make the model changes section 7.2 lists first (as `Finding` version 2, with a migration). *Done when:* the end-to-end flow from Compare to an exported report passes a Playwright test, and no exporter can be reached with unredacted text (section 11).
 
 **Phase 3: Triage**
 
-12. `packages/triage`: parsers for JUnit XML and Playwright JSON, SQLite ingest, flake detection, and signature clustering, all test-first against fixtures. *Done when:* fixtures yield exactly the expected flake rates and clusters.
-13. CLI commands, the HTML dashboard, and a GitHub Actions summary output. *Done when:* the CLI runs in this repo's own CI against sample results.
+12. `packages/triage`: parsers for JUnit XML and Playwright JSON, SQLite ingest, flake detection, and signature clustering, all test-first against fixtures. Settle the items in section 7.3 first. *Done when:* fixtures yield exactly the expected flake rates and clusters, and the package passes lint, typecheck, tests and the plain-Node import check in CI.
+13. CLI commands, the HTML dashboard, and a GitHub Actions summary output. *Done when:* the CLI runs in this repo's own CI against sample results, and against this repo's own Playwright results.
 
 **Phase 4: integration**
 
 14. Triage cluster to a prefilled Report draft; Report attaches Compare images. *Done when:* the full capture, document, diagnose demo works end to end.
 
+- **Not scheduled: the AI layer (section 9).** No step above builds the provider interface, key storage, demo mode or guardrails. v1 is complete without it. If the owner wants it, add it here as its own step (see the open decision in section 4).
+
 **Phase 5: portfolio polish**
 
-15. README with a two-minute story, screenshots or GIFs, a demo video, sample data, CI badges, and a clone-and-run command (for example `npm install && npm run app`).
+15. A last look-and-feel pass across Compare, Report and the Triage dashboard for consistency (same tokens, same states), then the README with a two-minute story, screenshots or GIFs, a demo video, sample data, CI badges, and a clone-and-run command (for example `npm install && npm run app`).
 16. A "how this was tested" write-up per module, published as case studies on the portfolio website.
 
 **Phase 6: separate, smaller repos (after the suite)**
@@ -274,9 +346,26 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 - **Unit and integration (Vitest and Testing Library):** TDD by default for everything in `src/lib`, stores, the core package, and triage. Keep the existing pattern of tests next to code.
 - **End-to-end (Playwright):** covers what jsdom cannot, including real canvas rendering and export fidelity (pixel comparisons of exported images), the paste and drag flows, and the full Compare to Report flow. Add a smoke test for the Electron app using Playwright's Electron support (confirm its current status).
+- **What only end-to-end tests can reach today (2026-12-07 audit):** `ComparisonCanvas` and `AnnotationLayer` hold behavior with no unit test: the 75% height rule and whole-pixel Stage size, turning a Konva event into a press, the window pointer-move handler, drag end and transform end writing to the store, and hiding text while it's edited. Move what's pure into `src/lib` when a step touches it, and cover the rest in Playwright (step 8). Nothing tests that `main.tsx` starts layout sync and history.
+- **Testability groundwork (step 8):** the first three are step 8(a), built before the first spec because each later spec depends on them; the last three are part of step 8(b).
+  - *Test-only canvas state (8(a)).* Browser checks today read `window.Konva.stages[0]` and Konva node internals, which a bundling change or a Konva upgrade can break. Expose a small documented reader instead, and keep it out of what users can reach in the packaged app.
+  - *Stable handles (8(a)).* The slots have test ids and a role with a name; the toolbar and canvas container need the same, so specs never depend on class names. This is also what lets the UI polish pass restyle freely.
+  - *Canvas helpers (8(a)).* Konva shapes aren't in the accessibility tree. Shared helpers convert canvas coordinates to screen coordinates and drive the mouse by them, and assert on the test-only state plus a screenshot.
+  - *Real clipboard (8(b)).* Drive paste and copy through the browser's clipboard with the permission granted, not synthetic events, so step 7(b)'s copy can be checked the same way.
+  - *Accessibility scan (8(b)).* Lint sees static markup only. A scan of the running page catches focus, naming and contrast problems, and is the check the UI polish pass must keep green.
+  - *Production-build smoke (8(b)).* One spec against `vite preview`, since the dev server and the built bundle can differ.
+- **Reference pairs:** the Compare spec asks for a small set of sample pairs. Only one exists (`apps/desktop/fixtures`). Add synthetic pairs for very different aspect ratios (a phone beside a desktop capture) and a large retina capture at step 8, and a set of three for multi-image.
+- **A test must be able to fail.** The audit found tests that passed with the code under them removed (the stretch default, `App` without its comparison view). Give a new test that passes before its code exists a mutation check, as `kit-dev:work-step` and `kit-testing:review-tests` describe.
 - **Redaction tests:** table-driven tests with known secret samples and known safe strings, plus a check that nothing unredacted reaches an exporter or the AI provider interface.
 - **Triage tests:** sanitized fixture result files with hand-computed expected flake rates and clusters.
 - **CI:** GitHub Actions on pull requests and `main`, with a macOS runner for the desktop smoke test, coverage reports uploaded as artifacts (a guide, not a hard threshold), and status badges in the README.
+- **CI checks to add, and when (2026-12-07 audit):**
+  - ✅ Done on 2026-12-07, in repo settings: Dependabot alerts and security updates are on, and so is CodeQL default setup. CodeQL isn't a required check; add it to the `main` ruleset only once it has run cleanly for a while.
+  - ✅ Done on 2026-12-07, in lint: the `jsx-a11y` and `vitest` plugins (accessibility, no focused tests, every test asserts), `no-restricted-imports` patterns that enforce "import other workspaces by name" (any relative path through `packages/` or `apps/`, or up and into another directory's `src`; a file outside `src`, such as an e2e spec, can still import its own workspace's `../src/...`; `tsc` doesn't catch these), and warnings now fail the lint.
+  - Step 8: a Playwright job, with traces uploaded on failure, including the accessibility scan and the production-build smoke spec.
+  - Step 9: a macOS job for the Electron smoke test, not required until it's stable.
+  - Step 12: the plain-Node import check for each package Node loads, not only core.
+  - Step 13: the Triage CLI on this repo's own results.
 - **Quality gates:** lint, typecheck, and tests must pass before merge; keep Konva components thin per section 5.3.
 
 ## 12. Packaging and distribution
@@ -294,6 +383,9 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 - **Canvas testing gap:** jsdom cannot render Konva, so Playwright image-based checks are essential; keep them stable (fixed viewport, fixed fonts, tolerance for anti-aliasing).
 - **Electron on macOS:** clipboard image handling, Screen Recording permission for capture hotkeys, and signing and notarization all need early verification.
 - **Tooling drift:** the repo is on very recent major versions (for example Vite 8 and TypeScript 7); confirm library compatibility before adding dependencies.
+- **Large images:** captures are held as base64 data URLs in memory with no size limit, decoded more than once, and carried by every saved project. Test with a large retina capture before export and before save and load.
+- **Screenshots can show secrets:** text redaction doesn't see inside an image. Say so wherever redaction is described.
+- **A plan that drifts from the code:** an audit found this document's own status sections stale. Update sections 5 and 10 in the PR that changes what they describe, and audit the docs against the code at the end of each phase.
 - **Data confidentiality:** never use real company screenshots, logs, or test results in fixtures, demos, or screenshots.
 
 ## 14. Out of scope for now

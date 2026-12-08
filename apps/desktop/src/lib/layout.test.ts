@@ -88,6 +88,16 @@ describe('computeLayout', () => {
       expect(result.b).toEqual({ x: 400, y: 0, width: 400, height: 400 })
       expect(result.canvas).toEqual({ width: 800, height: 400 })
     })
+
+    it('defaults the shared size to the bounding box of the two images when not given', () => {
+      const result = computeLayout({ width: 300, height: 600 }, { width: 800, height: 400 }, 'stretch', {
+        gap: 0,
+      })
+
+      expect(result.a).toEqual({ x: 0, y: 0, width: 800, height: 600 })
+      expect(result.b).toEqual({ x: 800, y: 0, width: 800, height: 600 })
+      expect(result.canvas).toEqual({ width: 1600, height: 600 })
+    })
   })
 
   describe('gap', () => {

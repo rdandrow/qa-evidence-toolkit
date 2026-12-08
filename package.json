@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "npm run dev -w @qa-evidence-toolkit/desktop",
     "build": "tsc -b && npm run build --workspaces --if-present",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -73,7 +73,11 @@ server is the whole app.
 - **E2E:** n/a, no Playwright suite yet. Rendering fidelity is checked by eye (Browser
   below).
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
-  `npm run lint` (oxlint, one `.oxlintrc.json` for the repo). There's no formatter
+  `npm run lint` (`oxlint --deny-warnings --report-unused-disable-directives`, one `.oxlintrc.json` for
+  the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
+  `no-restricted-imports` against relative imports across workspaces (a path through
+  `packages/` or `apps/`, or up and into another directory's `src`); no baseline or
+  suppressions file, and no inline suppressions). There's no formatter
   script.
 - **Generated code:** n/a
 - **Mutation testing:** manual only (`kit-testing:review-tests`).
@@ -180,7 +184,12 @@ server is the whole app.
     `.playwright-mcp/`), or give a path inside `.playwright-mcp/`.
   - The slot file inputs are visually hidden (`sr-only`) behind the "Choose file"
     button, so use `setInputFiles` on the hidden input, not a click.
-  - Clipboard paste isn't driven yet. It's covered by `ImageSlot.test.tsx`.
+  - Clipboard paste isn't driven with a real clipboard yet; a synthetic `paste` event on
+    `window` with a `DataTransfer` works (the listener is on the window). The rules are
+    covered by `ImageSlot.test.tsx`, `useSlotPaste.test.ts` and `pasteTarget.test.ts`.
+    `data-active="true"` marks a slot the user pressed, and only that: with nothing
+    pressed the target is the first empty slot, which has no attribute, and keyboard
+    focus doesn't set it.
   - The canvas cursor is set on the Stage's container, so it doesn't show in
     screenshots. `cursorFor` is unit tested.
   - Without a session restart, the same server can be driven over stdio (JSON-RPC
@@ -194,13 +203,14 @@ server is the whole app.
 ## CI
 
 - **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with one
-  job: `npm ci`, lint, typecheck, `npm run coverage`, build. It uploads the `coverage`
+  job: `npm ci`, lint, typecheck, `npm run coverage`, build, `npm run check:node-import`. It uploads the `coverage`
   artifact (14 days) even when tests fail. PR runs cancel superseded runs; each push to
   `main` gets its own group.
 - **Required checks:** `Lint, typecheck, test, build` (the job name), required by the
   `main` ruleset along with a PR, and the branch must be up to date. Renaming the job
   drops it from the ruleset, so rename both together. Checkout uses
   `persist-credentials: false`.
+- **Security scanning:** Dependabot alerts and security updates, and CodeQL default setup (no workflow file; it runs as the `CodeQL` workflow on pushes to `main`, on PRs, and on a schedule), all turned on 2026-12-07. CodeQL isn't in the `main` ruleset.
 - **Lighthouse / perf budgets:** n/a
 - **Artifacts:** `ci.yml`'s `quality` job ("Lint, typecheck, test, build") uploads `coverage` (`coverage/`, kept 14 days) whenever the test step ran, including when tests failed
 - **CI quirks:** <!-- TODO: behavior that differs from a local run (services, env, timeouts, flaky steps) and things that have bitten agents before -->

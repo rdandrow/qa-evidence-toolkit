@@ -8,5 +8,5 @@ export interface LayoutModeState {
 
 export const useLayoutModeStore = create<LayoutModeState>((set) => ({
   mode: 'match-height',
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => set((state) => (state.mode === mode ? state : { mode })),
 }))
