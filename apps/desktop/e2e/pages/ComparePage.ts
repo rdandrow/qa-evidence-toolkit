@@ -1,0 +1,206 @@
+import { readFileSync } from 'node:fs'
+import type { Locator, Page, Response } from '@playwright/test'
+import type { TestState } from '../../src/store/testState'
+import type { Sample, SamplePair } from '../data/samples'
+
+export type SlotLabel = 'Expected' | 'Actual'
+export type ToolName = 'Select' | 'Rectangle' | 'Ellipse' | 'Arrow' | 'Freehand' | 'Text' | 'Marker'
+/** A point in native canvas pixels, the coordinates annotations are stored in. */
+export interface CanvasPoint {
+  x: number
+  y: number
+}
+
+/**
+ * The Compare page. Konva shapes aren't in the accessibility tree, so the canvas is driven
+ * by coordinates (canvas px in, converted to screen px here) and read back through the
+ * app's test-only state (`state()`), never through Konva's nodes.
+ */
+export class ComparePage {
+  /** The element the Stage sits in: its top-left is canvas (0, 0). */
+  readonly canvas: Locator
+  readonly modeSelect: Locator
+  readonly tools: Locator
+  readonly textEditor: Locator
+  readonly undoButton: Locator
+  readonly redoButton: Locator
+  readonly main: Locator
+  private readonly page: Page
+
+  constructor(page: Page) {
+    this.page = page
+    this.main = page.getByRole('main')
+    this.canvas = page.getByTestId('comparison-canvas')
+    this.modeSelect = page.getByRole('combobox', { name: 'Normalization' })
+    this.tools = page.getByRole('group', { name: 'Annotation tools' })
+    this.textEditor = page.getByRole('textbox', { name: 'Annotation text' })
+    const history = page.getByRole('group', { name: 'History' })
+    this.undoButton = history.getByRole('button', { name: 'Undo' })
+    this.redoButton = history.getByRole('button', { name: 'Redo' })
+  }
+
+  async open(): Promise<Response | null> {
+    return this.page.goto('/')
+  }
+
+  /** The app's state, as plain data. Poll it: `await expect.poll(() => compare.state())`. */
+  async state(): Promise<TestState> {
+    return this.page.evaluate(() => {
+      const bridge = window.__compareTest
+      if (!bridge) throw new Error('No test bridge: this is not the e2e build (npm run build:e2e)')
+      return bridge.state()
+    })
+  }
+
+  // --- slots ---
+
+  slot(label: SlotLabel): Locator {
+    return this.page.getByRole('group', { name: label, exact: true })
+  }
+
+  slotPreview(label: SlotLabel): Locator {
+    return this.slot(label).getByRole('img')
+  }
+
+  slotError(label: SlotLabel): Locator {
+    return this.slot(label).getByRole('alert')
+  }
+
+  async chooseFile(label: SlotLabel, file: string | { name: string; mimeType: string; buffer: Buffer }) {
+    await this.page.getByLabel(`Choose file for ${label}`).setInputFiles(file)
+  }
+
+  /** Loads both images through the file inputs and waits until the canvas is laid out. */
+  async loadPair(samples: SamplePair) {
+    await this.chooseFile('Expected', samples.expected.path)
+    await this.chooseFile('Actual', samples.actual.path)
+    await this.canvasSettled()
+  }
+
+  /**
+   * Resolves once the canvas is on screen at the size the state says it has. The app
+   * publishes the display scale just after the canvas first renders, so until then
+   * `state().scale` is stale and every coordinate computed from it would be off.
+   */
+  async canvasSettled() {
+    await this.canvas.waitFor()
+    await this.canvas.waitForFunction((element) => {
+      const state = window.__compareTest?.state()
+      if (!state?.layout) return false
+      const { width, height } = element.getBoundingClientRect()
+      return (
+        width === Math.floor(state.layout.canvas.width * state.scale) &&
+        height === Math.floor(state.layout.canvas.height * state.scale)
+      )
+    })
+  }
+
+  /** Drops a file on a slot, as a drag from the desktop would. Works on a filled slot, which has no file input. */
+  async dropFile(label: SlotLabel, file: { name: string; mimeType: string; text: string }) {
+    await this.slot(label).drop({ files: { name: file.name, mimeType: file.mimeType, buffer: Buffer.from(file.text) } })
+  }
+
+  /** Presses a slot's background (not one of its buttons), which makes it the paste target. */
+  async pressSlot(label: SlotLabel) {
+    await this.slot(label).click({ position: { x: 8, y: 8 } })
+  }
+
+  /** Puts an image on the real clipboard, as a screenshot tool would. */
+  async copyToClipboard(sample: Sample) {
+    const base64 = readFileSync(sample.path).toString('base64')
+    await this.page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })])
+    }, base64)
+  }
+
+  async paste() {
+    await this.page.keyboard.press('ControlOrMeta+V')
+  }
+
+  // --- toolbar ---
+
+  tool(name: ToolName): Locator {
+    return this.tools.getByRole('button', { name, exact: true })
+  }
+
+  async selectTool(name: ToolName) {
+    await this.tool(name).click()
+  }
+
+  async chooseMode(label: string) {
+    await this.modeSelect.selectOption({ label })
+  }
+
+  // --- canvas ---
+
+  /** Where a canvas point is on screen, in viewport px. */
+  async toScreen(point: CanvasPoint): Promise<CanvasPoint> {
+    const box = await this.canvas.boundingBox()
+    if (!box) throw new Error('The canvas is not on the page: load both images first')
+    const { scale } = await this.state()
+    return { x: box.x + point.x * scale, y: box.y + point.y * scale }
+  }
+
+  /** The canvas element's size on screen, in viewport px. */
+  async canvasSizeOnScreen(): Promise<{ width: number; height: number }> {
+    const box = await this.canvas.boundingBox()
+    return { width: box?.width ?? 0, height: box?.height ?? 0 }
+  }
+
+  /** A canvas point as an offset inside the canvas element, for a locator action's `position`. */
+  private async offset(point: CanvasPoint): Promise<CanvasPoint> {
+    const { scale } = await this.state()
+    return { x: point.x * scale, y: point.y * scale }
+  }
+
+  /**
+   * Presses at `from`, moves to `to` in steps, and releases: a draw, a move or a resize.
+   * The pointer gets to `from` through a locator action, which waits until the canvas is
+   * visible, has stopped moving and would receive the press. The rest has to be raw mouse
+   * calls (the release can be anywhere), and those wait for nothing.
+   */
+  async drag(from: CanvasPoint, to: CanvasPoint) {
+    await this.canvas.hover({ position: await this.offset(from) })
+    const end = await this.toScreen(to)
+    await this.page.mouse.down()
+    await this.page.mouse.move(end.x, end.y, { steps: 8 })
+    await this.page.mouse.up()
+  }
+
+  async clickCanvas(point: CanvasPoint) {
+    await this.canvas.click({ position: await this.offset(point) })
+  }
+
+  async doubleClickCanvas(point: CanvasPoint) {
+    await this.canvas.dblclick({ position: await this.offset(point) })
+  }
+
+  // --- keyboard ---
+  // Undo, redo and paste are window shortcuts, so they use the page's keyboard.
+
+  async undo() {
+    await this.page.keyboard.press('ControlOrMeta+Z')
+  }
+
+  async redo() {
+    await this.page.keyboard.press('ControlOrMeta+Shift+Z')
+  }
+
+  /**
+   * A shortcut the app hears on the window (Delete, Escape, paste): there's no element to
+   * send it to, so it goes to whatever has focus.
+   */
+  async press(key: string) {
+    await this.page.keyboard.press(key)
+  }
+
+  /** Types into the open text editor, key by key, after what's already there. */
+  async typeText(text: string) {
+    await this.textEditor.pressSequentially(text)
+  }
+
+  async finishText() {
+    await this.textEditor.press('Enter')
+  }
+}

@@ -10,7 +10,12 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# The build the end-to-end tests run against (it carries the test-only state reader)
+dist-e2e
 coverage
+# Playwright test output (traces, screenshots, the HTML report)
+test-results
+playwright-report
 # Playwright MCP output (screenshots, snapshots, console logs)
 .playwright-mcp
 *.local

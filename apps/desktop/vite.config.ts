@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -9,5 +9,7 @@ export default defineConfig({
     name: 'desktop',
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Playwright's specs (`npm run e2e`) match Vitest's default pattern too.
+    exclude: [...configDefaults.exclude, 'e2e/**'],
   },
 })

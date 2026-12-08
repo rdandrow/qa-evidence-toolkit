@@ -23,6 +23,12 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
 - `canvas-check` (local): verify a canvas, annotation, or toolbar change in the browser by
   Konva numbers and screenshots (the Compare version of `browser-check`).
+- `canvas-e2e` (local): before adding or changing a Playwright spec, the page object, e2e helpers,
+  or `store/testState.ts` (driving the canvas by coordinates, reading the test state, clipboard,
+  samples, proving a spec can fail). Load `kit-testing:playwright-e2e` first.
+- `e2e-review` (local): after `/code-review`, on any branch that touches `apps/desktop/e2e`, the
+  Playwright config, or what specs rely on. It audits what `/code-review` and `review-tests`
+  don't: races, weak locators, specs that can't fail, flows with no spec.
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
   their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,
@@ -43,8 +49,11 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 - `packages/*` — more shared workspaces (`triage`) are added as the phase plan reaches them.
   Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative
   path.
-- `apps/desktop/fixtures/`: synthetic sample screenshots (`expected.png`, `actual.png`),
-  safe for a public repo, for browser checks and later e2e tests.
+- `apps/desktop/fixtures/`: synthetic sample screenshots, safe for a public repo, for browser
+  checks and e2e tests: the original pair (`expected.png`, `actual.png`) and the ones
+  `generate.mjs` draws (a phone beside a desktop capture, large retina captures, a set of three).
+- `apps/desktop/e2e/`: Playwright end-to-end tests (`playwright.config.ts` beside it). They run
+  against a production build and read the app through `src/store/testState.ts`.
 - Root: `.mcp.json` (the project's Playwright MCP server, for browser checks), `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
   (shared compiler options), `tsconfig.json` (project references), `.oxlintrc.json` (one lint
   config for the whole repo).
@@ -100,10 +109,15 @@ manual checks. Instead:
 - `npm run typecheck` — `tsc -b` over every project reference
 - `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
 - `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)
+- `npm run e2e` — Playwright against a production build of the desktop app, served on port 4317
+  (`npm run e2e:install` once, for the browser). Load `kit-testing:playwright-e2e` and the local
+  `canvas-e2e` skill before writing a spec, and run the local `e2e-review` skill on any branch
+  that adds or changes one
 - Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, build, and
-`npm run check:node-import` (after failing fast if a PDF is tracked) on
+`npm run check:node-import` (after failing fast if a PDF is tracked), and in a second job the
+Playwright suite (`npm run e2e`), on
 every pull request and on pushes to `main`, using the Node version in `.nvmrc`. Coverage is
 uploaded as an artifact; it's a guide, not a gate. Keep CI green: run the same commands locally
 before pushing.

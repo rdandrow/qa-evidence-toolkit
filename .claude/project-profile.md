@@ -47,7 +47,7 @@ server is the whole app.
 
 ## Test
 
-- **Baseline (all gates):** `npm run lint && npm run typecheck && npm run coverage && npm run build && npm run check:node-import`.
+- **Baseline (all gates):** `npm run lint && npm run typecheck && npm run coverage && npm run build && npm run check:node-import && npm run e2e`.
   These are CI's steps. CI runs the tests through `coverage`, so a coverage-provider
   problem fails here too. After switching branches or bumping dependencies, run
   `npm ci` first, as CI does.
@@ -70,8 +70,20 @@ server is the whole app.
   Vitest's `--changed <ref>` exists, but on a branch with `packages/core` changes it
   reported "No changed files found" against `origin/main`, so check its output
   before relying on it for changed-only runs. Read counts with `NO_COLOR=1`.
-- **E2E:** n/a, no Playwright suite yet. Rendering fidelity is checked by eye (Browser
-  below).
+- **E2E:** `npm run e2e` (Playwright, Chromium, from the repo root; added at step 8). It
+  builds the **e2e build** (`npm run build:e2e -w @qa-evidence-toolkit/desktop`: `vite build
+  --mode e2e` into `apps/desktop/dist-e2e`, the production bundle plus the test-only state
+  reader) and serves it with `vite preview` on **port 4317**, never reusing a server and
+  never the dev server. Config: `apps/desktop/playwright.config.ts`. Specs, the page
+  object, data and support helpers: `apps/desktop/e2e/`. One spec:
+  `npm run e2e -- e2e/annotate.spec.ts` (add `-g "<title>"` for one test); flakiness:
+  `npm run e2e -- --repeat-each 10`. Browsers: `npm run e2e:install` once per machine
+  and after a `@playwright/test` bump. Conventions: `kit-testing:playwright-e2e`, then the
+  local `canvas-e2e` skill; review with the local `e2e-review` skill. For readable counts use `-- --reporter=dot` (or `line`), not
+  `NO_COLOR=1`: Playwright sets `FORCE_COLOR` for its workers, and Node then prints a
+  warning per process. The report is in
+  `apps/desktop/playwright-report/`, traces for failures in `apps/desktop/test-results/`
+  (both git-ignored).
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
   `npm run lint` (`oxlint --deny-warnings --report-unused-disable-directives`, one `.oxlintrc.json` for
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
@@ -129,8 +141,10 @@ server is the whole app.
   (coordinate mouse tools, needed to draw on the canvas), a 1440x900 viewport, and
   output in `.playwright-mcp/` (git-ignored). Claude Code asks once to approve the
   project's MCP servers, and they load at session start: after changing `.mcp.json`,
-  restart. There's still no `@playwright/test` and no Playwright CLI (step 8 adds them),
-  so browser-check's "scratch check" path doesn't apply.
+  restart. `@playwright/test` is installed too (step 8), a different version from the MCP
+  server's bundled one, so a scratch check can also be a throwaway spec: Playwright only collects files
+  under `e2e/` (`testDir`), so put it there, run it with `npm run e2e -- e2e/<file>`,
+  and delete it afterwards unless it's meant to stay.
   Tools (`mcp__playwright__*`):
   - `browser_navigate`, `browser_snapshot` (accessibility tree, for element refs),
     `browser_take_screenshot`, `browser_console_messages`
@@ -202,18 +216,24 @@ server is the whole app.
 
 ## CI
 
-- **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with one
-  job: `npm ci`, lint, typecheck, `npm run coverage`, build, `npm run check:node-import`. It uploads the `coverage`
+- **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with two
+  jobs. `quality`: `npm ci`, lint, typecheck, `npm run coverage`, build, `npm run check:node-import`. `e2e`
+  ("End-to-end (Playwright)"): `npm ci`, `npm run e2e:install`, `npm run e2e`. `quality` uploads the `coverage`
   artifact (14 days) even when tests fail. PR runs cancel superseded runs; each push to
   `main` gets its own group.
-- **Required checks:** `Lint, typecheck, test, build` (the job name), required by the
-  `main` ruleset along with a PR, and the branch must be up to date. Renaming the job
-  drops it from the ruleset, so rename both together. Checkout uses
+- **Required checks:** `Lint, typecheck, test, build` and `End-to-end (Playwright)` (the job
+  names; the second added 2026-12-07), required by the `main` ruleset along with a PR,
+  and the branch must be up to date. Renaming a job drops it from the ruleset, so rename
+  both together. Checkout uses
   `persist-credentials: false`.
 - **Security scanning:** Dependabot alerts and security updates, and CodeQL default setup (no workflow file; it runs as the `CodeQL` workflow on pushes to `main`, on PRs, and on a schedule), all turned on 2026-12-07. CodeQL isn't in the `main` ruleset.
 - **Lighthouse / perf budgets:** n/a
-- **Artifacts:** `ci.yml`'s `quality` job ("Lint, typecheck, test, build") uploads `coverage` (`coverage/`, kept 14 days) whenever the test step ran, including when tests failed
-- **CI quirks:** <!-- TODO: behavior that differs from a local run (services, env, timeouts, flaky steps) and things that have bitten agents before -->
+- **Artifacts:** `ci.yml`'s `quality` job ("Lint, typecheck, test, build") uploads `coverage` (`coverage/`, kept 14 days) whenever the test step ran, including when tests failed; its `e2e` job uploads `playwright-report` (the HTML report and `test-results/` traces, kept 14 days) the same way
+- **CI quirks:** in CI (`process.env.CI`) Playwright forbids `test.only`, retries twice,
+  and records a trace on the first retry; a test that passes only on retry is reported
+  as flaky and is a bug to fix. The e2e job runs on Linux, where fonts differ from
+  macOS: no spec compares pixels yet, and the first one that does must pin its font
+  (suite handoff, section 7.1).
 
 ## Dependencies
 
@@ -242,13 +262,14 @@ server is the whole app.
   between merges.
 - **npm install-scripts warning:** `npm ci` prints `npm warn install-scripts ... Run npm
   install-scripts ls to review`, but `npm install-scripts ls` reports "No packages with
-  unreviewed install scripts" (2026-12-03). It's noise for now. Re-check it when a new
-  dependency is added.
+  unreviewed install scripts" (2026-12-03). Since `@playwright/test` was added
+  (2026-12-07) it names `fsevents`, an optional macOS file watcher Playwright pulls in;
+  it isn't approved and nothing needs it. Re-check when a new dependency is added.
 - **Test tiers for dependency PRs:** today the Baseline (lint, typecheck, Vitest unit and
   component tests through `coverage`, build, Node import) is every automated test
-  there is: no integration tests (no services) and no e2e yet. Rendering-affecting bumps
-  (`konva`, `react-konva`, `react`, `vite`, `tailwindcss`) can change what the canvas
-  draws, which jsdom can't see. Until Playwright lands (section 10, step 8), cover those
-  with the browser check. Once it lands, add the e2e suite, and step 7's
-  export-matches-screen pixel check, to the verification for those bumps and for any
-  `@playwright/test` bump.
+  there is, plus the Playwright suite (`npm run e2e`), which drives the real canvas.
+  Rendering-affecting bumps (`konva`, `react-konva`, `react`, `vite`, `tailwindcss`) can
+  change what the canvas draws, which jsdom can't see: the e2e suite checks behavior and
+  geometry, not pixels, so also do the browser check for those until step 7(b)'s
+  export-matches-screen pixel check exists. A `@playwright/test` bump needs
+  `npm run e2e:install` (new browser build) and a `--repeat-each 10` run.
