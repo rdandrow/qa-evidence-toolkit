@@ -221,9 +221,10 @@ server is the whole app.
   ("End-to-end (Playwright)"): `npm ci`, `npm run e2e:install`, `npm run e2e`. `quality` uploads the `coverage`
   artifact (14 days) even when tests fail. PR runs cancel superseded runs; each push to
   `main` gets its own group.
-- **Required checks:** `Lint, typecheck, test, build` (the job name), required by the
-  `main` ruleset along with a PR, and the branch must be up to date. Renaming the job
-  drops it from the ruleset, so rename both together. Checkout uses
+- **Required checks:** `Lint, typecheck, test, build` and `End-to-end (Playwright)` (the job
+  names; the second added 2026-12-07), required by the `main` ruleset along with a PR,
+  and the branch must be up to date. Renaming a job drops it from the ruleset, so rename
+  both together. Checkout uses
   `persist-credentials: false`.
 - **Security scanning:** Dependabot alerts and security updates, and CodeQL default setup (no workflow file; it runs as the `CodeQL` workflow on pushes to `main`, on PRs, and on a schedule), all turned on 2026-12-07. CodeQL isn't in the `main` ruleset.
 - **Lighthouse / perf budgets:** n/a
