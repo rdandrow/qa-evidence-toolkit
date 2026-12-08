@@ -332,7 +332,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 - **Triage tests:** sanitized fixture result files with hand-computed expected flake rates and clusters.
 - **CI:** GitHub Actions on pull requests and `main`, with a macOS runner for the desktop smoke test, coverage reports uploaded as artifacts (a guide, not a hard threshold), and status badges in the README.
 - **CI checks to add, and when (2026-12-07 audit):**
-  - Now, in repo settings (the owner's): turn on Dependabot alerts and security updates, which are off, and CodeQL default setup, which isn't configured.
+  - ✅ Done on 2026-12-07, in repo settings: Dependabot alerts and security updates are on, and so is CodeQL default setup. CodeQL isn't a required check; add it to the `main` ruleset only once it has run cleanly for a while.
   - Now, in lint (through `kit-ci:quality-gates`): an accessibility plugin, an import rule that enforces "import other workspaces by name", and a rule against focused tests. Check the names against the oxlint docs.
   - Step 8: a Playwright job, with traces uploaded on failure.
   - Step 9: a macOS job for the Electron smoke test, not required until it's stable.

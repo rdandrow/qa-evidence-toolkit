@@ -201,6 +201,7 @@ server is the whole app.
   `main` ruleset along with a PR, and the branch must be up to date. Renaming the job
   drops it from the ruleset, so rename both together. Checkout uses
   `persist-credentials: false`.
+- **Security scanning:** Dependabot alerts and security updates, and CodeQL default setup (no workflow file; it runs as the `CodeQL` workflow on pushes to `main`, on PRs, and on a schedule), all turned on 2026-12-07. CodeQL isn't in the `main` ruleset.
 - **Lighthouse / perf budgets:** n/a
 - **Artifacts:** `ci.yml`'s `quality` job ("Lint, typecheck, test, build") uploads `coverage` (`coverage/`, kept 14 days) whenever the test step ran, including when tests failed
 - **CI quirks:** <!-- TODO: behavior that differs from a local run (services, env, timeouts, flaky steps) and things that have bitten agents before -->
