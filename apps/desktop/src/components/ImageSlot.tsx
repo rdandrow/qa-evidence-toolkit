@@ -45,12 +45,15 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
 
     const attempt = ++latestAttempt.current
     setError(null)
-    // This slot has had its turn: the next paste goes to the next empty slot, not over this one.
-    if (useActiveSlotStore.getState().active === slot) setActive(null)
     setLoading(slot, true)
     try {
       const loaded = await loadImageFile(file)
-      if (attempt === latestAttempt.current) setSlotImage(slot, loaded)
+      if (attempt === latestAttempt.current) {
+        setSlotImage(slot, loaded)
+        // This slot has had its turn: the next paste goes to the next empty slot, not over this
+        // one. A failed load leaves it active, so a retry lands here.
+        if (useActiveSlotStore.getState().active === slot) setActive(null)
+      }
     } catch {
       if (attempt === latestAttempt.current) setError('Could not load that file as an image.')
     } finally {

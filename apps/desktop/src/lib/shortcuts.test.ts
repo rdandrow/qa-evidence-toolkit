@@ -38,8 +38,9 @@ describe('shortcutGroups', () => {
   it('lists every shortcut the canvas handles, in groups', () => {
     const groups = shortcutGroups(false)
 
-    expect(groups.map((g) => g.title)).toEqual(['Annotations', 'Text', 'Help'])
+    expect(groups.map((g) => g.title)).toEqual(['Images', 'Annotations', 'Text', 'Help'])
     expect(groups.flatMap((g) => g.shortcuts.map((s) => s.action))).toEqual([
+      'Replace a screenshot',
       'Undo',
       'Redo',
       'Delete the selection',
@@ -50,6 +51,13 @@ describe('shortcutGroups', () => {
       'Edit existing text',
       'Show shortcuts',
     ])
+  })
+
+  it('says how to replace a screenshot by pasting, with the platform’s key', () => {
+    const replaceKeys = (apple: boolean) => shortcutGroups(apple)[0].shortcuts[0].keys
+
+    expect(replaceKeys(true)).toEqual(['Click its slot, then ⌘V'])
+    expect(replaceKeys(false)).toEqual(['Click its slot, then Ctrl+V'])
   })
 })
 

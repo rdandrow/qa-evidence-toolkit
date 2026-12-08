@@ -7,7 +7,8 @@ import { isTyping } from './useAnnotationKeyboard'
 
 /**
  * Lets a slot take an image pasted anywhere on the page when it is the paste target (see
- * `pasteTarget`), and stops it being the active slot when something outside it is pressed.
+ * `pasteTarget`), and stops it being the active slot when something outside it is pressed or
+ * focused, or on Escape, so the keyboard can end its turn too.
  * A paste into a text field, or one with no image, is left to the browser.
  */
 export function useSlotPaste(
@@ -34,18 +35,30 @@ export function useSlotPaste(
       latestOnFile.current(file)
     }
 
-    function onPointerDown(event: PointerEvent) {
+    function endTurn() {
       const { active, setActive } = useActiveSlotStore.getState()
-      if (active !== slot) return
+      if (active === slot) setActive(null)
+    }
+
+    // A press, or the keyboard focus, landing outside the zone.
+    function onLeave(event: Event) {
       if (event.target instanceof Node && zone.current?.contains(event.target)) return
-      setActive(null)
+      endTurn()
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') endTurn()
     }
 
     window.addEventListener('paste', onPaste)
-    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointerdown', onLeave)
+    window.addEventListener('focusin', onLeave)
+    window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('paste', onPaste)
-      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerdown', onLeave)
+      window.removeEventListener('focusin', onLeave)
+      window.removeEventListener('keydown', onKeyDown)
     }
   }, [slot, zone])
 }

@@ -76,7 +76,7 @@ server is the whole app.
   `npm run lint` (`oxlint --deny-warnings --report-unused-disable-directives`, one `.oxlintrc.json` for
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
   `no-restricted-imports` against relative imports across workspaces (a path through
-  `packages/`, `apps/`, or a `src` directory above the file); no baseline or
+  `packages/` or `apps/`, or up and into another directory's `src`); no baseline or
   suppressions file, and no inline suppressions). There's no formatter
   script.
 - **Generated code:** n/a
@@ -186,8 +186,10 @@ server is the whole app.
     button, so use `setInputFiles` on the hidden input, not a click.
   - Clipboard paste isn't driven with a real clipboard yet; a synthetic `paste` event on
     `window` with a `DataTransfer` works (the listener is on the window). The rules are
-    covered by `ImageSlot.test.tsx` and `pasteTarget.test.ts`. A slot that's the paste
-    target has `data-active="true"`.
+    covered by `ImageSlot.test.tsx`, `useSlotPaste.test.ts` and `pasteTarget.test.ts`.
+    `data-active="true"` marks a slot the user pressed, and only that: with nothing
+    pressed the target is the first empty slot, which has no attribute, and keyboard
+    focus doesn't set it.
   - The canvas cursor is set on the Stage's container, so it doesn't show in
     screenshots. `cursorFor` is unit tested.
   - Without a session restart, the same server can be driven over stdio (JSON-RPC

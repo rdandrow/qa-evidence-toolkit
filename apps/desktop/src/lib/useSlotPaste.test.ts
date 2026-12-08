@@ -115,6 +115,31 @@ describe('useSlotPaste', () => {
     expect(useActiveSlotStore.getState().active).toBe('B')
   })
 
+  it('stops its slot being active on Escape', () => {
+    useActiveSlotStore.setState({ active: 'A' })
+    mount('A')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+    expect(useActiveSlotStore.getState().active).toBe('A')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+
+    expect(useActiveSlotStore.getState().active).toBeNull()
+  })
+
+  it('stops its slot being active when the keyboard focus moves to something outside its zone', () => {
+    useActiveSlotStore.setState({ active: 'A' })
+    mount('A')
+    const inside = zone.appendChild(document.createElement('button'))
+    const outside = document.body.appendChild(document.createElement('button'))
+
+    inside.focus()
+    expect(useActiveSlotStore.getState().active).toBe('A')
+    outside.focus()
+    outside.remove()
+
+    expect(useActiveSlotStore.getState().active).toBeNull()
+  })
+
   it('calls the latest callback after a re-render', () => {
     const first = vi.fn<(file: File) => void>()
     const second = vi.fn<(file: File) => void>()

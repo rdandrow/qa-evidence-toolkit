@@ -244,6 +244,41 @@ describe('ImageSlot', () => {
       await waitFor(() => expect(slotNames()).toEqual({ A: 'good.png', B: null }))
     })
 
+    it('keeps a pressed slot as the target when its load fails, so a retry goes to the same slot', async () => {
+      useImageSlotsStore.getState().setSlotImage('A', { name: 'old.png', dataUrl: 'data:image/png;base64,old', width: 1, height: 1 })
+      renderBoth()
+      const expected = screen.getByTestId('slot-A-dropzone')
+
+      firePointerDown(expected)
+      firePaste(document.body, [
+        { kind: 'file', type: 'image/gif', getAsFile: () => new File(['bad'], 'bad.gif', { type: 'image/gif' }) },
+      ])
+      await within(expected).findByRole('alert')
+      expect(expected).toHaveAttribute('data-active', 'true')
+      firePaste(document.body, pasted('good.png'))
+
+      await waitFor(() => expect(slotNames()).toEqual({ A: 'good.png', B: null }))
+      expect(expected).not.toHaveAttribute('data-active')
+    })
+
+    it('lets a newer paste replace one still loading when no other slot is free', async () => {
+      useImageSlotsStore.getState().setSlotImage('B', { name: 'old.png', dataUrl: 'data:image/png;base64,old', width: 1, height: 1 })
+      renderBoth()
+
+      firePaste(document.body, [
+        { kind: 'file', type: 'image/webp', getAsFile: () => new File(['slow'], 'wrong.webp', { type: 'image/webp' }) },
+      ])
+      await waitFor(() => expect(heldLoads).toHaveLength(1))
+      firePaste(document.body, pasted('right.png'))
+      await waitFor(() => expect(slotNames().A).toBe('right.png'))
+      heldLoads[0].width = 50
+      heldLoads[0].height = 50
+      heldLoads[0].onload?.()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      expect(slotNames()).toEqual({ A: 'right.png', B: 'old.png' })
+    })
+
     it('does nothing when every slot is full and none is active', async () => {
       const full = { name: 'old.png', dataUrl: 'data:image/png;base64,old', width: 1, height: 1 }
       useImageSlotsStore.setState({ slots: { A: full, B: full } })
