@@ -11,9 +11,17 @@ export interface ImageSlotsState {
   clearSlot: (slot: SlotId) => void
 }
 
+/** The state with one slot changed, or the same state when the slot already holds that value. */
+function withSlot(
+  state: ImageSlotsState,
+  slot: SlotId,
+  image: LoadedImage | null,
+): ImageSlotsState | Pick<ImageSlotsState, 'slots'> {
+  return state.slots[slot] === image ? state : { slots: { ...state.slots, [slot]: image } }
+}
+
 export const useImageSlotsStore = create<ImageSlotsState>((set) => ({
   slots: { A: null, B: null },
-  setSlotImage: (slot, image) =>
-    set((state) => ({ slots: { ...state.slots, [slot]: image } })),
-  clearSlot: (slot) => set((state) => ({ slots: { ...state.slots, [slot]: null } })),
+  setSlotImage: (slot, image) => set((state) => withSlot(state, slot, image)),
+  clearSlot: (slot) => set((state) => withSlot(state, slot, null)),
 }))

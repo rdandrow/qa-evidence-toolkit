@@ -75,7 +75,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
     >
       <h2 className="mb-2 text-sm font-medium text-neutral-700">{label}</h2>
       {image ? (
-        <div className="flex h-full w-full flex-col items-center gap-2 overflow-hidden">
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-hidden">
           <img
             src={image.dataUrl}
             alt={`${label} screenshot`}
@@ -104,8 +104,12 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
             className="sr-only"
             onChange={handleFileInputChange}
           />
-          {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
         </>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-red-600">
+          {error}
+        </p>
       )}
     </div>
   )

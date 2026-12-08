@@ -26,5 +26,7 @@ function getImageDimensions(dataUrl: string): Promise<{ width: number; height: n
 export async function loadImageFile(file: File): Promise<LoadedImage> {
   const dataUrl = await readFileAsDataUrl(file)
   const { width, height } = await getImageDimensions(dataUrl)
+  // An SVG with no width, height or viewBox can decode as 0x0. The layout divides by these.
+  if (!(width > 0 && height > 0)) throw new Error('Image has no size')
   return { name: file.name, dataUrl, width, height }
 }

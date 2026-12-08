@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { useImageSlotsStore } from './imageSlots'
 
 const sampleImage = {
@@ -42,4 +42,24 @@ describe('useImageSlotsStore', () => {
     expect(useImageSlotsStore.getState().slots.B).toBeNull()
   })
 
+  it('does not notify subscribers when clearing a slot that is already empty', () => {
+    const listener = vi.fn()
+    const unsubscribe = useImageSlotsStore.subscribe(listener)
+
+    useImageSlotsStore.getState().clearSlot('A')
+    unsubscribe()
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('does not notify subscribers when a slot is set to the image it already holds', () => {
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    const listener = vi.fn()
+    const unsubscribe = useImageSlotsStore.subscribe(listener)
+
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    unsubscribe()
+
+    expect(listener).not.toHaveBeenCalled()
+  })
 })

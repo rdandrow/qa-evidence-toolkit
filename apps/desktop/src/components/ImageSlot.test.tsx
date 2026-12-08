@@ -9,7 +9,11 @@ class FakeImage {
   height = 0
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
-  set src(_value: string) {
+  set src(value: string) {
+    if (value.startsWith('data:image/gif')) {
+      queueMicrotask(() => this.onerror?.())
+      return
+    }
     this.width = 200
     this.height = 100
     queueMicrotask(() => this.onload?.())
@@ -88,6 +92,40 @@ describe('ImageSlot', () => {
 
     expect(await within(dropzone).findByText(/not an image/i)).toBeInTheDocument()
     expect(useImageSlotsStore.getState().slots.A).toBeNull()
+  })
+
+  it('says so when a file cannot be loaded as an image', async () => {
+    render(<ImageSlot slot="A" label="Expected" />)
+    const dropzone = screen.getByTestId('slot-A-dropzone')
+
+    fireDrop(dropzone, [new File(['not-a-gif'], 'broken.gif', { type: 'image/gif' })])
+
+    expect(await within(dropzone).findByText(/could not load/i)).toBeInTheDocument()
+    expect(useImageSlotsStore.getState().slots.A).toBeNull()
+  })
+
+  it('shows the error and keeps the current image when a replacement is rejected', async () => {
+    render(<ImageSlot slot="A" label="Expected" />)
+    const dropzone = screen.getByTestId('slot-A-dropzone')
+    fireDrop(dropzone, [makeImageFile('first.png')])
+    await screen.findByRole('img', { name: /expected/i })
+
+    fireDrop(dropzone, [makeTextFile()])
+
+    expect(await within(dropzone).findByText(/not an image/i)).toBeInTheDocument()
+    expect(useImageSlotsStore.getState().slots.A?.name).toBe('first.png')
+  })
+
+  it('clears the error once a later image loads', async () => {
+    render(<ImageSlot slot="A" label="Expected" />)
+    const dropzone = screen.getByTestId('slot-A-dropzone')
+    fireDrop(dropzone, [makeTextFile()])
+    await within(dropzone).findByText(/not an image/i)
+
+    fireDrop(dropzone, [makeImageFile()])
+
+    await screen.findByRole('img', { name: /expected/i })
+    expect(within(dropzone).queryByText(/not an image/i)).not.toBeInTheDocument()
   })
 
   it('clears a filled slot', async () => {

@@ -14,6 +14,11 @@ class FakeImage {
       queueMicrotask(() => this.onerror?.())
       return
     }
+    // An image that decodes but reports no size, as an SVG with no width, height or viewBox can.
+    if (value.startsWith('data:image/svg+xml')) {
+      queueMicrotask(() => this.onload?.())
+      return
+    }
     this.width = 400
     this.height = 300
     queueMicrotask(() => this.onload?.())
@@ -59,8 +64,16 @@ describe('loadImageFile', () => {
       })
     })
 
-    await expect(loadImageFile(badFile)).rejects.toThrow()
+    await expect(loadImageFile(badFile)).rejects.toThrow('Failed to decode image')
 
     vi.restoreAllMocks()
+  })
+
+  it('rejects an image that decodes with no size', async () => {
+    const file = new File(['<svg xmlns="http://www.w3.org/2000/svg"/>'], 'sizeless.svg', {
+      type: 'image/svg+xml',
+    })
+
+    await expect(loadImageFile(file)).rejects.toThrow('Image has no size')
   })
 })
