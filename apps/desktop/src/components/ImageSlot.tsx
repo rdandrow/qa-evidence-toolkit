@@ -79,7 +79,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
           <img
             src={image.dataUrl}
             alt={`${label} screenshot`}
-            className="max-h-40 max-w-full object-contain"
+            className="min-h-0 max-w-full flex-1 object-contain"
           />
           <p className="truncate text-xs text-neutral-500">{image.name}</p>
           <button type="button" onClick={handleClear} className="text-xs text-blue-600 underline">
