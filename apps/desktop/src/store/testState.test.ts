@@ -31,6 +31,7 @@ describe('readTestState', () => {
     expect(readTestState()).toEqual({
       slots: { A: null, B: null },
       activeSlot: null,
+      loadingSlots: [],
       mode: 'match-height',
       layout: null,
       scale: 1,
@@ -61,9 +62,10 @@ describe('readTestState', () => {
     useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
     useAnnotationToolStore.setState({ tool: 'arrow', style: { color: '#0000ff', strokeWidth: 8 } })
     useCanvasViewStore.setState({ scale: 0.5 })
-    useActiveSlotStore.setState({ active: 'B' })
+    useActiveSlotStore.setState({ active: 'B', loading: ['A'] })
 
     expect(readTestState()).toMatchObject({
+      loadingSlots: ['A'],
       annotations: [rect],
       selectedId: 'r1',
       tool: 'arrow',

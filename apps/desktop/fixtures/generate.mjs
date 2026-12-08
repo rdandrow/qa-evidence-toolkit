@@ -1,8 +1,10 @@
 // Draws the synthetic sample screenshots for browser checks and end-to-end tests:
 //   node apps/desktop/fixtures/generate.mjs
 // They are flat shapes, not captures of any real product, so they're safe in a public repo.
-// The output is deterministic: rerunning it must leave `git status` clean. (`expected.png`
-// and `actual.png`, the original pair, were drawn by hand and aren't generated here.)
+// The pixels are deterministic. The bytes usually are too (rerunning it here leaves
+// `git status` clean), but zlib's output can differ between Node builds: if a rerun changes
+// files you didn't touch in this script, don't commit that noise. (`expected.png` and
+// `actual.png`, the original pair, were drawn by hand and aren't generated here.)
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 

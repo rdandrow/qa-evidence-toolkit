@@ -26,10 +26,12 @@ test.describe('getting screenshots in', () => {
     await compare.copyToClipboard(pair.actual)
 
     await compare.paste()
-    // Both slots are full and neither was pressed, so the paste goes nowhere. There's nothing
-    // to wait for, so make a round trip to the page before reading.
-    await compare.press('Shift')
-    expect(slotNames(await compare.state())).toEqual({ A: pair.expected.name, B: pair.actual.name })
+    // Both slots are full and neither was pressed, so the paste goes nowhere. A slot that
+    // took it would be marked as loading in the same tick as the paste, before its image
+    // arrives, so this read can't be too early.
+    const untouched = await compare.state()
+    expect(untouched.loadingSlots).toEqual([])
+    expect(slotNames(untouched)).toEqual({ A: pair.expected.name, B: pair.actual.name })
 
     await compare.pressSlot('Expected')
     await expect(compare.slot('Expected')).toHaveAttribute('data-active', 'true')

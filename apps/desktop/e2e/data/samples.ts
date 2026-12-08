@@ -21,6 +21,8 @@ function sample(name: string): Sample {
 export const pair = { expected: sample('expected.png'), actual: sample('actual.png') }
 /** Very different aspect ratios: a phone capture beside a desktop one. */
 export const mixed = { expected: sample('phone.png'), actual: sample('desktop.png') }
+/** Two tall phone captures: together taller than wide enough for the height limit to set the scale. */
+export const tall = { expected: sample('phone.png'), actual: sample('trio-figma.png') }
 /** Large retina captures. */
 export const retina = { expected: sample('retina-expected.png'), actual: sample('retina-actual.png') }
 

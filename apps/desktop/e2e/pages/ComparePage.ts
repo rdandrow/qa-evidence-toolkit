@@ -24,7 +24,6 @@ export class ComparePage {
   readonly textEditor: Locator
   readonly undoButton: Locator
   readonly redoButton: Locator
-  readonly deleteButton: Locator
   readonly main: Locator
   private readonly page: Page
 
@@ -38,7 +37,6 @@ export class ComparePage {
     const history = page.getByRole('group', { name: 'History' })
     this.undoButton = history.getByRole('button', { name: 'Undo' })
     this.redoButton = history.getByRole('button', { name: 'Redo' })
-    this.deleteButton = this.main.getByRole('button', { name: 'Delete', exact: true })
   }
 
   async open(): Promise<Response | null> {
@@ -176,11 +174,6 @@ export class ComparePage {
 
   async doubleClickCanvas(point: CanvasPoint) {
     await this.canvas.dblclick({ position: await this.offset(point) })
-  }
-
-  /** Moves the pointer away from the canvas and the slots, so nothing is hovered. */
-  async pressOutsideEverything() {
-    await this.page.getByRole('heading', { level: 1 }).click()
   }
 
   // --- keyboard ---

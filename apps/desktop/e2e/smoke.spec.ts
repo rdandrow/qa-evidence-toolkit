@@ -1,4 +1,4 @@
-import { mixed, pair, retina } from './data/samples'
+import { mixed, pair, retina, tall } from './data/samples'
 import { expect, test } from './fixtures'
 
 test.describe('opening Compare', () => {
@@ -35,6 +35,18 @@ test.describe('opening Compare', () => {
       })
     expect((await compare.canvasSizeOnScreen()).width).toBeLessThanOrEqual(viewport.width)
     expect((await compare.canvasSizeOnScreen()).height).toBeLessThanOrEqual(viewport.height * 0.75)
+  })
+
+  test('keeps a tall comparison within three quarters of the window height', async ({ compare, page }) => {
+    await compare.loadPair(tall)
+
+    const { layout, scale } = await compare.state()
+    const limit = page.viewportSize()!.height * 0.75
+    // Tall enough that the height, not the width, decides the scale.
+    expect(layout!.canvas.height).toBeGreaterThan(limit)
+    expect(layout!.canvas.width * scale).toBeLessThan(page.viewportSize()!.width / 2)
+    expect(scale).toBeCloseTo(limit / layout!.canvas.height, 5)
+    expect((await compare.canvasSizeOnScreen()).height).toBe(Math.floor(limit))
   })
 
   for (const [name, samples] of Object.entries({ 'a phone beside a desktop capture': mixed, 'large retina captures': retina })) {

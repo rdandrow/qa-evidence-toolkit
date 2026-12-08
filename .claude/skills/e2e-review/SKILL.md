@@ -38,7 +38,7 @@ Report every hit with file and line. Start with the greps, then read.
 cd apps/desktop
 grep -rnE "waitForTimeout|waitForNavigation|networkidle|waitForSelector|\.pause\(|force: true" e2e
 grep -rnE "\.only\(|\.skip\(|\.fixme\(|describe\.serial|mode: 'serial'" e2e
-grep -rnE "page\.\$|\$\$\(|elementHandle|\.first\(\)|\.last\(\)|\.nth\(" e2e
+grep -rnE 'page\.\$|\$\$\(|elementHandle|\.first\(\)|\.last\(\)|\.nth\(' e2e   # single quotes: "\$" would become an end-of-line anchor
 grep -rnE "expect\(await [^)]*\.(isVisible|isEnabled|isChecked|count|getAttribute|textContent|innerText)\(" e2e
 grep -rnE "page\.(locator|getBy|mouse|keyboard|evaluate)" e2e/*.spec.ts      # belongs in the page object
 grep -rnE "window\.Konva|Konva\.stages" e2e                                  # read the test state instead
@@ -125,7 +125,7 @@ grep -rnE "from '@playwright/test'" e2e/*.spec.ts                            # s
 ## 2. Run: once, repeated, and as CI runs it
 
 ```sh
-npm run e2e                               # everything, from the repo root
+npm run e2e                               # everything, from the repo root (flags after -- reach Playwright)
 npm run e2e -- --repeat-each 10           # new and changed specs at least; the suite is quick
 CI=1 npm run e2e                          # forbidOnly, retries, failOnFlakyTests, one worker
 npm run e2e -- --workers 1 --shuffle      # order dependence (Playwright 1.64+)

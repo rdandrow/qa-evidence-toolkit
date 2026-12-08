@@ -23,6 +23,8 @@ export interface TestState {
   slots: Record<SlotId, { name: string; width: number; height: number } | null>
   /** The slot a paste would replace, if the user pressed one. */
   activeSlot: SlotId | null
+  /** Slots with an image on the way. Set as soon as a load starts, before the image arrives. */
+  loadingSlots: SlotId[]
   mode: NormalizationMode
   /** The layout the canvas is drawn with, in canvas px, or null until both images are in. */
   layout: LayoutResult | null
@@ -51,6 +53,7 @@ export function readTestState(): TestState {
   return {
     slots: { A: summary(A), B: summary(B) },
     activeSlot: useActiveSlotStore.getState().active,
+    loadingSlots: useActiveSlotStore.getState().loading,
     mode,
     layout: A && B ? computeLayout(A, B, mode) : null,
     scale: useCanvasViewStore.getState().scale,

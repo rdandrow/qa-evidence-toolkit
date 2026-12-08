@@ -102,7 +102,7 @@ object converts: screen = canvas element's top-left + point × `state.scale`.
 
 ## Samples
 
-- Use `pair`, `mixed` (a phone beside a desktop capture) or `retina` from
+- Use `pair`, `mixed` (a phone beside a desktop capture), `tall` (two phone captures) or `retina` from
   `data/samples.ts`. Sizes come from the PNG headers, so expectations are derived, not
   typed in.
 - **Pick the sample that can show the change.** `pair` is two images of the same size:
@@ -167,5 +167,11 @@ None exist yet. When the export check is written:
 - Parameter properties (`constructor(private page: Page)`) don't compile here
   (`erasableSyntaxOnly`), and since Playwright 1.65 field initialisers that use one
   break at runtime: assign fields in the constructor body.
-- A "nothing happens" assertion has nothing to wait for. Do a round trip to the page
-  first (any awaited action), then read the state once.
+- A "nothing happens" assertion has nothing to wait for, so find the signal that would be
+  there at once if something had happened. For a paste, a slot that took it is in
+  `state.loadingSlots` in the same tick, before its image arrives: assert that's empty,
+  then the names. Reading only the names can be too early to see a wrong paste.
+- Each sample can show some changes and not others. `pair`, `mixed` and `retina` are all
+  limited by the window's **width** at 1440x900; only `tall` is limited by its height.
+  The first smoke spec's "no taller than 75% of the window" assertion held with the
+  limit removed, until a `tall` case was added.

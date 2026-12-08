@@ -142,8 +142,9 @@ server is the whole app.
   output in `.playwright-mcp/` (git-ignored). Claude Code asks once to approve the
   project's MCP servers, and they load at session start: after changing `.mcp.json`,
   restart. `@playwright/test` is installed too (step 8), a different version from the MCP
-  server's bundled one, so a scratch check can also be a throwaway spec run with
-  `npm run e2e -- <file>`: keep it out of `e2e/` unless it's meant to stay.
+  server's bundled one, so a scratch check can also be a throwaway spec: Playwright only collects files
+  under `e2e/` (`testDir`), so put it there, run it with `npm run e2e -- e2e/<file>`,
+  and delete it afterwards unless it's meant to stay.
   Tools (`mcp__playwright__*`):
   - `browser_navigate`, `browser_snapshot` (accessibility tree, for element refs),
     `browser_take_screenshot`, `browser_console_messages`

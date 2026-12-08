@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4317
-const isCI = Boolean(process.env.CI)
+// GitHub Actions sets CI=true. `CI=1` works locally; `CI=false` and `CI=0` stay local.
+const isCI = process.env.CI === 'true' || process.env.CI === '1'
 
 // End-to-end tests run against a production build of the app (the e2e build: the same
 // bundle plus the test-only state reader, see src/store/testState.ts), served on its own
