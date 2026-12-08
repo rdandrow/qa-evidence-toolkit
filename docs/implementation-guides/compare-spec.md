@@ -1,13 +1,13 @@
 # Splitshot: A/B Screenshot Comparison Tool
 
-**Implementation handoff** | Originally the `splitshot` repo, now the **Compare** module of QA Evidence Toolkit (`rdandrow/qa-evidence-toolkit`, `apps/desktop`) | Platform: macOS | Status updated: November 29, 2026
+**Implementation handoff** | Originally the `splitshot` repo, now the **Compare** module of QA Evidence Toolkit (`rdandrow/qa-evidence-toolkit`, `apps/desktop`) | Platform: macOS | Status updated: December 7, 2026
 
 > **Status:** this is the original product spec, and it still defines what Compare does
-> (features, acceptance criteria, risks). Build steps 1 to 3 are done (section 8). Since
+> (features, acceptance criteria, risks). Build steps 1 to 5 are done (section 8). Since
 > Splitshot became one module of a suite, the [suite handoff](suite-handoff.md) takes
 > precedence where they differ. In particular, the remaining Compare work and its order
-> are in suite-handoff §7.1 and Phase 1 of §10, the shell is planned as a separate
-> package in the monorepo (suite-handoff §6), and testing adds Playwright
+> are in suite-handoff §7.1 and Phase 1 of §10, the shell is planned inside the
+> monorepo (suite-handoff §6; where exactly is an open decision in its §4), and testing adds Playwright
 > (suite-handoff §11).
 
 ## 1. Overview
@@ -71,7 +71,7 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 
 ## 6. Architecture notes
 
-- **Keep the web app and shell separate** so the web app can still run standalone in a browser for fast iteration and testing. *(Now: the Electron shell is planned as its own package in the monorepo; see suite-handoff §6.)*
+- **Keep the web app and shell separate** so the web app can still run standalone in a browser for fast iteration and testing. *(Now: the Electron shell is planned inside the monorepo; see suite-handoff §6 and the open decision in its §4.)*
 - **Layers on the Konva stage:** (1) background, (2) image A, (3) image B, (4) annotations. Annotations sit on top so they can cross the divider.
 - **Resize logic** should be a pure function (input: two image dimensions plus mode, output: target dimensions and positions) so it is easy to unit test.
 - **Export at native resolution**, not at on-screen zoom level. Use a pixel ratio so annotations stay crisp.
@@ -92,8 +92,8 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 1. ✅ **Scaffold** the project (Vite + TypeScript + chosen framework + Tailwind + Konva).
 2. ✅ **Image intake (#1):** paste, drag-and-drop, and file picker into slots A and B.
 3. ✅ **Resize and layout (#2):** implement the normalization modes and the side-by-side canvas.
-4. **Annotation tools:** shapes, text, freehand, numbered markers, selection and transform, color and stroke options.
-5. **Undo / redo** on top of the serializable store.
+4. ✅ **Annotation tools (#17, #19, #20):** shapes, text, freehand, numbered markers, selection and transform, color and stroke options.
+5. ✅ **Undo / redo (#21)** on top of the serializable store.
 6. **Export:** PNG file and copy to clipboard.
 7. **Wrap in the desktop shell:** native open/save dialogs, window behavior, packaging.
 8. **Desktop extras:** global capture hotkey, auto-update, code signing.
@@ -125,4 +125,4 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 
 ## 12. Next step for the implementer
 
-~~Start with steps 1 to 3 of the build order to get a working paste-resize-view loop before investing in annotation tooling.~~ Done. The paste-resize-view loop works. Next for Compare is annotation tooling (step 4), scheduled as Phase 1 step 5 of the suite plan, after the suite's Phase 0 creates `packages/core`.
+~~Start with steps 1 to 3 of the build order to get a working paste-resize-view loop before investing in annotation tooling.~~ Done. The paste-resize-view loop works. Annotation tooling and undo and redo (steps 4 and 5) are done too. What's next, and in what order, is in the suite handoff's section 10.

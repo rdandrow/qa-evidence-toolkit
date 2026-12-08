@@ -194,7 +194,7 @@ server is the whole app.
 ## CI
 
 - **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with one
-  job: `npm ci`, lint, typecheck, `npm run coverage`, build. It uploads the `coverage`
+  job: `npm ci`, lint, typecheck, `npm run coverage`, build, `npm run check:node-import`. It uploads the `coverage`
   artifact (14 days) even when tests fail. PR runs cancel superseded runs; each push to
   `main` gets its own group.
 - **Required checks:** `Lint, typecheck, test, build` (the job name), required by the

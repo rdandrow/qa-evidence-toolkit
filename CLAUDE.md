@@ -98,7 +98,8 @@ manual checks. Instead:
 - `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)
 - Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
-CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, and build on
+CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, build, and
+`npm run check:node-import` (after failing fast if a PDF is tracked) on
 every pull request and on pushes to `main`, using the Node version in `.nvmrc`. Coverage is
 uploaded as an artifact; it's a guide, not a gate. Keep CI green: run the same commands locally
 before pushing.
