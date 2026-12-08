@@ -15,21 +15,29 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   const clearSlot = useImageSlotsStore((state) => state.clearSlot)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Counts attempts (and clears), so a load that finishes after a newer one is ignored.
+  const latestAttempt = useRef(0)
+
+  function reject(message: string) {
+    latestAttempt.current += 1
+    setError(message)
+  }
 
   async function acceptFile(file: File | null) {
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      setError('That file is not an image.')
+      reject('That file is not an image.')
       return
     }
 
+    const attempt = ++latestAttempt.current
+    setError(null)
     try {
       const loaded = await loadImageFile(file)
-      setError(null)
-      setSlotImage(slot, loaded)
+      if (attempt === latestAttempt.current) setSlotImage(slot, loaded)
     } catch {
-      setError('Could not load that file as an image.')
+      if (attempt === latestAttempt.current) setError('Could not load that file as an image.')
     }
   }
 
@@ -39,7 +47,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
 
     const imageFile = getImageFileFromDataTransfer(event.dataTransfer)
     if (!imageFile) {
-      setError('That file is not an image.')
+      reject('That file is not an image.')
       return
     }
 
@@ -60,6 +68,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   }
 
   function handleClear() {
+    latestAttempt.current += 1
     clearSlot(slot)
     setError(null)
   }
@@ -81,7 +90,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
             alt={`${label} screenshot`}
             className="min-h-0 max-w-full flex-1 object-contain"
           />
-          <p className="truncate text-xs text-neutral-500">{image.name}</p>
+          <p className="max-w-full truncate text-xs text-neutral-500">{image.name}</p>
           <button type="button" onClick={handleClear} className="text-xs text-blue-600 underline">
             Clear
           </button>

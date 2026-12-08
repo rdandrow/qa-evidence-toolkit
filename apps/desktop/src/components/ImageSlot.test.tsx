@@ -1,8 +1,11 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ImageSlot } from './ImageSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
+
+/** Loads held back by the fake image (any WebP), for a test to finish in the order it wants. */
+let heldLoads: FakeImage[] = []
 
 class FakeImage {
   width = 0
@@ -12,6 +15,10 @@ class FakeImage {
   set src(value: string) {
     if (value.startsWith('data:image/gif')) {
       queueMicrotask(() => this.onerror?.())
+      return
+    }
+    if (value.startsWith('data:image/webp')) {
+      heldLoads.push(this)
       return
     }
     this.width = 200
@@ -35,6 +42,7 @@ describe('ImageSlot', () => {
     // @ts-expect-error -- test double for the DOM Image constructor
     globalThis.Image = FakeImage
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
+    heldLoads = []
   })
 
   afterEach(() => {
@@ -126,6 +134,84 @@ describe('ImageSlot', () => {
 
     await screen.findByRole('img', { name: /expected/i })
     expect(within(dropzone).queryByText(/not an image/i)).not.toBeInTheDocument()
+  })
+
+  it('removes the error when the slot is cleared', async () => {
+    const user = userEvent.setup()
+    render(<ImageSlot slot="A" label="Expected" />)
+    const dropzone = screen.getByTestId('slot-A-dropzone')
+    fireDrop(dropzone, [makeImageFile()])
+    await screen.findByRole('img', { name: /expected/i })
+    fireDrop(dropzone, [makeTextFile()])
+    await within(dropzone).findByRole('alert')
+
+    await user.click(screen.getByRole('button', { name: /clear/i }))
+
+    expect(within(dropzone).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('removes the error when a new load starts', async () => {
+    render(<ImageSlot slot="A" label="Expected" />)
+    const dropzone = screen.getByTestId('slot-A-dropzone')
+    fireDrop(dropzone, [makeTextFile()])
+    await within(dropzone).findByRole('alert')
+
+    fireDrop(dropzone, [new File(['slow'], 'slow.webp', { type: 'image/webp' })])
+
+    await waitFor(() => expect(within(dropzone).queryByRole('alert')).not.toBeInTheDocument())
+    // Let the read reach the held decode, so it can't land in the next test's list.
+    await waitFor(() => expect(heldLoads).toHaveLength(1))
+  })
+
+  describe('when an earlier load finishes after a later one', () => {
+    async function loadSlowThenFast() {
+      render(<ImageSlot slot="A" label="Expected" />)
+      const dropzone = screen.getByTestId('slot-A-dropzone')
+      fireDrop(dropzone, [new File(['slow'], 'slow.webp', { type: 'image/webp' })])
+      await waitFor(() => expect(heldLoads).toHaveLength(1))
+      fireDrop(dropzone, [makeImageFile('fast.png')])
+      await screen.findByRole('img', { name: /expected/i })
+      return dropzone
+    }
+
+    it('keeps the later image', async () => {
+      await loadSlowThenFast()
+
+      heldLoads[0].width = 50
+      heldLoads[0].height = 50
+      heldLoads[0].onload?.()
+      await Promise.resolve()
+
+      await waitFor(() => expect(useImageSlotsStore.getState().slots.A?.name).toBe('fast.png'))
+      expect(useImageSlotsStore.getState().slots.A?.width).toBe(200)
+    })
+
+    it('shows no error for the earlier one', async () => {
+      const dropzone = await loadSlowThenFast()
+
+      heldLoads[0].onerror?.()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(within(dropzone).queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('leaves a cleared slot empty', async () => {
+      const user = userEvent.setup()
+      render(<ImageSlot slot="A" label="Expected" />)
+      const dropzone = screen.getByTestId('slot-A-dropzone')
+      fireDrop(dropzone, [makeImageFile('first.png')])
+      await screen.findByRole('img', { name: /expected/i })
+      fireDrop(dropzone, [new File(['slow'], 'slow.webp', { type: 'image/webp' })])
+      await waitFor(() => expect(heldLoads).toHaveLength(1))
+      await user.click(screen.getByRole('button', { name: /clear/i }))
+
+      heldLoads[0].width = 50
+      heldLoads[0].height = 50
+      heldLoads[0].onload?.()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(useImageSlotsStore.getState().slots.A).toBeNull()
+    })
   })
 
   it('clears a filled slot', async () => {

@@ -14,8 +14,12 @@ class FakeImage {
       queueMicrotask(() => this.onerror?.())
       return
     }
-    // An image that decodes with a zero size, as an SVG that declares width="0" height="0" does.
+    // An image that decodes with a zero size, as an SVG that declares width="0" or height="0"
+    // does. The test passes the size to report as the file's text: "<width>x<height>".
     if (value.startsWith('data:image/svg+xml')) {
+      const [width, height] = atob(value.split(',')[1]).split('x').map(Number)
+      this.width = width
+      this.height = height
       queueMicrotask(() => this.onload?.())
       return
     }
@@ -69,11 +73,15 @@ describe('loadImageFile', () => {
     vi.restoreAllMocks()
   })
 
-  it('rejects an image that decodes with a zero width or height', async () => {
-    const file = new File(['<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"/>'], 'zero.svg', {
-      type: 'image/svg+xml',
-    })
+  it.each(['0x0', '0x40', '40x0'])('rejects an image that decodes as %s', async (size) => {
+    const file = new File([size], 'zero.svg', { type: 'image/svg+xml' })
 
     await expect(loadImageFile(file)).rejects.toThrow('Image has no size')
+  })
+
+  it('accepts an image whose fake size is not zero', async () => {
+    const file = new File(['40x30'], 'small.svg', { type: 'image/svg+xml' })
+
+    await expect(loadImageFile(file)).resolves.toMatchObject({ width: 40, height: 30 })
   })
 })

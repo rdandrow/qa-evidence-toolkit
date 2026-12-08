@@ -57,7 +57,8 @@ describe('useImageSlotsStore', () => {
     const listener = vi.fn()
     const unsubscribe = useImageSlotsStore.subscribe(listener)
 
-    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    // Loading the same file again gives an equal image, never the same object.
+    useImageSlotsStore.getState().setSlotImage('A', { ...sampleImage })
     unsubscribe()
 
     expect(listener).not.toHaveBeenCalled()

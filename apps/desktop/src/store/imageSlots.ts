@@ -11,13 +11,18 @@ export interface ImageSlotsState {
   clearSlot: (slot: SlotId) => void
 }
 
+function sameImage(a: LoadedImage | null, b: LoadedImage | null): boolean {
+  if (a === null || b === null) return a === b
+  return a.dataUrl === b.dataUrl && a.name === b.name && a.width === b.width && a.height === b.height
+}
+
 /** The state with one slot changed, or the same state when the slot already holds that value. */
 function withSlot(
   state: ImageSlotsState,
   slot: SlotId,
   image: LoadedImage | null,
 ): ImageSlotsState | Pick<ImageSlotsState, 'slots'> {
-  return state.slots[slot] === image ? state : { slots: { ...state.slots, [slot]: image } }
+  return sameImage(state.slots[slot], image) ? state : { slots: { ...state.slots, [slot]: image } }
 }
 
 export const useImageSlotsStore = create<ImageSlotsState>((set) => ({

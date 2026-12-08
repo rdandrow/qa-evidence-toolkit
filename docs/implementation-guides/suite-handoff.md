@@ -168,8 +168,8 @@ Functional scope carried over from the original Splitshot plan:
   - A whole-pixel canvas. Match height and match width give fractional sizes (a 1170×2532 phone screenshot beside a 1440×900 one gives a width of 1859.88), and core requires integer image sizes. Round in `computeLayout`.
   - A way to reach the Konva Stage from outside `ComparisonCanvas`, where the only ref is local today.
   - An export that leaves out what isn't part of the image: the Transformer's handles and an in-progress draft are on the annotation layer, and the grey background shows in the gap and letterbox areas (decide its export color). An open text edit is committed first, because text being edited is hidden on the Stage.
-  - Export at native size (pixel ratio 1 ÷ display scale), not at the on-screen size.
-  - One fixed font for everything drawn. Text uses Arial; marker numerals set no font family and get Konva's default, which makes pixel checks unstable.
+  - Export at exactly the layout's canvas size, not the on-screen size. Scaling the displayed Stage back up isn't enough: its size is floored for display, so the result can be a pixel short (the sample pair gives 1804×559 instead of 1804×560). Export from a Stage at scale 1 or pass the width and height, and assert the PNG's size equals the layout's canvas.
+  - One font, set explicitly, for everything drawn. Text sets Arial; marker numerals set nothing and get Konva's default, which is also Arial. The risk for pixel checks is the runner: a Linux CI image may not have Arial and will substitute another font, so bundle a font or run those checks where the font is known to exist.
 - **Robustness for v1 (from the audit):**
   - Decide a size limit for intake, or prove large retina captures work. Images are held as base64 data URLs with no limit, and the data URL is compared as a string on each layout change.
   - Guard drops outside a slot. Nothing handles a file dropped elsewhere on the page, so the browser navigates to it and the work is lost.
