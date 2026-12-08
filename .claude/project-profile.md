@@ -79,7 +79,9 @@ server is the whole app.
   `npm run e2e -- e2e/annotate.spec.ts` (add `-g "<title>"` for one test); flakiness:
   `npm run e2e -- --repeat-each 10`. Browsers: `npm run e2e:install` once per machine
   and after a `@playwright/test` bump. Conventions: `kit-testing:playwright-e2e`, then the
-  local `canvas-e2e` skill; review with the local `e2e-review` skill. The report is in
+  local `canvas-e2e` skill; review with the local `e2e-review` skill. For readable counts use `-- --reporter=dot` (or `line`), not
+  `NO_COLOR=1`: Playwright sets `FORCE_COLOR` for its workers, and Node then prints a
+  warning per process. The report is in
   `apps/desktop/playwright-report/`, traces for failures in `apps/desktop/test-results/`
   (both git-ignored).
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
