@@ -92,7 +92,11 @@ manual checks. Instead:
 - `npm run dev` — Vite dev server for the desktop app
 - `npm test` — `vitest run` across all workspaces; `npm run test:watch` for watch mode;
   `npm run coverage` for a v8 coverage report
-- `npm run lint` — oxlint over the whole repo
+- `npm run lint` — oxlint over the whole repo; warnings fail, and so does a suppression comment
+  that no longer suppresses anything. Besides the React and TypeScript rules it checks
+  accessibility (`jsx-a11y`), tests (`vitest`: no focused tests, every test asserts), and that
+  workspaces aren't imported by relative path. Fix the code rather than suppress; a suppression
+  names the rule, covers one line, and says why
 - `npm run typecheck` — `tsc -b` over every project reference
 - `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
 - `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)

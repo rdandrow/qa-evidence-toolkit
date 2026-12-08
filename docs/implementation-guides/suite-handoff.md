@@ -333,7 +333,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 - **CI:** GitHub Actions on pull requests and `main`, with a macOS runner for the desktop smoke test, coverage reports uploaded as artifacts (a guide, not a hard threshold), and status badges in the README.
 - **CI checks to add, and when (2026-12-07 audit):**
   - ✅ Done on 2026-12-07, in repo settings: Dependabot alerts and security updates are on, and so is CodeQL default setup. CodeQL isn't a required check; add it to the `main` ruleset only once it has run cleanly for a while.
-  - Now, in lint (through `kit-ci:quality-gates`): an accessibility plugin, an import rule that enforces "import other workspaces by name", and a rule against focused tests. Check the names against the oxlint docs.
+  - ✅ Done on 2026-12-07, in lint: the `jsx-a11y` and `vitest` plugins (accessibility, no focused tests, every test asserts), a `no-restricted-imports` pattern that enforces "import other workspaces by name", and warnings now fail the lint.
   - Step 8: a Playwright job, with traces uploaded on failure.
   - Step 9: a macOS job for the Electron smoke test, not required until it's stable.
   - Step 12: the plain-Node import check for each package Node loads, not only core.

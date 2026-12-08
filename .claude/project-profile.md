@@ -73,7 +73,10 @@ server is the whole app.
 - **E2E:** n/a, no Playwright suite yet. Rendering fidelity is checked by eye (Browser
   below).
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
-  `npm run lint` (oxlint, one `.oxlintrc.json` for the repo). There's no formatter
+  `npm run lint` (`oxlint --deny-warnings --report-unused-disable-directives`, one `.oxlintrc.json` for
+  the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
+  `no-restricted-imports` against relative imports across workspaces; no baseline or
+  suppressions file, and one inline suppression, in `ImageSlot.tsx`). There's no formatter
   script.
 - **Generated code:** n/a
 - **Mutation testing:** manual only (`kit-testing:review-tests`).

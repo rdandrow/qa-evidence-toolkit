@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type DragEvent, type ClipboardEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type DragEvent, type ClipboardEvent } from 'react'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
@@ -15,6 +15,7 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   const clearSlot = useImageSlotsStore((state) => state.clearSlot)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const headingId = useId()
   // Counts attempts (and clears), so a load that finishes after a newer one is ignored.
   const latestAttempt = useRef(0)
 
@@ -76,13 +77,18 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   return (
     <div
       data-testid={`slot-${slot}-dropzone`}
+      role="group"
+      aria-labelledby={headingId}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the zone must take focus to receive a paste; it's a named group, and its buttons do the keyboard work
       tabIndex={0}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onPaste={handlePaste}
       className="flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center focus:outline-none focus:ring-2 focus:ring-blue-400"
     >
-      <h2 className="mb-2 text-sm font-medium text-neutral-700">{label}</h2>
+      <h2 id={headingId} className="mb-2 text-sm font-medium text-neutral-700">
+        {label}
+      </h2>
       {image ? (
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-hidden">
           <img

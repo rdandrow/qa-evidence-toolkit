@@ -56,6 +56,12 @@ describe('ImageSlot', () => {
     expect(screen.getByText(/paste, drop, or choose/i)).toBeInTheDocument()
   })
 
+  it('names the drop zone after its label, for assistive technology', () => {
+    render(<ImageSlot slot="A" label="Expected" />)
+
+    expect(screen.getByRole('group', { name: 'Expected' })).toBe(screen.getByTestId('slot-A-dropzone'))
+  })
+
   it('loads a file chosen via the file picker into the slot', async () => {
     const user = userEvent.setup()
     render(<ImageSlot slot="A" label="Expected" />)
