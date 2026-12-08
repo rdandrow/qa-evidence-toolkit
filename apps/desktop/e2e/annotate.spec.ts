@@ -1,6 +1,6 @@
-import { pair } from './data/samples'
+import { mixed, pair } from './data/samples'
 import { expect, test } from './fixtures'
-import { screenPixels, shapes } from './support/annotations'
+import { positionOnActual, screenPixels, shapes } from './support/annotations'
 
 test.describe('annotating the comparison', () => {
   test.beforeEach(async ({ compare }) => {
@@ -106,26 +106,30 @@ test.describe('annotating the comparison', () => {
 
     await expect.poll(async () => (await compare.state()).annotations).toEqual([])
   })
+})
 
+test.describe('annotations and the layout', () => {
   test('keeps a shape on its image when the normalization mode changes, without adding an undo step', async ({ compare }) => {
+    // Images of different sizes, so each mode really places them differently.
+    await compare.loadPair(mixed)
     await compare.selectTool('Rectangle')
     const { layout } = await compare.state()
-    const onActual = { x: layout!.b.x + 100, y: layout!.b.y + 100 }
-    await compare.drag(onActual, { x: onActual.x + 200, y: onActual.y + 120 })
+    const onActual = { x: layout!.b.x + layout!.b.width * 0.25, y: layout!.b.y + layout!.b.height * 0.25 }
+    await compare.drag(onActual, { x: onActual.x + layout!.b.width * 0.2, y: onActual.y + layout!.b.height * 0.2 })
     const before = await compare.state()
     expect(before.undoSteps).toBe(1)
 
-    await compare.chooseMode('Stretch')
+    await compare.chooseMode('Match width')
 
-    await expect.poll(async () => (await compare.state()).mode).toBe('stretch')
+    await expect.poll(async () => (await compare.state()).mode).toBe('match-width')
     const after = await compare.state()
-    const [shape] = after.annotations
-    expect(after.annotations).toHaveLength(1)
-    // Still the same distance into the Actual image, wherever that image now sits.
-    const fraction = (state: typeof after) =>
-      (state.annotations[0].x - state.layout!.b.x) / state.layout!.b.width
-    expect(fraction(after)).toBeCloseTo(fraction(before), 3)
-    expect(shape.id).toBe(before.annotations[0].id)
+    expect(after.layout!.b).not.toEqual(before.layout!.b)
+    expect(after.annotations.map((a) => a.id)).toEqual(before.annotations.map((a) => a.id))
+    // Still the same fraction of the way into the Actual image, wherever that image now sits.
+    expect(positionOnActual(after)).toEqual({
+      x: expect.closeTo(positionOnActual(before).x, 3),
+      y: expect.closeTo(positionOnActual(before).y, 3),
+    })
     expect(after.undoSteps).toBe(1)
   })
 })

@@ -78,7 +78,7 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 
 ## 5. Current state of the repo
 
-Snapshot of `main` as of December 7, 2026, after Phase 1 step 6 (#21) and the pre-step-7 hardening that followed the audit. Check for newer commits before relying on it.
+Snapshot of `main` as of December 7, 2026, after Phase 1 step 8 (Playwright), which followed step 6 (#21) and the pre-step-7 hardening (#25). Check for newer commits before relying on it.
 
 ### 5.1 What exists
 
@@ -92,15 +92,16 @@ Snapshot of `main` as of December 7, 2026, after Phase 1 step 6 (#21) and the pr
 - **Annotation tools (Phase 1 step 5b):** an `AnnotationLayer` on the Konva stage and an `AnnotationToolbar`. Rectangle, ellipse, arrow and freehand tools draw with a live preview; a numbered marker is placed with a click. Shapes are selected by clicking them with any tool (as in macOS Preview), then moved, resized (Transformer) or deleted (toolbar, Delete or Backspace). The canvas is displayed scaled to fit the page while staying at native resolution. Annotations follow their image when an image is replaced or cleared, or the normalization mode changes. The rules are in `.claude/skills/canvas-conventions`.
 - **Text tool (Phase 1 step 5c):** click to place text and type it in place (an HTML textarea laid over the Stage, matched to the display scale), double-click text to edit it, Enter to commit, Escape to cancel. The editing session is the `textEditor` store. A hint under the editor names the keys (step 6).
 - **Undo and redo (Phase 1 step 6):** the `annotationHistory` store records every change to the annotation list (selection isn't a step, 100 steps kept), through ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y elsewhere) and toolbar buttons. Layout changes aren't steps: saved steps are re-placed on the new layout. A "?" button (or the ? key) opens a panel listing every canvas shortcut.
+- **End-to-end tests (Phase 1 step 8):** Playwright in `apps/desktop/e2e`, run with `npm run e2e` against a production build served on its own port, and as a second CI job. Specs drive the canvas by coordinates through a page object and read the app through `store/testState.ts`, a plain-data reading of the stores that only the e2e build exposes. They cover what jsdom can't: drawing, moving, resizing, text editing, undo and redo, layout sync, a real clipboard paste, mixed-size and retina samples, and an accessibility scan. No spec compares pixels yet. The rules are in the local `canvas-e2e` skill, and the local `e2e-review` skill audits spec changes.
 - **Core (Phase 0 step 3):** `packages/core` (`@qa-evidence-toolkit/core`) holds the shared evidence model: a versioned `Finding` type (`schemaVersion: 1`) and `validateFinding`, which returns every problem with a path. It's source-only (no build step), environment-neutral (no DOM or Node globals), and has its own Vitest project. The desktop app imports it by workspace name, through `toScreenshotAttachment` in `apps/desktop/src/lib/finding.ts`.
 - **Tests:** unit and component tests next to the code, written test-first. Run `npm test` for the current count.
-- **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. Three local skills hold what's specific to this repo: `vite-conventions` (Vite changes), `canvas-conventions` (the canvas and annotation rules) and `canvas-check` (checking a canvas change in the browser). These guides live in `docs/implementation-guides/`.
+- **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. Five local skills hold what's specific to this repo: `vite-conventions` (Vite changes), `canvas-conventions` (the canvas and annotation rules), `canvas-check` (checking a canvas change in the browser by hand), `canvas-e2e` (writing end-to-end tests for the canvas) and `e2e-review` (auditing Playwright changes). These guides live in `docs/implementation-guides/`.
 - **License (#7):** MIT, in `LICENSE` at the root, with `"license": "MIT"` in each workspace `package.json`.
 - **Workflow:** feature (`feature/…`) and tooling (`chore/…`) branches, merged by pull request with merge commits.
 
 ### 5.2 What does not exist yet
 
-PNG export and copy to clipboard, editable labels (today's labels are fixed HTML headings, not on the canvas), a builder for the Compare finding stub (only `toScreenshotAttachment` exists, and nothing calls it yet), multi-image comparison, Playwright end-to-end tests, the Electron shell, project save and load, the redaction engine, exporters, the Report UI, the AI provider interface, and `packages/triage`.
+PNG export and copy to clipboard, editable labels (today's labels are fixed HTML headings, not on the canvas), a builder for the Compare finding stub (only `toScreenshotAttachment` exists, and nothing calls it yet), multi-image comparison, pixel checks of what the canvas draws, the Electron shell, project save and load, the redaction engine, exporters, the Report UI, the AI provider interface, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -281,21 +282,21 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
    **Order changed on 2026-12-07 (audit):** step 8 now comes before step 7, because step 7's "done when" is a Playwright check. The numbers stay as they were so earlier PR titles remain valid. The order from here is 8(a), 8(b), 7(a), 7(b), 7(c), multi-image, UI polish, 9.
 
-7. **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. Section 7.1 lists what export needs first. Three parts, one PR each:
+7. ⏭️ **Next (7(a) first).** **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. Section 7.1 lists what export needs first. Three parts, one PR each:
    - **7(a) Editable labels on the canvas.** Labels become data (a list, one per image), are drawn on the Stage with space reserved by `computeLayout`, and can be edited. The canvas is rounded to whole pixels. *Done when:* the layout tests cover label space and whole-pixel sizes, and a Playwright check sees an edited label on the canvas.
    - **7(b) Export and copy.** A PNG file and a clipboard copy at native size, without selection handles or drafts, with an open text edit committed first, and with one fixed font. *Done when:* exported pixels match the screen in a Playwright check, including annotations and labels, and the copied image pastes as an image.
    - **7(c) Finding stub.** Build a whole `Finding` (id, title, timestamps, the screenshots and the annotated image) from the comparison. *Done when:* the stub validates against the core model, for every normalization mode.
 
    Settled from step 3's review: intake rejects an image that decodes with a zero width or height, so a 0×0 attachment can't reach the stub. In Chrome that's an SVG declaring `width="0"` or `height="0"`; one with no size at all loads as 300×150.
-8. ⏭️ **Next.** **Add Playwright** for the web build and write the first end-to-end tests for what exists (load or paste two images, annotate, undo), then extend them with each part of step 7. Two parts:
-   - **8(a) Groundwork, before any spec.** Every later spec builds on these (section 11, "Testability groundwork"):
+8. ✅ **Done.** **Add Playwright** for the web build and write the first end-to-end tests for what exists (load or paste two images, annotate, undo), then extend them with each part of step 7. Two parts:
+   - ✅ **8(a) Groundwork, before any spec.** Every later spec builds on these (section 11, "Testability groundwork"):
      - a documented, test-only way to read canvas state (annotations, selection, stage size, display scale), so specs don't reach into Konva's internals or the `window.Konva` global
      - stable handles (a role and name, or a test id) on the toolbar controls and the canvas container
      - shared canvas helpers that turn canvas coordinates into screen coordinates and draw, drag and resize by them, written up as a local canvas e2e skill (kit candidate KC-23)
      - the reference pairs from section 11
 
      *Done when:* one spec loads the sample pair, draws a rectangle through the helpers, and reads it back through the test-only state.
-   - **8(b) The first specs.** Cover what jsdom can't reach: the wiring in the two Konva components (pressing, dragging and resizing a shape, double-click to edit text, the display scale), that `main.tsx` starts layout sync and history, and a real paste (grant the clipboard permission and write an image to the clipboard, instead of a synthetic event). Add an automated accessibility scan of the page, and run one smoke spec against the production build (`vite preview`), which is what Electron will load.
+   - ✅ **8(b) The first specs.** Cover what jsdom can't reach: the wiring in the two Konva components (pressing, dragging and resizing a shape, double-click to edit text, the display scale), that `main.tsx` starts layout sync and history, and a real paste (grant the clipboard permission and write an image to the clipboard, instead of a synthetic event). Add an automated accessibility scan of the page, and run one smoke spec against the production build (`vite preview`), which is what Electron will load.
 
    *Done when:* they run in CI, upload a trace when one fails, and failing one on purpose fails the check.
 9. **Add the Electron shell** with native dialogs and clipboard. Settle where it lives first (section 4), and make asset URLs relative (section 7.1). *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes on a macOS runner.
@@ -346,7 +347,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 - **Unit and integration (Vitest and Testing Library):** TDD by default for everything in `src/lib`, stores, the core package, and triage. Keep the existing pattern of tests next to code.
 - **End-to-end (Playwright):** covers what jsdom cannot, including real canvas rendering and export fidelity (pixel comparisons of exported images), the paste and drag flows, and the full Compare to Report flow. Add a smoke test for the Electron app using Playwright's Electron support (confirm its current status).
-- **What only end-to-end tests can reach today (2026-12-07 audit):** `ComparisonCanvas` and `AnnotationLayer` hold behavior with no unit test: the 75% height rule and whole-pixel Stage size, turning a Konva event into a press, the window pointer-move handler, drag end and transform end writing to the store, and hiding text while it's edited. Move what's pure into `src/lib` when a step touches it, and cover the rest in Playwright (step 8). Nothing tests that `main.tsx` starts layout sync and history.
+- **What only end-to-end tests can reach (2026-12-07 audit; covered at step 8):** `ComparisonCanvas` and `AnnotationLayer` hold behavior with no unit test: the 75% height rule and whole-pixel Stage size, turning a Konva event into a press, the window pointer-move handler, drag end and transform end writing to the store, and hiding text while it's edited. The specs now exercise each of these, and that `main.tsx` starts layout sync and history: removing either call, or a drag-end or double-click handler, fails a spec. Still move what's pure into `src/lib` when a step touches it.
 - **Testability groundwork (step 8):** the first three are step 8(a), built before the first spec because each later spec depends on them; the last three are part of step 8(b).
   - *Test-only canvas state (8(a)).* Browser checks today read `window.Konva.stages[0]` and Konva node internals, which a bundling change or a Konva upgrade can break. Expose a small documented reader instead, and keep it out of what users can reach in the packaged app.
   - *Stable handles (8(a)).* The slots have test ids and a role with a name; the toolbar and canvas container need the same, so specs never depend on class names. This is also what lets the UI polish pass restyle freely.
@@ -354,7 +355,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
   - *Real clipboard (8(b)).* Drive paste and copy through the browser's clipboard with the permission granted, not synthetic events, so step 7(b)'s copy can be checked the same way.
   - *Accessibility scan (8(b)).* Lint sees static markup only. A scan of the running page catches focus, naming and contrast problems, and is the check the UI polish pass must keep green.
   - *Production-build smoke (8(b)).* One spec against `vite preview`, since the dev server and the built bundle can differ.
-- **Reference pairs:** the Compare spec asks for a small set of sample pairs. Only one exists (`apps/desktop/fixtures`). Add synthetic pairs for very different aspect ratios (a phone beside a desktop capture) and a large retina capture at step 8, and a set of three for multi-image.
+- **Reference pairs:** `apps/desktop/fixtures` holds the original pair plus the ones `generate.mjs` draws: a phone beside a desktop capture, large retina captures, and a set of three for multi-image. Add to the generator, never by hand, so every sample stays synthetic and reproducible.
 - **A test must be able to fail.** The audit found tests that passed with the code under them removed (the stretch default, `App` without its comparison view). Give a new test that passes before its code exists a mutation check, as `kit-dev:work-step` and `kit-testing:review-tests` describe.
 - **Redaction tests:** table-driven tests with known secret samples and known safe strings, plus a check that nothing unredacted reaches an exporter or the AI provider interface.
 - **Triage tests:** sanitized fixture result files with hand-computed expected flake rates and clusters.
@@ -362,7 +363,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 - **CI checks to add, and when (2026-12-07 audit):**
   - ✅ Done on 2026-12-07, in repo settings: Dependabot alerts and security updates are on, and so is CodeQL default setup. CodeQL isn't a required check; add it to the `main` ruleset only once it has run cleanly for a while.
   - ✅ Done on 2026-12-07, in lint: the `jsx-a11y` and `vitest` plugins (accessibility, no focused tests, every test asserts), `no-restricted-imports` patterns that enforce "import other workspaces by name" (any relative path through `packages/` or `apps/`, or up and into another directory's `src`; a file outside `src`, such as an e2e spec, can still import its own workspace's `../src/...`; `tsc` doesn't catch these), and warnings now fail the lint.
-  - Step 8: a Playwright job, with traces uploaded on failure, including the accessibility scan and the production-build smoke spec.
+  - ✅ Step 8: a Playwright job, with the report and traces uploaded, including the accessibility scan. Every spec runs against the production build, so there's no separate smoke spec. Making the job a required check is a repo setting (the owner's).
   - Step 9: a macOS job for the Electron smoke test, not required until it's stable.
   - Step 12: the plain-Node import check for each package Node loads, not only core.
   - Step 13: the Triage CLI on this repo's own results.

@@ -162,10 +162,15 @@ Settled with the owner in step 6:
   render.
 - Hooks that need the DOM (`useAvailableSize`, `useAnnotationKeyboard`) are tested with
   `renderHook`. jsdom lacks `ResizeObserver`, so stub it (see `useAvailableSize.test.ts`).
-- Rendering fidelity (crisp strokes, handles following the pointer, cursors) is checked
-  by eye: `kit-dev:run-locally`, then `kit-browser:browser-check`, or the profile's
-  hand-off checklist when no browser tools are available. Playwright pixel checks arrive
-  in step 8.
+- What the Konva components wire up (a press becoming a shape, drag end, transform end,
+  double-click to edit, the whole-pixel Stage) is covered by the Playwright suite
+  (`apps/desktop/e2e`, the `canvas-e2e` skill): a change there needs a spec, or a changed
+  one. Specs read the app through `store/testState.ts`; add a field there when a spec
+  needs to see something new, and never rename one without updating `e2e/`.
+- Rendering fidelity (crisp strokes, handles following the pointer, cursors) is still
+  checked by eye: `kit-dev:run-locally`, then `canvas-check`, or the profile's hand-off
+  checklist when no browser tools are available. Pixel checks arrive with export, in
+  step 7(b).
 
 ## Known limits (deliberate, for now)
 

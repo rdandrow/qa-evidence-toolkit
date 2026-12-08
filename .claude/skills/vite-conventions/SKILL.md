@@ -18,6 +18,12 @@ instead; the root `tsconfig.node.json` type-checks `packages/*/vitest.config.ts`
   never `process.env` (there is no Node process in the browser bundle).
 - Use `.env.local` for anything developer-specific or secret; it's gitignored by the Vite
   scaffold. Never commit a real secret into `.env` / `.env.production`.
+- `.env.e2e` is committed (it holds no secret): `vite build --mode e2e` (`npm run build:e2e`)
+  reads `VITE_E2E=true` from it, and `main.tsx` exposes the test-only state reader only then.
+  That's the one build-time switch in the app. Compare it as a string against the literal
+  (`import.meta.env.VITE_E2E === 'true'`), so the bundler can drop the branch from every other
+  build, and check that it did (`grep __compareTest apps/desktop/dist/assets/*.js` finds nothing).
+  It builds into `dist-e2e`, never `dist`, so a test build can't be packaged by mistake.
 - Don't branch logic on `import.meta.env.DEV`/`PROD` unless genuinely unavoidable (e.g. a dev
   only debug overlay) — code should behave the same in `dev` and `build` so bugs show up before
   shipping.
