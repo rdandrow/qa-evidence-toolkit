@@ -1,4 +1,4 @@
-import { Stage, Layer, Rect, Image as KonvaImage } from 'react-konva'
+import { Stage, Layer, Rect, Image as KonvaImage, Text as KonvaText } from 'react-konva'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { computeLayout, displayScale } from '../lib/layout'
@@ -8,6 +8,8 @@ import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
 import { useAvailableSize } from '../lib/useAvailableSize'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useCanvasViewStore } from '../store/canvasView'
+import { useSlotLabelsStore } from '../store/slotLabels'
+import { TEXT_FONT_FAMILY } from '../lib/textEditing'
 import { useEffect, useRef, useState } from 'react'
 import type Konva from 'konva'
 import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
@@ -15,6 +17,7 @@ import { TextEditor } from './TextEditor'
 import type { KonvaEventObject } from 'konva/lib/Node'
 
 const BACKGROUND_COLOR = '#d4d4d4'
+const LABEL_COLOR = '#171717'
 
 /** The share of the window height the canvas may take, leaving room for the controls. */
 const MAX_HEIGHT_FRACTION = 0.75
@@ -23,6 +26,7 @@ export function ComparisonCanvas() {
   const slotA = useImageSlotsStore((state) => state.slots.A)
   const slotB = useImageSlotsStore((state) => state.slots.B)
   const mode = useLayoutModeStore((state) => state.mode)
+  const labels = useSlotLabelsStore((state) => state.labels)
   const imageA = useHtmlImage(slotA?.dataUrl ?? null)
   const imageB = useHtmlImage(slotB?.dataUrl ?? null)
   const drawing = useAnnotationDrawing()
@@ -32,7 +36,8 @@ export function ComparisonCanvas() {
   const [measureRef, available] = useAvailableSize()
   const setViewScale = useCanvasViewStore((state) => state.setScale)
 
-  const layout = slotA && slotB ? computeLayout(slotA, slotB, mode) : null
+  const layout =
+    slotA && slotB ? computeLayout(slotA, slotB, mode, { labels: { a: labels.A, b: labels.B } }) : null
   // The canvas keeps its native size (annotation coordinates, export); the Stage only
   // displays it scaled down to fit the page.
   const scale = layout
@@ -116,6 +121,27 @@ export function ComparisonCanvas() {
             {imageB && (
               <KonvaImage image={imageB} x={layout.b.x} y={layout.b.y} width={layout.b.width} height={layout.b.height} />
             )}
+            {/* Each image's label, in the band the layout reserves above it. Part of the canvas,
+                so part of an export. One line, cut with an ellipsis if it's wider than the image. */}
+            {layout.labels &&
+              ([
+                [labels.A, layout.labels.a],
+                [labels.B, layout.labels.b],
+              ] as const).map(([text, area], index) => (
+                <KonvaText
+                  key={index}
+                  text={text.trim()}
+                  {...area}
+                  fontSize={layout.labels?.fontSize}
+                  fontFamily={TEXT_FONT_FAMILY}
+                  fill={LABEL_COLOR}
+                  align="center"
+                  verticalAlign="middle"
+                  wrap="none"
+                  ellipsis
+                  listening={false}
+                />
+              ))}
           </Layer>
           <AnnotationLayer draft={drawing.draft} />
         </Stage>

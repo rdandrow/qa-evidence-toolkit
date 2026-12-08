@@ -9,8 +9,8 @@ function App() {
       </header>
       <main className="flex flex-1 flex-col items-start gap-6 overflow-auto p-6">
         <div className="mx-auto flex gap-6">
-          <ImageSlot slot="A" label="Expected" />
-          <ImageSlot slot="B" label="Actual" />
+          <ImageSlot slot="A" />
+          <ImageSlot slot="B" />
         </div>
         <ComparisonView />
       </main>

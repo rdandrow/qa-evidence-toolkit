@@ -55,14 +55,18 @@ export function annotationBounds(a: Annotation): Bounds {
   }
 }
 
-/** The images and where the layout draws them, or null until both are loaded. */
+/**
+ * The images and where the layout draws them, or null until both are loaded. The labels
+ * matter only through the band they reserve above the images.
+ */
 export function placementsFor(
   slots: Record<Slot, LoadedImage | null>,
   mode: NormalizationMode,
+  labels: Record<Slot, string> = { A: '', B: '' },
 ): Placements | null {
   const { A, B } = slots
   if (!A || !B) return null
-  const layout = computeLayout(A, B, mode)
+  const layout = computeLayout(A, B, mode, { labels: { a: labels.A, b: labels.B } })
   return {
     A: { image: A.dataUrl, rect: layout.a },
     B: { image: B.dataUrl, rect: layout.b },

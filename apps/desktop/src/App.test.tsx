@@ -17,8 +17,8 @@ describe('App', () => {
   it('renders an Expected and an Actual image slot', () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'Expected' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Actual' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Expected' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Actual' })).toBeInTheDocument()
   })
 
   it('shows the comparison once both slots hold an image', () => {

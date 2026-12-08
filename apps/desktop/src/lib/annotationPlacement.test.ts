@@ -88,6 +88,17 @@ describe('placementsFor', () => {
       B: { image: 'b', rect: { x: 404, y: 0, width: 400, height: 300 } },
     })
   })
+
+  it('places the images below the label band when there are labels', () => {
+    const placements = placementsFor(
+      { A: image('a', 400, 300), B: image('b', 800, 600) },
+      'match-height',
+      { A: 'Expected', B: '' },
+    )
+
+    expect(placements?.A.rect).toEqual({ x: 0, y: 28, width: 400, height: 300 })
+    expect(placements?.B.rect).toEqual({ x: 404, y: 28, width: 400, height: 300 })
+  })
 })
 
 describe('reconcileAnnotations', () => {

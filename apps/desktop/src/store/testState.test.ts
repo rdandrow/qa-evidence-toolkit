@@ -8,6 +8,7 @@ import { useAnnotationsStore } from './annotations'
 import { useCanvasViewStore } from './canvasView'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
+import { useSlotLabelsStore } from './slotLabels'
 import { readTestState } from './testState'
 import { useTextEditorStore } from './textEditor'
 
@@ -20,6 +21,7 @@ describe('readTestState', () => {
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useActiveSlotStore.setState({ active: null, loading: [] })
     useLayoutModeStore.setState({ mode: 'match-height' })
+    useSlotLabelsStore.setState({ labels: { A: 'Expected', B: 'Actual' } })
     useCanvasViewStore.setState({ scale: 1 })
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
     useAnnotationToolStore.setState({ tool: 'select', style: DEFAULT_STYLE })
@@ -30,6 +32,7 @@ describe('readTestState', () => {
   it('describes an empty app', () => {
     expect(readTestState()).toEqual({
       slots: { A: null, B: null },
+      labels: { A: 'Expected', B: 'Actual' },
       activeSlot: null,
       loadingSlots: [],
       mode: 'match-height',
@@ -55,7 +58,18 @@ describe('readTestState', () => {
     useImageSlotsStore.setState({ slots: { A: expected, B: actual } })
     useLayoutModeStore.setState({ mode: 'fit' })
 
-    expect(readTestState().layout).toEqual(computeLayout(expected, actual, 'fit'))
+    expect(readTestState().layout).toEqual(
+      computeLayout(expected, actual, 'fit', { labels: { a: 'Expected', b: 'Actual' } }),
+    )
+    expect(readTestState().layout?.labels).not.toBeNull()
+  })
+
+  it('reports the labels, and a layout with no band once they are all blank', () => {
+    useImageSlotsStore.setState({ slots: { A: expected, B: actual } })
+    useSlotLabelsStore.setState({ labels: { A: '', B: ' ' } })
+
+    expect(readTestState().labels).toEqual({ A: '', B: ' ' })
+    expect(readTestState().layout?.labels).toBeNull()
   })
 
   it('reports annotations, the selection, the tool, the scale and the active slot', () => {

@@ -69,6 +69,31 @@ export class ComparePage {
     return this.page.getByRole('group', { name, exact: true })
   }
 
+  /** The text field in a slot's card that holds its label. */
+  labelField(label: SlotLabel): Locator {
+    return this.slot(label).getByRole('textbox', { name: 'Image label' })
+  }
+
+  /** Replaces a slot's label. An empty string clears it. */
+  async renameSlot(label: SlotLabel, text: string) {
+    await this.labelField(label).fill(text)
+  }
+
+  /**
+   * The pixels of the area above an image where its label is drawn, as a PNG. Labels are
+   * canvas pixels, so this is how a spec sees that one changed; compare two of these with
+   * `Buffer.equals`, never against a stored file.
+   */
+  async labelPixels(label: SlotLabel): Promise<Buffer> {
+    const { layout, scale } = await this.state()
+    const area = label === 'Expected' ? layout?.labels?.a : layout?.labels?.b
+    if (!area) throw new Error('No label band: every label is blank, or the images are not loaded')
+    const origin = await this.toScreen(area)
+    return this.page.screenshot({
+      clip: { x: origin.x, y: origin.y, width: area.width * scale, height: area.height * scale },
+    })
+  }
+
   slotPreview(label: SlotLabel): Locator {
     return this.slot(label).getByRole('img')
   }
