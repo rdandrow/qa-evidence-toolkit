@@ -1,8 +1,9 @@
-import { useId, useRef, useState, type ChangeEvent, type DragEvent, type ClipboardEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type DragEvent, type FocusEvent } from 'react'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
-import { getImageFileFromClipboard } from '../lib/clipboard'
+import { useSlotPaste } from '../lib/useSlotPaste'
+import { useActiveSlotStore } from '../store/activeSlot'
 
 interface ImageSlotProps {
   slot: SlotId
@@ -14,7 +15,10 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   const setSlotImage = useImageSlotsStore((state) => state.setSlotImage)
   const clearSlot = useImageSlotsStore((state) => state.clearSlot)
   const [error, setError] = useState<string | null>(null)
+  const isActive = useActiveSlotStore((state) => state.active === slot)
+  const setActive = useActiveSlotStore((state) => state.setActive)
   const inputRef = useRef<HTMLInputElement>(null)
+  const zoneRef = useRef<HTMLDivElement>(null)
   const headingId = useId()
   // Counts attempts (and clears), so a load that finishes after a newer one is ignored.
   const latestAttempt = useRef(0)
@@ -59,8 +63,13 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
     event.preventDefault()
   }
 
-  function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
-    void acceptFile(getImageFileFromClipboard(event.nativeEvent))
+  useSlotPaste(slot, zoneRef, (file) => void acceptFile(file))
+
+  // Tabbing out of the slot ends its turn as the paste target. A blur with nowhere to go (a
+  // press on the slot's own background) doesn't.
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    const next = event.relatedTarget
+    if (isActive && next instanceof Node && !event.currentTarget.contains(next)) setActive(null)
   }
 
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -79,12 +88,14 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
       data-testid={`slot-${slot}-dropzone`}
       role="group"
       aria-labelledby={headingId}
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the zone must take focus to receive a paste; it's a named group, and its buttons do the keyboard work
-      tabIndex={0}
+      ref={zoneRef}
+      data-active={isActive || undefined}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
-      onPaste={handlePaste}
-      className="flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center focus:outline-none focus:ring-2 focus:ring-blue-400"
+      onPointerDown={() => setActive(slot)}
+      onFocus={() => setActive(slot)}
+      onBlur={handleBlur}
+      className={`flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center ${isActive ? 'ring-2 ring-blue-400' : ''}`}
     >
       <h2 id={headingId} className="mb-2 text-sm font-medium text-neutral-700">
         {label}
