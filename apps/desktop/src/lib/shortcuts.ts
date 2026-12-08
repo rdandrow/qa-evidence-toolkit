@@ -1,7 +1,7 @@
 /**
  * The keyboard and pointer shortcuts the canvas handles, labelled for the user's platform,
  * for the shortcuts panel and the text editor's hint. Keep in step with
- * `useAnnotationKeyboard`, `TextEditor`, the text tool's double-click, and `useSlotPaste`.
+ * `useAnnotationKeyboard`, `TextEditor`, and the text tool's double-click.
  */
 
 /** True on macOS and iOS, where shortcuts use ⌘ and the Enter key is labelled Return. */
@@ -25,10 +25,6 @@ const shiftReturn = (apple: boolean) => (apple ? '⇧Return' : 'Shift+Enter')
 
 export function shortcutGroups(apple: boolean): ShortcutGroup[] {
   return [
-    {
-      title: 'Images',
-      shortcuts: [{ action: 'Paste into the active slot, or the first empty one', keys: [apple ? '⌘V' : 'Ctrl+V'] }],
-    },
     {
       title: 'Annotations',
       shortcuts: [

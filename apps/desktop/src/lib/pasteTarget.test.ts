@@ -13,6 +13,11 @@ describe('pasteTarget', () => {
     expect(pasteTarget(null, { A: image, B: null })).toBe('B')
   })
 
+  it('skips an empty slot that is still loading an image', () => {
+    expect(pasteTarget(null, { A: null, B: null }, ['A'])).toBe('B')
+    expect(pasteTarget(null, { A: null, B: null }, ['A', 'B'])).toBeNull()
+  })
+
   it('is nothing when every slot is full and none is active', () => {
     expect(pasteTarget(null, { A: image, B: image })).toBeNull()
   })

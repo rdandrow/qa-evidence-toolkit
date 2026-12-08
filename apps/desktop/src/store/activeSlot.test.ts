@@ -3,7 +3,7 @@ import { useActiveSlotStore } from './activeSlot'
 
 describe('useActiveSlotStore', () => {
   beforeEach(() => {
-    useActiveSlotStore.setState({ active: null })
+    useActiveSlotStore.setState({ active: null, loading: [] })
   })
 
   it('starts with no active slot', () => {
@@ -24,6 +24,27 @@ describe('useActiveSlotStore', () => {
     const unsubscribe = useActiveSlotStore.subscribe(listener)
 
     useActiveSlotStore.getState().setActive('A')
+    unsubscribe()
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('tracks which slots are loading an image', () => {
+    useActiveSlotStore.getState().setLoading('A', true)
+    useActiveSlotStore.getState().setLoading('B', true)
+    expect(useActiveSlotStore.getState().loading).toEqual(['A', 'B'])
+
+    useActiveSlotStore.getState().setLoading('A', false)
+    expect(useActiveSlotStore.getState().loading).toEqual(['B'])
+  })
+
+  it('does not notify subscribers when a slot is already marked that way', () => {
+    useActiveSlotStore.getState().setLoading('A', true)
+    const listener = vi.fn()
+    const unsubscribe = useActiveSlotStore.subscribe(listener)
+
+    useActiveSlotStore.getState().setLoading('A', true)
+    useActiveSlotStore.getState().setLoading('B', false)
     unsubscribe()
 
     expect(listener).not.toHaveBeenCalled()

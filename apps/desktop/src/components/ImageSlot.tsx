@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent, type DragEvent, type FocusEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
@@ -17,14 +17,21 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
   const [error, setError] = useState<string | null>(null)
   const isActive = useActiveSlotStore((state) => state.active === slot)
   const setActive = useActiveSlotStore((state) => state.setActive)
+  const setLoading = useActiveSlotStore((state) => state.setLoading)
   const inputRef = useRef<HTMLInputElement>(null)
   const zoneRef = useRef<HTMLDivElement>(null)
   const headingId = useId()
   // Counts attempts (and clears), so a load that finishes after a newer one is ignored.
   const latestAttempt = useRef(0)
 
-  function reject(message: string) {
+  /** Drops any load still on the way: its result is ignored, and the slot counts as free again. */
+  function abandonLoad() {
     latestAttempt.current += 1
+    setLoading(slot, false)
+  }
+
+  function reject(message: string) {
+    abandonLoad()
     setError(message)
   }
 
@@ -38,11 +45,16 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
 
     const attempt = ++latestAttempt.current
     setError(null)
+    // This slot has had its turn: the next paste goes to the next empty slot, not over this one.
+    if (useActiveSlotStore.getState().active === slot) setActive(null)
+    setLoading(slot, true)
     try {
       const loaded = await loadImageFile(file)
       if (attempt === latestAttempt.current) setSlotImage(slot, loaded)
     } catch {
       if (attempt === latestAttempt.current) setError('Could not load that file as an image.')
+    } finally {
+      if (attempt === latestAttempt.current) setLoading(slot, false)
     }
   }
 
@@ -65,20 +77,13 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
 
   useSlotPaste(slot, zoneRef, (file) => void acceptFile(file))
 
-  // Tabbing out of the slot ends its turn as the paste target. A blur with nowhere to go (a
-  // press on the slot's own background) doesn't.
-  function handleBlur(event: FocusEvent<HTMLDivElement>) {
-    const next = event.relatedTarget
-    if (isActive && next instanceof Node && !event.currentTarget.contains(next)) setActive(null)
-  }
-
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
     void acceptFile(event.target.files?.[0] ?? null)
     event.target.value = ''
   }
 
   function handleClear() {
-    latestAttempt.current += 1
+    abandonLoad()
     clearSlot(slot)
     setError(null)
   }
@@ -93,8 +98,6 @@ export function ImageSlot({ slot, label }: ImageSlotProps) {
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onPointerDown={() => setActive(slot)}
-      onFocus={() => setActive(slot)}
-      onBlur={handleBlur}
       className={`flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center ${isActive ? 'ring-2 ring-blue-400' : ''}`}
     >
       <h2 id={headingId} className="mb-2 text-sm font-medium text-neutral-700">

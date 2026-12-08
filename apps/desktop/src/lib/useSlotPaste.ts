@@ -27,12 +27,10 @@ export function useSlotPaste(
       if (event.defaultPrevented || isTyping(event.target)) return
       const file = getImageFileFromClipboard(event)
       if (!file) return
-      const { active, setActive } = useActiveSlotStore.getState()
-      if (pasteTarget(active, useImageSlotsStore.getState().slots) !== slot) return
+      const { active, loading } = useActiveSlotStore.getState()
+      if (pasteTarget(active, useImageSlotsStore.getState().slots, loading) !== slot) return
 
       event.preventDefault()
-      // The next paste goes to the next empty slot, not over this one again.
-      setActive(null)
       latestOnFile.current(file)
     }
 

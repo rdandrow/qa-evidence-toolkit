@@ -21,7 +21,7 @@
       {
         "patterns": [
           {
-            "group": ["**/packages/*", "**/packages/*/**", "**/apps/*", "**/apps/*/**"],
+            "group": ["**/packages/*", "**/packages/*/**", "**/apps/*", "**/apps/*/**", "../**/src", "../**/src/**"],
             "message": "Import another workspace by its package name (@qa-evidence-toolkit/...), never by a relative path."
           }
         ]

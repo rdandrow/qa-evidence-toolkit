@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ImageSlot } from './ImageSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
@@ -43,7 +43,7 @@ describe('ImageSlot', () => {
     // @ts-expect-error -- test double for the DOM Image constructor
     globalThis.Image = FakeImage
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
-    useActiveSlotStore.setState({ active: null })
+    useActiveSlotStore.setState({ active: null, loading: [] })
     heldLoads = []
   })
 
@@ -164,16 +164,6 @@ describe('ImageSlot', () => {
       expect(slotNames()).toEqual({ A: 'new.png', B: null })
     })
 
-    it('stays active when the focus leaves for nowhere, as on a press on its own background', async () => {
-      const user = userEvent.setup()
-      renderBoth()
-      await user.tab()
-
-      fireEvent.blur(document.activeElement!, { relatedTarget: null })
-
-      expect(screen.getByTestId('slot-A-dropzone')).toHaveAttribute('data-active', 'true')
-    })
-
     it('stops being active when something outside the slots is pressed', async () => {
       renderBoth()
 
@@ -185,21 +175,73 @@ describe('ImageSlot', () => {
       await waitFor(() => expect(slotNames()).toEqual({ A: 'one.png', B: null }))
     })
 
-    it('makes a slot active while the keyboard focus is inside it', async () => {
+    it('is not changed by keyboard focus alone', async () => {
       const user = userEvent.setup()
       renderBoth()
 
       await user.tab()
-      expect(screen.getByTestId('slot-A-dropzone')).toHaveAttribute('data-active', 'true')
-      await user.tab()
-      await user.tab()
-      expect(screen.getByTestId('slot-A-dropzone')).not.toHaveAttribute('data-active')
-      expect(screen.getByTestId('slot-B-dropzone')).toHaveAttribute('data-active', 'true')
-      await user.tab()
-      await user.tab()
 
-      expect(screen.getByLabelText('notes')).toHaveFocus()
-      expect(screen.getByTestId('slot-B-dropzone')).not.toHaveAttribute('data-active')
+      expect(document.activeElement).toBe(within(screen.getByTestId('slot-A-dropzone')).getByRole('button'))
+      expect(screen.getByTestId('slot-A-dropzone')).not.toHaveAttribute('data-active')
+    })
+
+    it('moves on from a slot once it takes an image another way', async () => {
+      const user = userEvent.setup()
+      renderBoth()
+      const expected = screen.getByTestId('slot-A-dropzone')
+
+      firePointerDown(expected)
+      await user.upload(within(expected).getByLabelText(/expected/i), makeImageFile('picked.png'))
+      await waitFor(() => expect(slotNames().A).toBe('picked.png'))
+      expect(expected).not.toHaveAttribute('data-active')
+      firePaste(document.body, pasted('pasted.png'))
+
+      await waitFor(() => expect(slotNames()).toEqual({ A: 'picked.png', B: 'pasted.png' }))
+    })
+
+    it('sends a second paste to the next slot while the first is still loading', async () => {
+      renderBoth()
+      const slow = (name: string) => [
+        { kind: 'file', type: 'image/webp', getAsFile: () => new File(['slow'], name, { type: 'image/webp' }) },
+      ]
+
+      firePaste(document.body, slow('first.webp'))
+      firePaste(document.body, slow('second.webp'))
+      await waitFor(() => expect(heldLoads).toHaveLength(2))
+      for (const load of heldLoads) {
+        load.width = 50
+        load.height = 50
+        load.onload?.()
+      }
+
+      await waitFor(() => expect(slotNames()).toEqual({ A: 'first.webp', B: 'second.webp' }))
+    })
+
+    it('frees a slot for the next paste when its load fails', async () => {
+      renderBoth()
+
+      firePaste(document.body, [
+        { kind: 'file', type: 'image/gif', getAsFile: () => new File(['bad'], 'bad.gif', { type: 'image/gif' }) },
+      ])
+      await within(screen.getByTestId('slot-A-dropzone')).findByRole('alert')
+      firePaste(document.body, pasted('good.png'))
+
+      await waitFor(() => expect(slotNames()).toEqual({ A: 'good.png', B: null }))
+    })
+
+    it('frees a slot for the next paste when it is cleared mid-load', async () => {
+      const user = userEvent.setup()
+      useImageSlotsStore.getState().setSlotImage('A', { name: 'old.png', dataUrl: 'data:image/png;base64,old', width: 1, height: 1 })
+      renderBoth()
+      const expected = screen.getByTestId('slot-A-dropzone')
+      fireDrop(expected, [new File(['slow'], 'slow.webp', { type: 'image/webp' })])
+      await waitFor(() => expect(heldLoads).toHaveLength(1))
+
+      await user.click(within(expected).getByRole('button', { name: /clear/i }))
+      firePointerDown(document.body)
+      firePaste(document.body, pasted('good.png'))
+
+      await waitFor(() => expect(slotNames()).toEqual({ A: 'good.png', B: null }))
     })
 
     it('does nothing when every slot is full and none is active', async () => {

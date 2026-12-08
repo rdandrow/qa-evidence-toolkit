@@ -38,9 +38,8 @@ describe('shortcutGroups', () => {
   it('lists every shortcut the canvas handles, in groups', () => {
     const groups = shortcutGroups(false)
 
-    expect(groups.map((g) => g.title)).toEqual(['Images', 'Annotations', 'Text', 'Help'])
+    expect(groups.map((g) => g.title)).toEqual(['Annotations', 'Text', 'Help'])
     expect(groups.flatMap((g) => g.shortcuts.map((s) => s.action))).toEqual([
-      'Paste into the active slot, or the first empty one',
       'Undo',
       'Redo',
       'Delete the selection',
@@ -51,13 +50,6 @@ describe('shortcutGroups', () => {
       'Edit existing text',
       'Show shortcuts',
     ])
-  })
-
-  it('labels paste for the platform', () => {
-    const pasteKeys = (apple: boolean) => shortcutGroups(apple)[0].shortcuts[0].keys
-
-    expect(pasteKeys(true)).toEqual(['⌘V'])
-    expect(pasteKeys(false)).toEqual(['Ctrl+V'])
   })
 })
 

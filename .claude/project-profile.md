@@ -75,7 +75,8 @@ server is the whole app.
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
   `npm run lint` (`oxlint --deny-warnings --report-unused-disable-directives`, one `.oxlintrc.json` for
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
-  `no-restricted-imports` against relative imports across workspaces; no baseline or
+  `no-restricted-imports` against relative imports across workspaces (a path through
+  `packages/`, `apps/`, or a `src` directory above the file); no baseline or
   suppressions file, and no inline suppressions). There's no formatter
   script.
 - **Generated code:** n/a
