@@ -3,7 +3,10 @@ import type { SlotId } from './imageSlots'
 
 export const DEFAULT_LABELS: Record<SlotId, string> = { A: 'Expected', B: 'Actual' }
 
-/** Long enough for a build number or a device name; short enough to fit above an image. */
+/**
+ * Long enough for a build number and a device name. To be revisited (suite handoff, section
+ * 4, "The longest label"): the card's field shows about 40 characters without scrolling.
+ */
 export const LABEL_MAX_LENGTH = 60
 
 /** The text cut to the limit, without leaving half of a two-unit character (an emoji) at the end. */

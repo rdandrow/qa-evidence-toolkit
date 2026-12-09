@@ -71,6 +71,7 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | Where the Electron shell lives | Inside `apps/desktop` (section 6 and that package's README). Section 5.4 and the Compare spec once said a separate package; settle it before step 9 |
 | When the AI layer (section 9) is built | After Phase 4, as its own step. No numbered step builds it today, so v1 ships without it unless the owner schedules one |
 | Secrets visible in screenshots | The redaction engine is text-only. Default: say so in the UI and docs, and leave a redact-box annotation tool for after the MVP |
+| The longest label | 60 characters for now (`LABEL_MAX_LENGTH`), kept on 2026-12-08 until the owner has tested more. The card's field shows about 40 without scrolling, and a label wider than its image is cut with an ellipsis. Revisit in the UI polish pass at the latest: a lower limit (40 was suggested), and whether to show a counter near it |
 | The app's look and feel | Decide before the UI polish pass in section 10: a reference app or two, light only or light and dark, and whether tools get icons. Until then the UI stays plain and functional |
 | Scheduled mutation testing | None: mutations are run by hand in review (`kit-testing:review-tests`). Option: a weekly job over `src/lib`, `src/store` and `packages/core`; check that the tool supports the installed Vitest first |
 | A coverage threshold in CI | None: coverage stays a guide. Option: a floor on `src/lib`, `src/store` and `packages/core` only, where the rule is already "fully unit tested" |
@@ -311,6 +312,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
   - one set of design tokens (color, spacing, type, radius) in Tailwind's theme, used everywhere, in place of one-off classes
   - the slots, toolbar and canvas frame: hierarchy, spacing, icons for the tools, hover, focus and disabled states, the empty state before any image is loaded
   - feedback: loading and error states, and what happens when a paste has nowhere to go
+  - the label field in the slot card: its longest length and whether it shows a counter (open decision in section 4)
   - a visible keyboard focus everywhere, and text and control contrast that passes the accessibility scan
   - light and dark themes, if the owner wants both
   - the app's name, page title and icon
