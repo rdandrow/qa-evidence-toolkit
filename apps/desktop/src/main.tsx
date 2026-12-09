@@ -1,10 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/700.css'
 import './index.css'
 import App from './App.tsx'
 import { trackAnnotationHistory } from './store/annotationHistory'
 import { syncAnnotationsWithLayout } from './store/annotationLayoutSync'
 import { readTestState } from './store/testState'
+import { loadCanvasFont } from './lib/canvasFont'
 
 // Keep annotations on the images they were drawn on as the layout changes.
 syncAnnotationsWithLayout()
@@ -16,8 +19,15 @@ trackAnnotationHistory()
 // bundler drops the reader.
 if (import.meta.env.VITE_E2E === 'true') window.__compareTest = { state: readTestState }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// The canvas font loads before the first draw: a canvas doesn't redraw when a font
+// arrives, so text drawn earlier would keep a fallback font. If it can't load, the app
+// still starts, and the canvas falls back to the browser's default font.
+loadCanvasFont()
+  .catch((error: unknown) => console.error(error))
+  .finally(() =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    ),
+  )

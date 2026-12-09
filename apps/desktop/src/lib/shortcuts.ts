@@ -50,6 +50,13 @@ export function shortcutGroups(apple: boolean): ShortcutGroup[] {
         { action: 'Edit existing text', keys: ['Double-click'] },
       ],
     },
+    {
+      title: 'Export',
+      shortcuts: [
+        { action: 'Export as PNG', keys: [apple ? '⌘S' : 'Ctrl+S'] },
+        { action: 'Copy the image', keys: [apple ? '⇧⌘C' : 'Ctrl+Shift+C'] },
+      ],
+    },
     { title: 'Help', shortcuts: [{ action: 'Show shortcuts', keys: ['?'] }] },
   ]
 }

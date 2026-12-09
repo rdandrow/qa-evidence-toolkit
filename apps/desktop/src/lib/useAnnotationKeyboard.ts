@@ -9,6 +9,10 @@ export interface AnnotationKeyboardHandlers {
   onUndo: () => void
   /** ⇧⌘Z (Ctrl+Shift+Z or Ctrl+Y off macOS). */
   onRedo: () => void
+  /** ⌘S (Ctrl+S off macOS): save the comparison as a PNG. */
+  onExport: () => void
+  /** ⇧⌘C (Ctrl+Shift+C off macOS): copy the comparison as an image. */
+  onCopy: () => void
   /** False while there's no canvas to act on (default true). */
   enabled?: boolean
 }
@@ -39,17 +43,37 @@ function historyKey(event: KeyboardEvent): 'undo' | 'redo' | null {
   return null
 }
 
+/** The export or copy shortcut `event` is, if either. */
+function exportKey(event: KeyboardEvent): 'export' | 'copy' | null {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return null
+  const key = event.key.toLowerCase()
+  if (key === 's' && !event.shiftKey) return 'export'
+  if (key === 'c' && event.shiftKey) return 'copy'
+  return null
+}
+
 /** Window-level shortcuts for the annotation canvas. */
 export function useAnnotationKeyboard({
   onDelete,
   onDeselect,
   onUndo,
   onRedo,
+  onExport,
+  onCopy,
   enabled = true,
 }: AnnotationKeyboardHandlers) {
   useEffect(() => {
     if (!enabled) return
     function onKeyDown(event: KeyboardEvent) {
+      // Export and copy work while typing too: a text field has no use for those keys, and
+      // an open text edit is committed before the image is made.
+      const output = exportKey(event)
+      if (output) {
+        event.preventDefault()
+        if (output === 'export') onExport()
+        else onCopy()
+        return
+      }
       if (isTyping(event.target)) return
       const history = historyKey(event)
       if (history) {
@@ -61,5 +85,5 @@ export function useAnnotationKeyboard({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onDelete, onDeselect, onUndo, onRedo, enabled])
+  }, [onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, enabled])
 }

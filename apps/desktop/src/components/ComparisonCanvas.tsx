@@ -10,13 +10,15 @@ import { useAnnotationToolStore } from '../store/annotationTool'
 import { useCanvasViewStore } from '../store/canvasView'
 import { useSlotLabelsStore } from '../store/slotLabels'
 import { TEXT_FONT_FAMILY } from '../lib/textEditing'
+import { setExportStage } from '../store/comparisonExport'
 import { useEffect, useRef, useState } from 'react'
 import type Konva from 'konva'
 import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
 import { TextEditor } from './TextEditor'
 import type { KonvaEventObject } from 'konva/lib/Node'
 
-const BACKGROUND_COLOR = '#d4d4d4'
+// The gap between images and any letterbox space: white, on screen and in an export (owner's choice).
+const BACKGROUND_COLOR = '#ffffff'
 const LABEL_COLOR = '#171717'
 
 /** The share of the window height the canvas may take, leaving room for the controls. */
@@ -66,6 +68,14 @@ export function ComparisonCanvas() {
     window.addEventListener('pointermove', onWindowPointerMove)
     return () => window.removeEventListener('pointermove', onWindowPointerMove)
   }, [moveDrawing, canvasWidth, canvasHeight])
+
+  // Export, copy and the finding stub draw from this Stage while it's on the page.
+  const hasLayout = layout !== null
+  useEffect(() => {
+    if (!hasLayout) return
+    setExportStage(stageRef.current)
+    return () => setExportStage(null)
+  }, [hasLayout])
 
   if (!layout) return null
 

@@ -3,6 +3,7 @@ import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useCanvasViewStore } from '../store/canvasView'
 import { nearestOption, type Tool } from '../lib/annotationTools'
+import type { ReactNode } from 'react'
 import { ShortcutsHelp } from './ShortcutsHelp'
 
 const TOOLS: { tool: Tool; label: string }[] = [
@@ -21,7 +22,8 @@ const STROKE_WIDTHS = [2, 4, 6, 8]
 const buttonClass =
   'rounded border border-neutral-300 px-2 py-1 text-sm aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white disabled:opacity-40 aria-disabled:opacity-40'
 
-export function AnnotationToolbar() {
+/** `children` go at the end of the toolbar, before the shortcuts button (the export controls). */
+export function AnnotationToolbar({ children }: { children?: ReactNode }) {
   const tool = useAnnotationToolStore((state) => state.tool)
   const toolStyle = useAnnotationToolStore((state) => state.style)
   const setTool = useAnnotationToolStore((state) => state.setTool)
@@ -126,6 +128,7 @@ export function AnnotationToolbar() {
           Redo
         </button>
       </div>
+      {children}
       <ShortcutsHelp />
     </div>
   )

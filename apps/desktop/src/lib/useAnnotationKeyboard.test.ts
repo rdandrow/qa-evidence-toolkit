@@ -7,10 +7,12 @@ function setup(enabled = true) {
   const onDeselect = vi.fn()
   const onUndo = vi.fn()
   const onRedo = vi.fn()
+  const onExport = vi.fn()
+  const onCopy = vi.fn()
   const hook = renderHook(() =>
-    useAnnotationKeyboard({ onDelete, onDeselect, onUndo, onRedo, enabled }),
+    useAnnotationKeyboard({ onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, enabled }),
   )
-  return { onDelete, onDeselect, onUndo, onRedo, hook }
+  return { onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, hook }
 }
 
 describe('useAnnotationKeyboard', () => {
@@ -150,16 +152,75 @@ describe('useAnnotationKeyboard', () => {
     expect(onRedo).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['⌘S', { key: 's', metaKey: true }],
+    ['Ctrl+S', { key: 's', ctrlKey: true }],
+  ])('exports on %s, instead of the browser saving the page', (_, keys) => {
+    const { onExport, onCopy } = setup()
+
+    const handled = !fireEvent.keyDown(window, keys)
+
+    expect(onExport).toHaveBeenCalledTimes(1)
+    expect(onCopy).not.toHaveBeenCalled()
+    expect(handled).toBe(true)
+  })
+
+  it.each([
+    ['⇧⌘C', { key: 'c', metaKey: true, shiftKey: true }],
+    ['⇧⌘C reported as a capital C', { key: 'C', metaKey: true, shiftKey: true }],
+    ['Ctrl+Shift+C', { key: 'C', ctrlKey: true, shiftKey: true }],
+  ])('copies the image on %s, and keeps the browser from acting on it', (_, keys) => {
+    const { onExport, onCopy } = setup()
+
+    const handled = !fireEvent.keyDown(window, keys)
+
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    expect(onExport).not.toHaveBeenCalled()
+    expect(handled).toBe(true)
+  })
+
+  it.each([
+    ['a plain S', { key: 's' }],
+    ['⇧⌘S', { key: 's', metaKey: true, shiftKey: true }],
+    ['⌥⌘S', { key: 's', metaKey: true, altKey: true }],
+    ['⌘C, which is the text copy', { key: 'c', metaKey: true }],
+    ['⌥⇧⌘C', { key: 'c', metaKey: true, shiftKey: true, altKey: true }],
+  ])('neither exports nor copies on %s', (_, keys) => {
+    const { onExport, onCopy } = setup()
+
+    const handled = !fireEvent.keyDown(window, keys)
+
+    expect(onExport).not.toHaveBeenCalled()
+    expect(onCopy).not.toHaveBeenCalled()
+    expect(handled).toBe(false)
+  })
+
+  it('exports and copies while typing in a text field, which has no use for those keys', () => {
+    const { onExport, onCopy } = setup()
+    const field = document.createElement('textarea')
+    document.body.append(field)
+
+    fireEvent.keyDown(field, { key: 's', metaKey: true })
+    fireEvent.keyDown(field, { key: 'c', metaKey: true, shiftKey: true })
+
+    expect(onExport).toHaveBeenCalledTimes(1)
+    expect(onCopy).toHaveBeenCalledTimes(1)
+  })
+
   it('does nothing while disabled', () => {
-    const { onDelete, onDeselect, onUndo } = setup(false)
+    const { onDelete, onDeselect, onUndo, onExport, onCopy } = setup(false)
 
     fireEvent.keyDown(window, { key: 'Delete' })
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    fireEvent.keyDown(window, { key: 's', metaKey: true })
+    fireEvent.keyDown(window, { key: 'c', metaKey: true, shiftKey: true })
 
     expect(onDelete).not.toHaveBeenCalled()
     expect(onDeselect).not.toHaveBeenCalled()
     expect(onUndo).not.toHaveBeenCalled()
+    expect(onExport).not.toHaveBeenCalled()
+    expect(onCopy).not.toHaveBeenCalled()
   })
 
   it('stops listening after unmount', () => {

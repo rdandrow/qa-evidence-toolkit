@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  NOT_EXPORTED_NAME,
+  canvasToPng,
+  copyPngToClipboard,
+  downloadBlob,
+  exportFileName,
+  renderAtNativeSize,
+  type ExportableStage,
+} from './canvasExport'
+
+describe('exportFileName', () => {
+  it('names the file after the local date and time, to the minute', () => {
+    expect(exportFileName(new Date(2026, 11, 8, 14, 30, 59))).toBe('comparison-2026-12-08-1430.png')
+  })
+
+  it('pads single-digit months, days, hours and minutes', () => {
+    expect(exportFileName(new Date(2027, 0, 2, 3, 4))).toBe('comparison-2027-01-02-0304.png')
+  })
+})
+
+/** A stand-in for a Konva Stage: records what it was asked to do, in order. */
+function fakeStage(scale = 0.5) {
+  const log: string[] = []
+  const node = (name: string) => {
+    let visible = true
+    return {
+      visible: (value?: boolean) => {
+        if (value === undefined) return visible
+        visible = value
+        log.push(`${name} ${value ? 'shown' : 'hidden'}`)
+        return undefined
+      },
+    }
+  }
+  const handles = node('handles')
+  const draft = node('draft')
+  let current = { x: scale, y: scale }
+  const canvas = {} as HTMLCanvasElement
+  const stage = {
+    find: vi.fn((selector: string) => {
+      if (selector === 'Transformer') return [handles]
+      if (selector === `.${NOT_EXPORTED_NAME}`) return [draft]
+      return []
+    }),
+    scale: (value?: { x: number; y: number }) => {
+      if (value === undefined) return current
+      current = value
+      log.push(`scale ${value.x}`)
+      return undefined
+    },
+    toCanvas: vi.fn((config: unknown) => {
+      log.push(`render ${JSON.stringify(config)} handles=${String(handles.visible())} draft=${String(draft.visible())}`)
+      return canvas
+    }),
+  }
+  return { stage: stage as unknown as ExportableStage, log, canvas, toCanvas: stage.toCanvas }
+}
+
+describe('renderAtNativeSize', () => {
+  it('renders the whole canvas at scale 1 and its exact size, without handles or drafts', () => {
+    const { stage, log, canvas } = fakeStage(0.772)
+
+    const result = renderAtNativeSize(stage, { width: 1804, height: 560 })
+
+    expect(result).toBe(canvas)
+    expect(log).toEqual([
+      'handles hidden',
+      'draft hidden',
+      'scale 1',
+      'render {"x":0,"y":0,"width":1804,"height":560,"pixelRatio":1} handles=false draft=false',
+      'scale 0.772',
+      'handles shown',
+      'draft shown',
+    ])
+  })
+
+  it('leaves a node that was already hidden hidden', () => {
+    const { stage, log } = fakeStage()
+    const [handles] = (stage.find('Transformer') as unknown as { visible: (v?: boolean) => unknown }[])
+    handles.visible(false)
+    log.length = 0
+
+    renderAtNativeSize(stage, { width: 10, height: 10 })
+
+    expect(log).not.toContain('handles shown')
+  })
+
+  it('puts the stage back even when rendering fails', () => {
+    const { stage, log, toCanvas } = fakeStage(0.5)
+    toCanvas.mockImplementation(() => {
+      throw new Error('out of memory')
+    })
+
+    expect(() => renderAtNativeSize(stage, { width: 10, height: 10 })).toThrow('out of memory')
+    expect(log.slice(-3)).toEqual(['scale 0.5', 'handles shown', 'draft shown'])
+  })
+})
+
+describe('canvasToPng', () => {
+  it('encodes the canvas as a PNG', async () => {
+    const blob = new Blob(['png'], { type: 'image/png' })
+    const toBlob = vi.fn((done: BlobCallback) => done(blob))
+
+    await expect(canvasToPng({ toBlob } as unknown as HTMLCanvasElement)).resolves.toBe(blob)
+    expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/png')
+  })
+
+  it('rejects when the browser could not encode it', async () => {
+    const toBlob = (done: BlobCallback) => done(null)
+
+    await expect(canvasToPng({ toBlob } as unknown as HTMLCanvasElement)).rejects.toThrow(
+      'The image could not be encoded',
+    )
+  })
+})
+
+describe('downloadBlob', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('downloads the blob under the given name, then lets go of its URL', () => {
+    const blob = new Blob(['png'], { type: 'image/png' })
+    const createObjectURL = vi.fn(() => 'blob:export')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
+    const clicked: HTMLAnchorElement[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this)
+    })
+
+    downloadBlob(blob, 'comparison.png')
+
+    expect(createObjectURL).toHaveBeenCalledWith(blob)
+    expect(clicked).toHaveLength(1)
+    expect(clicked[0].download).toBe('comparison.png')
+    expect(clicked[0].getAttribute('href')).toBe('blob:export')
+    expect(clicked[0].isConnected).toBe(false)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:export')
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('copyPngToClipboard', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('writes one PNG item, handing the clipboard the pending image', async () => {
+    const items: unknown[] = []
+    class FakeClipboardItem {
+      readonly data: Record<string, Promise<Blob>>
+      constructor(data: Record<string, Promise<Blob>>) {
+        this.data = data
+      }
+    }
+    vi.stubGlobal('ClipboardItem', FakeClipboardItem)
+    const write = vi.fn(async (written: unknown[]) => {
+      items.push(...written)
+    })
+    const png = Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+
+    await copyPngToClipboard(png, { write } as unknown as Clipboard)
+
+    expect(items).toHaveLength(1)
+    // The promise itself, not the blob: the write must start while the click still counts
+    // as a user gesture, before the image is encoded.
+    expect((items[0] as FakeClipboardItem).data).toEqual({ 'image/png': png })
+    expect((items[0] as FakeClipboardItem).data['image/png']).toBe(png)
+  })
+
+  it('rejects when the clipboard cannot take images', async () => {
+    vi.stubGlobal('ClipboardItem', undefined)
+    const png = Promise.resolve(new Blob())
+
+    await expect(copyPngToClipboard(png, {} as Clipboard)).rejects.toThrow(
+      'This browser cannot copy images',
+    )
+  })
+})
