@@ -131,6 +131,14 @@ mutation takes a few seconds. Mutations that worked at step 8:
 | double-click edits text | delete `onDblClick` in `AnnotationLayer.tsx` | types text and edits it |
 | whole-pixel Stage | change the `Math.floor` in `ComparisonCanvas.tsx` | side by side, scaled to fit |
 | the a11y scan sees the page | make the error text `text-red-200` | page with an error |
+| export at native size | `width: size.width - 1` in `renderAtNativeSize` | exports a PNG at the canvas's native size |
+| an open text edit is in the export | drop `KonvaRenderer.flushSyncFromReconciler` around the commit | the export matches the screen |
+| handles left out | drop `stage.find('Transformer')` from the hidden nodes | the export matches the screen |
+| a drawing in progress left out | drop `name={NOT_EXPORTED_NAME}` on the draft | leaves a shape still being drawn out |
+| white background | `BACKGROUND_COLOR = '#d4d4d4'` | the export matches the screen |
+| bold face bundled | drop `import '@fontsource/inter/700.css'` | loads the bundled canvas font |
+| copy writes a PNG | `'text/plain'` for `'image/png'` in the `ClipboardItem` | copies the image |
+| the stub's image is the canvas | `...layout.a` for `...layout.canvas` | the finding stub validates |
 
 Then `npm run e2e -- --repeat-each 10`. In CI a test that passes only on a retry fails
 the run (`failOnFlakyTests`).
