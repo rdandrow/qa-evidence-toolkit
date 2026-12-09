@@ -76,7 +76,8 @@ test.describe('export and copy', () => {
   test('loads the bundled canvas font in every weight it draws with', async ({ compare }) => {
     await compare.loadPair(pair)
 
-    expect(await compare.canvasFontLoaded(CANVAS_FONT_WEIGHTS, CANVAS_FONT_FAMILY)).toBe(true)
+    const loaded = await compare.loadedFontWeights(CANVAS_FONT_FAMILY)
+    expect(new Set(loaded)).toEqual(new Set(CANVAS_FONT_WEIGHTS.map(String)))
   })
 
   test('copies the image, and the copy pastes back in as an image', async ({ compare }) => {

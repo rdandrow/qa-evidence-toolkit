@@ -341,11 +341,18 @@ export class ComparePage {
     await this.slot(label).getByRole('button', { name: 'Clear' }).click()
   }
 
-  /** Whether the bundled canvas font is loaded, in every weight the canvas draws with. */
-  async canvasFontLoaded(weights: readonly number[], family: string): Promise<boolean> {
+  /**
+   * The weights of `family` the page has loaded. Read from the font faces themselves:
+   * `document.fonts.check` answers true for a weight the page doesn't have, because the
+   * browser would use the nearest one.
+   */
+  async loadedFontWeights(family: string): Promise<string[]> {
     return this.page.evaluate(
-      ({ weights, family }) => weights.every((weight) => document.fonts.check(`${weight} 16px ${family}`)),
-      { weights: [...weights], family },
+      (name) =>
+        [...document.fonts]
+          .filter((face) => face.family.replace(/["']/g, '') === name && face.status === 'loaded')
+          .map((face) => face.weight),
+      family,
     )
   }
 
