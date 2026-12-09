@@ -80,6 +80,17 @@ export class ComparePage {
   }
 
   /**
+   * Resolves once the canvas has repainted. Konva draws on the next animation frame after
+   * a change, so pixels read straight after one can still be the old picture: wait two
+   * frames (the one that paints, and one after) before any screenshot of the canvas.
+   */
+  async canvasPainted() {
+    await this.page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
+  }
+
+  /**
    * Presses a key in a slot's label field with the caret at the end of the text. The caret
    * gets there by selecting everything and pressing the right arrow: `End` doesn't move the
    * caret in a text field on macOS, and focusing a field leaves it at the start.
@@ -97,6 +108,7 @@ export class ComparePage {
    * `Buffer.equals`, never against a stored file.
    */
   async labelPixels(label: SlotLabel): Promise<Buffer> {
+    await this.canvasPainted()
     const { layout, scale } = await this.state()
     const area = label === 'Expected' ? layout?.labels?.a : layout?.labels?.b
     if (!area) throw new Error('No label band: every label is blank, or the images are not loaded')

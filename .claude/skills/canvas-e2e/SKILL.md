@@ -116,8 +116,11 @@ object converts: screen = canvas element's top-left + point × `state.scale`.
 ## Prove the spec can fail
 
 A green e2e run proves the page didn't crash. For each new spec, break the behavior it
-names and watch it fail, then restore (commit first, then `git checkout -- <file>`; or
-use `kit-testing:review-tests`'s `mutate.sh`). The suite rebuilds on every run, so a
+names and watch it fail, then restore. **Commit everything first** (`git status` must be
+clean), then mutate, run, and `git checkout -- <file>`; or use
+`kit-testing:review-tests`'s `mutate.sh`, which backs the file up. At step 7(a) a
+mutation was restored with `git checkout` while the same file held an uncommitted edit,
+and the edit went with it. The suite rebuilds on every run, so a
 mutation takes a few seconds. Mutations that worked at step 8:
 
 | Behavior | Break | Spec that must fail |
@@ -142,9 +145,21 @@ problems; assert `toEqual([])`.
   problems only; the plan records "the canvas has no keyboard path" as a known limit.
 - Don't add `exclude()` or `disableRules()` to get green. Fix the markup, or ask.
 
-## Pixel checks (from step 7(b))
+## Pixel checks
 
-None exist yet. When the export check is written:
+The label specs (step 7(a)) are the first to read pixels: `compare.labelPixels(slot)`
+screenshots the area above an image, and a spec compares two of those with
+`Buffer.equals` ("the label changed", "the other one didn't"). Both come from the same
+run, so no baseline is stored and the platform doesn't matter.
+- **The canvas repaints on the next animation frame** after a change (Konva batches
+  draws). Pixels read straight after an action can be the old picture, which makes a
+  "changed" check flaky and an "unchanged" check blind. `labelPixels` calls
+  `compare.canvasPainted()` first (two animation frames, not a timeout); do the same
+  before any other screenshot of the canvas.
+- Poll for a change (`expect.poll(async () => (await labelPixels()).equals(before)).toBe(false)`);
+  read once for "unchanged", after the state it depends on has been polled.
+
+For the export check in step 7(b):
 - Playwright names screenshot baselines per platform (`-chromium-darwin.png`,
   `-chromium-linux.png`) and says to generate them in the environment that runs them.
   CI is Linux. Either compare two images produced **in the same run** (the export

@@ -22,6 +22,34 @@ interaction choices with the owner before building them.
 - Convert pointer positions with `stage.getRelativePointerPosition()`, which undoes the
   display scale. Never use `getPointerPosition()` for annotation coordinates.
 
+## Whole pixels, and the label band
+
+Settled with the owner in step 7(a):
+- `computeLayout` returns **whole canvas pixels** everywhere (sizes, offsets, the gap). A
+  scaled image is rounded, and a letterboxed one re-centered so it stays in its cell.
+  Don't add a fractional number to a `LayoutResult`: the canvas is exported at exactly
+  this size, and core requires integer image sizes.
+- Each image has a **label** (`store/slotLabels.ts`; "Expected" and "Actual" to start,
+  up to `LABEL_MAX_LENGTH` characters, kept as typed). It's drawn on the canvas, so an
+  export carries it, in a **band above the images** that `computeLayout` reserves while
+  either label has text (`layout.labels`: one area per image, spanning its cell). A
+  blank label draws nothing; when every label is blank the band goes.
+- The label's size follows the **images' height** (`labelMetrics`), not the window and
+  not the display scale. Anything that sets the canvas's size must depend only on the
+  images, the mode and the labels, or the same comparison would export at different
+  sizes in different windows. (Annotation sizes are different: they're chosen on screen
+  once, then stored.)
+- Labels are **edited in the slot card**, in a text field where the heading was; the
+  canvas only draws them (one line, centered, cut with an ellipsis, `listening={false}`).
+  The slot, its file input and its preview are named after the label, or after
+  `DEFAULT_LABELS` while it's blank.
+- Every caller passes the labels to `computeLayout` (`ComparisonCanvas`, `placementsFor`,
+  `readTestState`): a layout computed without them puts the images a band too high.
+- The band appearing or going is a layout change: `syncAnnotationsWithLayout` moves
+  annotations with their images, and it isn't an undo step. Retyping a label moves
+  nothing. A label edit itself isn't undoable from the canvas (the field has its own undo).
+- Annotations can be drawn over the band, like anywhere else on the canvas.
+
 ## Sizes are chosen on screen, stored in canvas pixels
 
 - Stroke width, marker radius and font size mean "how it looks on screen when drawn".

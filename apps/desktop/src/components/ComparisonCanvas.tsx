@@ -133,6 +133,8 @@ export function ComparisonCanvas() {
                   text={text.trim()}
                   {...area}
                   fontSize={layout.labels?.fontSize}
+                  // Keeps a long label's ellipsis off the edge of its image.
+                  padding={Math.round((layout.labels?.fontSize ?? 0) / 3)}
                   fontFamily={TEXT_FONT_FAMILY}
                   fill={LABEL_COLOR}
                   align="center"
