@@ -3,7 +3,10 @@ import type { Locator, Page, Response } from '@playwright/test'
 import type { TestState } from '../../src/store/testState'
 import type { Sample, SamplePair } from '../data/samples'
 
+/** Which slot, by its position: the first is "Expected" and the second "Actual" until the user renames them. */
 export type SlotLabel = 'Expected' | 'Actual'
+
+const SLOT_TEST_ID: Record<SlotLabel, string> = { Expected: 'slot-A-dropzone', Actual: 'slot-B-dropzone' }
 export type ToolName = 'Select' | 'Rectangle' | 'Ellipse' | 'Arrow' | 'Freehand' | 'Text' | 'Marker'
 /** A point in native canvas pixels, the coordinates annotations are stored in. */
 export interface CanvasPoint {
@@ -54,8 +57,74 @@ export class ComparePage {
 
   // --- slots ---
 
+  /**
+   * A slot, found by test id and not by its name: the name is the label the user can edit.
+   * `slotByName` finds one the way assistive technology does, for specs about the name.
+   */
   slot(label: SlotLabel): Locator {
-    return this.page.getByRole('group', { name: label, exact: true })
+    return this.page.getByTestId(SLOT_TEST_ID[label])
+  }
+
+  slotByName(name: string): Locator {
+    return this.page.getByRole('group', { name, exact: true })
+  }
+
+  /** The text field in a slot's card that holds its label. */
+  labelField(label: SlotLabel): Locator {
+    return this.slot(label).getByRole('textbox', { name: 'Image label' })
+  }
+
+  /** Replaces a slot's label. An empty string clears it. */
+  async renameSlot(label: SlotLabel, text: string) {
+    await this.labelField(label).fill(text)
+  }
+
+  /**
+   * Resolves once the canvas has repainted. Konva draws on the next animation frame after
+   * a change, so pixels read straight after one can still be the old picture: wait two
+   * frames (the one that paints, and one after) before any screenshot of the canvas.
+   */
+  async canvasPainted() {
+    await this.page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
+  }
+
+  /**
+   * Presses a key in a slot's label field with the caret at the end of the text. The caret
+   * gets there by selecting everything and pressing the right arrow: `End` doesn't move the
+   * caret in a text field on macOS, and focusing a field leaves it at the start.
+   */
+  async pressAtEndOfLabel(label: SlotLabel, key: string) {
+    const field = this.labelField(label)
+    await field.selectText()
+    await field.press('ArrowRight')
+    await field.press(key)
+  }
+
+  /**
+   * The pixels of the area above an image where its label is drawn, as a PNG. Labels are
+   * canvas pixels, so this is how a spec sees that one changed; compare two of these with
+   * `Buffer.equals`, never against a stored file.
+   */
+  async labelPixels(label: SlotLabel): Promise<Buffer> {
+    await this.canvasPainted()
+    const { layout, scale } = await this.state()
+    const area = label === 'Expected' ? layout?.labels?.a : layout?.labels?.b
+    if (!area) throw new Error('No label band: every label is blank, or the images are not loaded')
+    const origin = await this.toScreen(area)
+    // Whole screen pixels, one in from each edge, so the picture never includes a row of
+    // the image below the band or a column of the neighbouring label.
+    const left = Math.ceil(origin.x) + 1
+    const top = Math.ceil(origin.y) + 1
+    return this.page.screenshot({
+      clip: {
+        x: left,
+        y: top,
+        width: Math.floor(origin.x + area.width * scale) - 1 - left,
+        height: Math.floor(origin.y + area.height * scale) - 1 - top,
+      },
+    })
   }
 
   slotPreview(label: SlotLabel): Locator {
@@ -67,7 +136,7 @@ export class ComparePage {
   }
 
   async chooseFile(label: SlotLabel, file: string | { name: string; mimeType: string; buffer: Buffer }) {
-    await this.page.getByLabel(`Choose file for ${label}`).setInputFiles(file)
+    await this.slot(label).getByLabel(/^Choose file for /).setInputFiles(file)
   }
 
   /** Loads both images through the file inputs and waits until the canvas is laid out. */

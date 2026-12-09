@@ -116,8 +116,11 @@ object converts: screen = canvas element's top-left + point × `state.scale`.
 ## Prove the spec can fail
 
 A green e2e run proves the page didn't crash. For each new spec, break the behavior it
-names and watch it fail, then restore (commit first, then `git checkout -- <file>`; or
-use `kit-testing:review-tests`'s `mutate.sh`). The suite rebuilds on every run, so a
+names and watch it fail, then restore. **Commit everything first** (`git status` must be
+clean), then mutate, run, and `git checkout -- <file>`; or use
+`kit-testing:review-tests`'s `mutate.sh`, which backs the file up. At step 7(a) a
+mutation was restored with `git checkout` while the same file held an uncommitted edit,
+and the edit went with it. The suite rebuilds on every run, so a
 mutation takes a few seconds. Mutations that worked at step 8:
 
 | Behavior | Break | Spec that must fail |
@@ -142,9 +145,21 @@ problems; assert `toEqual([])`.
   problems only; the plan records "the canvas has no keyboard path" as a known limit.
 - Don't add `exclude()` or `disableRules()` to get green. Fix the markup, or ask.
 
-## Pixel checks (from step 7(b))
+## Pixel checks
 
-None exist yet. When the export check is written:
+The label specs (step 7(a)) are the first to read pixels: `compare.labelPixels(slot)`
+screenshots the area above an image, and a spec compares two of those with
+`Buffer.equals` ("the label changed", "the other one didn't"). Both come from the same
+run, so no baseline is stored and the platform doesn't matter.
+- **The canvas repaints on the next animation frame** after a change (Konva batches
+  draws). Pixels read straight after an action can be the old picture, which makes a
+  "changed" check flaky and an "unchanged" check blind. `labelPixels` calls
+  `compare.canvasPainted()` first (two animation frames, not a timeout); do the same
+  before any other screenshot of the canvas.
+- Poll for a change (`expect.poll(async () => (await labelPixels()).equals(before)).toBe(false)`);
+  read once for "unchanged", after the state it depends on has been polled.
+
+For the export check in step 7(b):
 - Playwright names screenshot baselines per platform (`-chromium-darwin.png`,
   `-chromium-linux.png`) and says to generate them in the environment that runs them.
   CI is Linux. Either compare two images produced **in the same run** (the export
@@ -157,16 +172,32 @@ None exist yet. When the export check is written:
 - Pin the font first (suite handoff, section 7.1): text and marker numerals use Arial,
   which a Linux runner may not have.
 
+## Locators: role and name first, a test id where the name isn't stable
+
+- Default to role and accessible name. Such a locator is also a check: it only matches a
+  real button, group or textbox with that name, so losing the role or the name fails a
+  spec, which is an accessibility regression worth hearing about.
+- Use a test id when the name is **user data, generated, or absent**: the slots (their
+  labels are editable, and multi-image adds and removes them) and the canvas container.
+- When a test id replaces a name, keep **one** spec that finds the element by role and
+  name (`slotByName`), so that protection isn't lost.
+- Every locator lives in `ComparePage`, so a renamed control is a one-line change.
+
 ## Traps met so far
 
 - `getByRole('button', { name: 'Choose file' })` matches the hidden file input too
   (`Choose file for Expected`): use `exact: true` or the label locator.
-- A slot is `getByRole('group', { name: 'Expected', exact: true })`; its error is the
-  `alert` **inside** that group, never a page-wide `getByRole('alert')`.
+- A slot's error is the `alert` **inside** that slot (`compare.slotError`), never a
+  page-wide `getByRole('alert')`.
 - `data-active="true"` marks a slot the user pressed, and nothing else.
 - Parameter properties (`constructor(private page: Page)`) don't compile here
   (`erasableSyntaxOnly`), and since Playwright 1.65 field initialisers that use one
   break at runtime: assign fields in the constructor body.
+- **Keys that move the caret differ by platform.** `End` and `Home` don't move the caret in
+  a text field on macOS, and focusing a field leaves the caret at the start, so
+  `press('End')` then `press('Backspace')` deletes nothing locally and a character on
+  Linux CI. Put the caret at the end with `selectText()` then `ArrowRight`
+  (`compare.pressAtEndOfLabel`), or replace the whole value with `fill`.
 - A "nothing happens" assertion has nothing to wait for, so find the signal that would be
   there at once if something had happened. For a paste, a slot that took it is in
   `state.loadingSlots` in the same tick, before its image arrives: assert that's empty,

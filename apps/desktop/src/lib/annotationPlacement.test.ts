@@ -65,6 +65,41 @@ describe('annotationBounds', () => {
   })
 })
 
+describe('reconcileAnnotations: staying on the canvas', () => {
+  // A 30px label band above two 100x100 images, then the band goes.
+  const withBand: Placements = {
+    A: { image: 'a.png', rect: { x: 0, y: 30, width: 100, height: 100 } },
+    B: { image: 'b.png', rect: { x: 110, y: 30, width: 100, height: 100 } },
+  }
+
+  it('keeps a shape drawn in the band at the top edge when the band goes', () => {
+    const inBand = createRect('r', { x: 20, y: 5 }, { x: 60, y: 25 }, style)
+
+    const [moved] = reconcileAnnotations([inBand], withBand, drawnOn)
+
+    // Moved up with its image it would sit at y -25: it stops at the top instead.
+    expect(moved).toMatchObject({ x: 20, y: 0, width: 40, height: 20 })
+  })
+
+  it('keeps the whole of a marker and of a line on the canvas, not only their origin', () => {
+    const marker = createMarker('m', { x: 130, y: 12 }, 1, style)
+    const arrow = createArrow('a', { x: 30, y: 25 }, { x: 60, y: 5 }, style)
+
+    const [movedMarker, movedArrow] = reconcileAnnotations([marker, arrow], withBand, drawnOn)
+
+    expect(annotationBounds(movedMarker).y).toBe(0)
+    expect(annotationBounds(movedArrow).y).toBe(0)
+  })
+
+  it('does not move a shape that is already on the canvas', () => {
+    const onImage = createRect('r', { x: 20, y: 50 }, { x: 60, y: 80 }, style)
+
+    const [moved] = reconcileAnnotations([onImage], withBand, drawnOn)
+
+    expect(moved).toMatchObject({ x: 20, y: 20 })
+  })
+})
+
 describe('placementsFor', () => {
   const image = (dataUrl: string, width: number, height: number) => ({
     name: dataUrl,
@@ -87,6 +122,17 @@ describe('placementsFor', () => {
       A: { image: 'a', rect: { x: 0, y: 0, width: 400, height: 300 } },
       B: { image: 'b', rect: { x: 404, y: 0, width: 400, height: 300 } },
     })
+  })
+
+  it('places the images below the label band when there are labels', () => {
+    const placements = placementsFor(
+      { A: image('a', 400, 300), B: image('b', 800, 600) },
+      'match-height',
+      { A: 'Expected', B: '' },
+    )
+
+    expect(placements?.A.rect).toEqual({ x: 0, y: 28, width: 400, height: 300 })
+    expect(placements?.B.rect).toEqual({ x: 404, y: 28, width: 400, height: 300 })
   })
 })
 

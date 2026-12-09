@@ -6,6 +6,9 @@ test.describe('opening Compare', () => {
     await expect(page).toHaveTitle('Splitshot')
     await expect(compare.slot('Expected')).toBeVisible()
     await expect(compare.slot('Actual')).toBeVisible()
+    // Slots are found by test id; this is the check that each also has its accessible name.
+    await expect(compare.slotByName('Expected')).toHaveCount(1)
+    await expect(compare.slotByName('Actual')).toHaveCount(1)
     await expect(compare.canvas).toHaveCount(0)
     await expect.poll(() => compare.state()).toMatchObject({ slots: { A: null, B: null }, layout: null, annotations: [] })
   })
@@ -20,8 +23,9 @@ test.describe('opening Compare', () => {
       A: { name: pair.expected.name, width: pair.expected.width, height: pair.expected.height },
       B: { name: pair.actual.name, width: pair.actual.width, height: pair.actual.height },
     })
-    // Match height is the default: both keep their size, with the gap between them.
-    expect(state.layout?.canvas.height).toBe(pair.expected.height)
+    // Match height is the default: both keep their size, with the gap between them and the
+    // label band above.
+    expect(state.layout?.canvas.height).toBe(pair.expected.height + state.layout!.labels!.a.height)
     expect(state.layout?.canvas.width).toBeGreaterThan(pair.expected.width + pair.actual.width)
     // The canvas keeps its native size and is only displayed smaller, in whole pixels.
     expect(state.scale).toBeGreaterThan(0)
@@ -57,9 +61,11 @@ test.describe('opening Compare', () => {
       const numbers = [layout!.canvas, layout!.a, layout!.b].flatMap((rect) => Object.values(rect))
       expect(numbers.every((n) => Number.isFinite(n) && n >= 0)).toBe(true)
       expect(layout!.a.height).toBeCloseTo(layout!.b.height, 5)
-      // Neither image is distorted in the default mode.
-      expect(layout!.a.width / layout!.a.height).toBeCloseTo(samples.expected.width / samples.expected.height, 5)
-      expect(layout!.b.width / layout!.b.height).toBeCloseTo(samples.actual.width / samples.actual.height, 5)
+      // Every size is a whole pixel, and neither image is distorted beyond that rounding.
+      expect(numbers.every(Number.isInteger)).toBe(true)
+      const widthFor = (sample: { width: number; height: number }, height: number) => (height * sample.width) / sample.height
+      expect(Math.abs(layout!.a.width - widthFor(samples.expected, layout!.a.height))).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(layout!.b.width - widthFor(samples.actual, layout!.b.height))).toBeLessThanOrEqual(0.5)
       expect(scale).toBeLessThanOrEqual(1)
       const onScreen = await compare.canvasSizeOnScreen()
       expect(onScreen.width).toBeLessThanOrEqual(page.viewportSize()!.width)

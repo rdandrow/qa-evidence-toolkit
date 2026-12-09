@@ -21,6 +21,19 @@ test.describe('getting screenshots in', () => {
     await expect(compare.canvas).toBeVisible()
   })
 
+  test('pastes a screenshot while a label field still has the focus from a rename', async ({ compare }) => {
+    await compare.renameSlot('Expected', 'Figma')
+    await expect(compare.labelField('Expected')).toBeFocused()
+    await compare.copyToClipboard(pair.expected)
+
+    await compare.paste()
+
+    await expect(compare.slotPreview('Expected')).toBeVisible()
+    await expect.poll(async () => (await compare.state()).slots.A?.width).toBe(pair.expected.width)
+    // The label is untouched: the screenshot went to the slot, not into the text field.
+    expect((await compare.state()).labels.A).toBe('Figma')
+  })
+
   test('replaces the screenshot in a slot that was pressed, and only that one', async ({ compare }) => {
     await compare.loadPair(pair)
     await compare.copyToClipboard(pair.actual)

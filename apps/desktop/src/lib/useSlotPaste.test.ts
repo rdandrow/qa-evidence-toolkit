@@ -82,17 +82,39 @@ describe('useSlotPaste', () => {
     expect(onFile).not.toHaveBeenCalled()
   })
 
-  it('leaves a paste into a text field, or one with no image, to the browser', () => {
+  it('leaves a paste with no image to the browser', () => {
+    const { onFile } = mount('A')
+
+    const text = paste(document.body, [{ kind: 'string', type: 'text/plain', getAsFile: () => null }])
+
+    expect(onFile).not.toHaveBeenCalled()
+    expect(text.defaultPrevented).toBe(false)
+  })
+
+  it('leaves text pasted into a text field to that field, even when an image came with it', () => {
     const { onFile } = mount('A')
     const field = document.body.appendChild(document.createElement('textarea'))
 
-    const typed = paste(field)
-    const text = paste(document.body, [{ kind: 'string', type: 'text/plain', getAsFile: () => null }])
+    const typed = paste(field, [
+      { kind: 'string', type: 'text/plain', getAsFile: () => null },
+      { kind: 'file', type: 'image/png', getAsFile: () => file },
+    ])
     field.remove()
 
     expect(onFile).not.toHaveBeenCalled()
     expect(typed.defaultPrevented).toBe(false)
-    expect(text.defaultPrevented).toBe(false)
+  })
+
+  it('takes a screenshot pasted while a text field has focus, such as a slot’s label', () => {
+    const { onFile } = mount('A')
+    const field = document.body.appendChild(document.createElement('input'))
+    field.type = 'text'
+
+    const event = paste(field)
+    field.remove()
+
+    expect(onFile).toHaveBeenCalledExactlyOnceWith(file)
+    expect(event.defaultPrevented).toBe(true)
   })
 
   it('stops its slot being active when something outside its zone is pressed', () => {

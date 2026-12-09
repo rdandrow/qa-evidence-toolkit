@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { ImageSlot } from './ImageSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useActiveSlotStore } from '../store/activeSlot'
+import { DEFAULT_LABELS, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
 
 /** Loads held back by the fake image (any WebP), for a test to finish in the order it wants. */
 let heldLoads: FakeImage[] = []
@@ -44,6 +45,7 @@ describe('ImageSlot', () => {
     globalThis.Image = FakeImage
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useActiveSlotStore.setState({ active: null, loading: [] })
+    useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS } })
     heldLoads = []
   })
 
@@ -52,21 +54,81 @@ describe('ImageSlot', () => {
   })
 
   it('shows a placeholder prompt when empty', () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
 
-    expect(screen.getByText(/expected/i)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Image label' })).toHaveValue('Expected')
     expect(screen.getByText(/paste, drop, or choose/i)).toBeInTheDocument()
   })
 
+  describe('its label', () => {
+    it('is edited in place, and is what the canvas will draw', async () => {
+      const user = userEvent.setup()
+      render(<ImageSlot slot="B" />)
+      const field = screen.getByRole('textbox', { name: 'Image label' })
+
+      await user.clear(field)
+      await user.type(field, 'Build 1.3')
+
+      expect(field).toHaveValue('Build 1.3')
+      expect(useSlotLabelsStore.getState().labels).toEqual({ A: 'Expected', B: 'Build 1.3' })
+    })
+
+    it('names the slot, its file input and its preview', async () => {
+      useSlotLabelsStore.getState().setLabel('A', 'Figma')
+      render(<ImageSlot slot="A" />)
+
+      expect(screen.getByRole('group', { name: 'Figma' })).toBe(screen.getByTestId('slot-A-dropzone'))
+      expect(screen.getByLabelText('Choose file for Figma')).toBeInTheDocument()
+      fireDrop(screen.getByTestId('slot-A-dropzone'), [makeImageFile()])
+      expect(await screen.findByRole('img', { name: 'Figma screenshot' })).toBeInTheDocument()
+    })
+
+    it('still names the slot when the label is blank', () => {
+      useSlotLabelsStore.getState().setLabel('B', '  ')
+      render(<ImageSlot slot="B" />)
+
+      expect(screen.getByRole('group', { name: 'Actual' })).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Image label' })).toHaveAttribute('placeholder', 'Add a label')
+    })
+
+    it('stops at the longest label that fits above an image', () => {
+      render(<ImageSlot slot="A" />)
+
+      expect(screen.getByRole('textbox', { name: 'Image label' })).toHaveAttribute('maxlength', String(LABEL_MAX_LENGTH))
+    })
+
+    it('lets text be dragged into it: the slot only claims drags that carry files', () => {
+      render(<ImageSlot slot="A" />)
+      const field = screen.getByRole('textbox', { name: 'Image label' })
+      const drag = (type: string, dataTransfer: object) => {
+        const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer })
+        field.dispatchEvent(event)
+        return event
+      }
+
+      expect(drag('dragover', { types: ['text/plain'], files: [] }).defaultPrevented).toBe(false)
+      expect(drag('drop', { types: ['text/plain'], files: [] }).defaultPrevented).toBe(false)
+      expect(drag('dragover', { types: ['Files'], files: [] }).defaultPrevented).toBe(true)
+    })
+
+    it('can be pressed to edit without making the slot the paste target', () => {
+      render(<ImageSlot slot="A" />)
+
+      firePointerDown(screen.getByRole('textbox', { name: 'Image label' }))
+
+      expect(screen.getByTestId('slot-A-dropzone')).not.toHaveAttribute('data-active')
+    })
+  })
+
   it('names the drop zone after its label, for assistive technology', () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
 
     expect(screen.getByRole('group', { name: 'Expected' })).toBe(screen.getByTestId('slot-A-dropzone'))
   })
 
   it('loads a file chosen via the file picker into the slot', async () => {
     const user = userEvent.setup()
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
 
     const input = screen.getByLabelText(/expected/i, { selector: 'input[type="file"]' })
     await user.upload(input, makeImageFile())
@@ -77,7 +139,7 @@ describe('ImageSlot', () => {
   })
 
   it('loads a dropped image file into the slot', async () => {
-    render(<ImageSlot slot="B" label="Actual" />)
+    render(<ImageSlot slot="B" />)
     const dropzone = screen.getByTestId('slot-B-dropzone')
     const file = makeImageFile('dropped.png')
 
@@ -89,7 +151,7 @@ describe('ImageSlot', () => {
   })
 
   it('loads a pasted image into the slot', async () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const dropzone = screen.getByTestId('slot-A-dropzone')
     const file = makeImageFile('pasted.png')
 
@@ -110,8 +172,8 @@ describe('ImageSlot', () => {
     function renderBoth() {
       render(
         <>
-          <ImageSlot slot="A" label="Expected" />
-          <ImageSlot slot="B" label="Actual" />
+          <ImageSlot slot="A" />
+          <ImageSlot slot="B" />
           <textarea aria-label="notes" />
         </>,
       )
@@ -181,7 +243,7 @@ describe('ImageSlot', () => {
 
       await user.tab()
 
-      expect(document.activeElement).toBe(within(screen.getByTestId('slot-A-dropzone')).getByRole('button'))
+      expect(screen.getByTestId('slot-A-dropzone')).toContainElement(document.activeElement as HTMLElement)
       expect(screen.getByTestId('slot-A-dropzone')).not.toHaveAttribute('data-active')
     })
 
@@ -290,14 +352,26 @@ describe('ImageSlot', () => {
       expect(slotNames()).toEqual({ A: 'old.png', B: 'old.png' })
     })
 
-    it('leaves a paste into a text field alone', async () => {
+    it('leaves text pasted into a text field alone, even when an image came with it', async () => {
       renderBoth()
 
-      const event = firePaste(screen.getByLabelText('notes'), pasted('one.png'))
+      const event = firePaste(screen.getByLabelText('notes'), [
+        { kind: 'string', type: 'text/plain', getAsFile: () => null },
+        ...pasted('one.png'),
+      ])
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(slotNames()).toEqual({ A: null, B: null })
       expect(event.defaultPrevented).toBe(false)
+    })
+
+    it('takes a screenshot pasted while its label field has the focus', async () => {
+      renderBoth()
+      const field = within(screen.getByTestId('slot-B-dropzone')).getByRole('textbox', { name: 'Image label' })
+
+      firePaste(field, pasted('one.png'))
+
+      await waitFor(() => expect(slotNames()).toEqual({ A: 'one.png', B: null }))
     })
 
     it('leaves a paste with no image alone', () => {
@@ -310,13 +384,13 @@ describe('ImageSlot', () => {
   })
 
   it('keeps the drop zone out of the tab order', () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
 
     expect(screen.getByTestId('slot-A-dropzone')).not.toHaveAttribute('tabindex')
   })
 
   it('ignores a dropped non-image file and keeps the placeholder', async () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const dropzone = screen.getByTestId('slot-A-dropzone')
 
     fireDrop(dropzone, [makeTextFile()])
@@ -326,7 +400,7 @@ describe('ImageSlot', () => {
   })
 
   it('says so when a file cannot be loaded as an image', async () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const dropzone = screen.getByTestId('slot-A-dropzone')
 
     fireDrop(dropzone, [new File(['not-a-gif'], 'broken.gif', { type: 'image/gif' })])
@@ -336,7 +410,7 @@ describe('ImageSlot', () => {
   })
 
   it('shows the error and keeps the current image when a replacement is rejected', async () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const dropzone = screen.getByTestId('slot-A-dropzone')
     fireDrop(dropzone, [makeImageFile('first.png')])
     await screen.findByRole('img', { name: /expected/i })
@@ -348,7 +422,7 @@ describe('ImageSlot', () => {
   })
 
   it('clears the error once a later image loads', async () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const dropzone = screen.getByTestId('slot-A-dropzone')
     fireDrop(dropzone, [makeTextFile()])
     await within(dropzone).findByText(/not an image/i)
@@ -361,7 +435,7 @@ describe('ImageSlot', () => {
 
   it('removes the error when the slot is cleared', async () => {
     const user = userEvent.setup()
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const dropzone = screen.getByTestId('slot-A-dropzone')
     fireDrop(dropzone, [makeImageFile()])
     await screen.findByRole('img', { name: /expected/i })
@@ -374,7 +448,7 @@ describe('ImageSlot', () => {
   })
 
   it('removes the error when a new load starts', async () => {
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const dropzone = screen.getByTestId('slot-A-dropzone')
     fireDrop(dropzone, [makeTextFile()])
     await within(dropzone).findByRole('alert')
@@ -388,7 +462,7 @@ describe('ImageSlot', () => {
 
   describe('when an earlier load finishes after a later one', () => {
     async function loadSlowThenFast() {
-      render(<ImageSlot slot="A" label="Expected" />)
+      render(<ImageSlot slot="A" />)
       const dropzone = screen.getByTestId('slot-A-dropzone')
       fireDrop(dropzone, [new File(['slow'], 'slow.webp', { type: 'image/webp' })])
       await waitFor(() => expect(heldLoads).toHaveLength(1))
@@ -420,7 +494,7 @@ describe('ImageSlot', () => {
 
     it('leaves a cleared slot empty', async () => {
       const user = userEvent.setup()
-      render(<ImageSlot slot="A" label="Expected" />)
+      render(<ImageSlot slot="A" />)
       const dropzone = screen.getByTestId('slot-A-dropzone')
       fireDrop(dropzone, [makeImageFile('first.png')])
       await screen.findByRole('img', { name: /expected/i })
@@ -439,7 +513,7 @@ describe('ImageSlot', () => {
 
   it('clears a filled slot', async () => {
     const user = userEvent.setup()
-    render(<ImageSlot slot="A" label="Expected" />)
+    render(<ImageSlot slot="A" />)
     const input = screen.getByLabelText(/expected/i, { selector: 'input[type="file"]' })
     await user.upload(input, makeImageFile())
     await screen.findByRole('img', { name: /expected/i })

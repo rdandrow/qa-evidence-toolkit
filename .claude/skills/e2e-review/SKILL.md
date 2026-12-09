@@ -100,6 +100,8 @@ grep -rnE "from '@playwright/test'" e2e/*.spec.ts                            # s
 - Screen coordinates typed into a spec. Specs pass canvas coordinates to the helpers.
 - A handle, text or image position hard-coded instead of computed from the state.
 - A drag with no intermediate moves (`steps` removed), or one that never releases.
+- A screenshot of the canvas taken without waiting for it to repaint
+  (`compare.canvasPainted()`): Konva draws on the next animation frame.
 - A change to `TestState` that renames or removes a field without the specs changing in
   the same commit, or a field added with no unit test in `testState.test.ts`.
 

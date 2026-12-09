@@ -8,6 +8,7 @@ import { useAnnotationsStore } from './annotations'
 import { useCanvasViewStore } from './canvasView'
 import { useImageSlotsStore, type SlotId } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
+import { useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
 
 /**
@@ -21,12 +22,17 @@ import { useTextEditorStore } from './textEditor'
 export interface TestState {
   /** Each slot's image by name and native size (not its data), or null when empty. */
   slots: Record<SlotId, { name: string; width: number; height: number } | null>
+  /** Each image's label, as typed. */
+  labels: Record<SlotId, string>
   /** The slot a paste would replace, if the user pressed one. */
   activeSlot: SlotId | null
   /** Slots with an image on the way. Set as soon as a load starts, before the image arrives. */
   loadingSlots: SlotId[]
   mode: NormalizationMode
-  /** The layout the canvas is drawn with, in canvas px, or null until both images are in. */
+  /**
+   * The layout the canvas is drawn with, in whole canvas px, or null until both images are
+   * in. `layout.labels` is the band above the images, or null when every label is blank.
+   */
   layout: LayoutResult | null
   /** Screen px per canvas px. A canvas point (x, y) is drawn at the canvas's top-left + (x, y) * scale. */
   scale: number
@@ -43,6 +49,7 @@ export interface TestState {
 export function readTestState(): TestState {
   const { A, B } = useImageSlotsStore.getState().slots
   const { mode } = useLayoutModeStore.getState()
+  const { labels } = useSlotLabelsStore.getState()
   const { annotations, selectedId } = useAnnotationsStore.getState()
   const { tool, style } = useAnnotationToolStore.getState()
   const { past, future } = useAnnotationHistoryStore.getState()
@@ -52,10 +59,11 @@ export function readTestState(): TestState {
 
   return {
     slots: { A: summary(A), B: summary(B) },
+    labels,
     activeSlot: useActiveSlotStore.getState().active,
     loadingSlots: useActiveSlotStore.getState().loading,
     mode,
-    layout: A && B ? computeLayout(A, B, mode) : null,
+    layout: A && B ? computeLayout(A, B, mode, { labels: { a: labels.A, b: labels.B } }) : null,
     scale: useCanvasViewStore.getState().scale,
     annotations,
     selectedId,

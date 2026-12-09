@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRect, DEFAULT_STYLE } from '../lib/annotations'
 import { trackAnnotationHistory, useAnnotationHistoryStore } from './annotationHistory'
 import { syncAnnotationsWithLayout } from './annotationLayoutSync'
 import { useAnnotationsStore } from './annotations'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
+import { useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
 
 const image = (dataUrl: string, width = 100, height = 100) => ({
@@ -27,6 +28,8 @@ describe('syncAnnotationsWithLayout', () => {
   beforeEach(() => {
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useLayoutModeStore.setState({ mode: 'match-height' })
+    // No labels, so no band above the images: the coordinates below start at y 0.
+    useSlotLabelsStore.setState({ labels: { A: '', B: '' } })
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
     useTextEditorStore.setState({ editing: null, draft: '' })
     stop = syncAnnotationsWithLayout()
@@ -36,6 +39,42 @@ describe('syncAnnotationsWithLayout', () => {
   })
 
   afterEach(() => stop())
+
+  it('moves annotations down with their images when a label band appears, and back up when it goes', () => {
+    // Images 100 tall: the band is 28 tall.
+    useSlotLabelsStore.getState().setLabel('A', 'Expected')
+    expect(annotations()).toEqual([
+      { ...onA, y: onA.y + 28 },
+      { ...onB, y: onB.y + 28 },
+    ])
+
+    useSlotLabelsStore.getState().setLabel('A', '')
+    expect(annotations()).toEqual([onA, onB])
+  })
+
+  it('leaves annotations alone while a label is only being retyped', () => {
+    useSlotLabelsStore.getState().setLabel('A', 'E')
+    const placed = annotations()
+    const listener = vi.fn()
+    const unsubscribe = useAnnotationsStore.subscribe(listener)
+
+    useSlotLabelsStore.getState().setLabel('A', 'Ex')
+    useSlotLabelsStore.getState().setLabel('B', 'Actual')
+    unsubscribe()
+
+    expect(annotations()).toBe(placed)
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('does not make a label change an undo step', () => {
+    const stopHistory = trackAnnotationHistory()
+    useAnnotationHistoryStore.setState({ past: [], future: [] })
+
+    useSlotLabelsStore.getState().setLabel('A', 'Expected')
+    stopHistory()
+
+    expect(useAnnotationHistoryStore.getState().past).toEqual([])
+  })
 
   it('keeps the annotations on the image that wasn’t replaced', () => {
     slots().setSlotImage('B', image('b-recaptured'))

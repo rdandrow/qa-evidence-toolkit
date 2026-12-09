@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getImageFileFromClipboard } from './clipboard'
+import { clipboardHasText, getImageFileFromClipboard } from './clipboard'
 
 function makeFile(name: string, type: string) {
   return new File(['x'], name, { type })
@@ -45,5 +45,20 @@ describe('getImageFileFromClipboard', () => {
     const event = makeClipboardEvent([{ kind: 'file', type: 'text/plain', file: textFile }])
 
     expect(getImageFileFromClipboard(event)).toBeNull()
+  })
+})
+
+describe('clipboardHasText', () => {
+  const event = (items: Array<{ kind: string; type: string }>) =>
+    ({ clipboardData: { items } }) as unknown as ClipboardEvent
+
+  it('is true when the clipboard carries text', () => {
+    expect(clipboardHasText(event([{ kind: 'string', type: 'text/plain' }]))).toBe(true)
+    expect(clipboardHasText(event([{ kind: 'file', type: 'image/png' }, { kind: 'string', type: 'text/html' }]))).toBe(true)
+  })
+
+  it('is false for a screenshot, or an empty clipboard', () => {
+    expect(clipboardHasText(event([{ kind: 'file', type: 'image/png' }]))).toBe(false)
+    expect(clipboardHasText({ clipboardData: null } as unknown as ClipboardEvent)).toBe(false)
   })
 })
