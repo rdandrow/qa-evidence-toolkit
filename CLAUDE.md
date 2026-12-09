@@ -24,11 +24,9 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `canvas-check` (local): verify a canvas, annotation, or toolbar change in the browser by
   Konva numbers and screenshots (the Compare version of `browser-check`).
 - `canvas-e2e` (local): before adding or changing a Playwright spec, the page object, e2e helpers,
-  or `store/testState.ts` (driving the canvas by coordinates, reading the test state, clipboard,
-  samples, proving a spec can fail). Load `kit-testing:playwright-e2e` first.
-- `e2e-review` (local): after `/code-review`, on any branch that touches `apps/desktop/e2e`, the
-  Playwright config, or what specs rely on. It audits what `/code-review` and `review-tests`
-  don't: races, weak locators, specs that can't fail, flows with no spec.
+  or `store/testState.ts` (this repo's test state, helpers, samples, mutation table, and traps).
+  Load `kit-testing:playwright-e2e` first. To review e2e changes, run `kit-testing:review-tests`
+  (it reads its e2e checklist for Playwright specs) with `canvas-e2e`'s **Reviewing** checks.
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
   their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,
@@ -111,8 +109,8 @@ manual checks. Instead:
 - `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)
 - `npm run e2e` — Playwright against a production build of the desktop app, served on port 4317
   (`npm run e2e:install` once, for the browser). Load `kit-testing:playwright-e2e` and the local
-  `canvas-e2e` skill before writing a spec, and run the local `e2e-review` skill on any branch
-  that adds or changes one
+  `canvas-e2e` skill before writing a spec, and run `kit-testing:review-tests` with
+  `canvas-e2e`'s **Reviewing** checks on any branch that adds or changes one
 - Per-workspace: `npm run <script> -w @qa-evidence-toolkit/desktop`
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, build, and
