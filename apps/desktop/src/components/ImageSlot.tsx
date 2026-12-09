@@ -65,9 +65,11 @@ export function ImageSlot({ slot }: ImageSlotProps) {
     }
   }
 
+  // The slot claims only drags that carry files. Text dragged onto its label field is the
+  // field's to take.
   function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
     if (event.dataTransfer.files.length === 0) return
+    event.preventDefault()
 
     const imageFile = getImageFileFromDataTransfer(event.dataTransfer)
     if (!imageFile) {
@@ -79,7 +81,7 @@ export function ImageSlot({ slot }: ImageSlotProps) {
   }
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
+    if (event.dataTransfer.types.includes('Files')) event.preventDefault()
   }
 
   useSlotPaste(slot, zoneRef, (file) => void acceptFile(file))

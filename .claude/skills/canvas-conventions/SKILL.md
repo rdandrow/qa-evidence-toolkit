@@ -48,7 +48,14 @@ Settled with the owner in step 7(a):
 - The band appearing or going is a layout change: `syncAnnotationsWithLayout` moves
   annotations with their images, and it isn't an undo step. Retyping a label moves
   nothing. A label edit itself isn't undoable from the canvas (the field has its own undo).
-- Annotations can be drawn over the band, like anywhere else on the canvas.
+- Annotations can be drawn over the band, like anywhere else on the canvas. When the band
+  goes they move up with the nearest image, and `reconcileAnnotations` stops them at the
+  canvas's top or left edge (`ontoCanvas`), so none ends up where it can't be reached.
+- **Paste and the label field:** the field keeps the focus after a rename, so a
+  screenshot pasted then must still land in a slot. `useSlotPaste` takes any paste that
+  holds an image and **no text**, wherever the focus is; text pasted into a text field
+  is the field's. The slot claims only drags that carry files, so text can be dragged
+  into the label field.
 
 ## Sizes are chosen on screen, stored in canvas pixels
 

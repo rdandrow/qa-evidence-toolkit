@@ -160,13 +160,13 @@ describe('computeLayout: whole pixels', () => {
 
 describe('labelMetrics', () => {
   it('sizes the label in proportion to the images, so it looks the same at any resolution', () => {
-    expect(labelMetrics(1000)).toEqual({ fontSize: 35, height: 70 })
-    expect(labelMetrics(2000)).toEqual({ fontSize: 70, height: 140 })
+    expect(labelMetrics(1000)).toEqual({ fontSize: 35, height: 70, padding: 12 })
+    expect(labelMetrics(2000)).toEqual({ fontSize: 70, height: 140, padding: 23 })
   })
 
   it('keeps the label readable on a small comparison and restrained on a huge one', () => {
-    expect(labelMetrics(120)).toEqual({ fontSize: 14, height: 28 })
-    expect(labelMetrics(6000)).toEqual({ fontSize: 96, height: 192 })
+    expect(labelMetrics(120)).toEqual({ fontSize: 14, height: 28, padding: 5 })
+    expect(labelMetrics(6000)).toEqual({ fontSize: 96, height: 192, padding: 32 })
   })
 })
 
@@ -184,8 +184,9 @@ describe('computeLayout: labels', () => {
     // Images 300 tall: the label is at its smallest, 14px in a 28px band.
     expect(result.labels).toEqual({
       fontSize: 14,
-      a: { x: 0, y: 0, width: 400, height: 28 },
-      b: { x: 404, y: 0, width: 400, height: 28 },
+      padding: 5,
+      a: { x: 0, y: 0, width: 400, height: 28, text: 'Expected' },
+      b: { x: 404, y: 0, width: 400, height: 28, text: 'Actual' },
     })
     expect(result.a).toEqual({ x: 0, y: 28, width: 400, height: 300 })
     expect(result.b).toEqual({ x: 404, y: 28, width: 400, height: 300 })
@@ -206,6 +207,13 @@ describe('computeLayout: labels', () => {
 
     expect(result.labels).not.toBeNull()
     expect(result.a.y).toBe(28)
+  })
+
+  it('gives each label the text to draw: trimmed, and empty for a blank one', () => {
+    const result = computeLayout(a, b, 'match-height', { labels: { a: '   ', b: '  Build 1.3 ' } })
+
+    expect(result.labels?.a.text).toBe('')
+    expect(result.labels?.b.text).toBe('Build 1.3')
   })
 
   it('drops the band when every label is blank', () => {

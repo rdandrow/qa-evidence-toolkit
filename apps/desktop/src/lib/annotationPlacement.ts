@@ -7,7 +7,7 @@
  * Annotations on an image that's still there move and scale with it; those on a replaced
  * image are dropped. So a layout-only change (a mode switch) never drops anything.
  */
-import { transformAnnotation, type Annotation } from './annotations'
+import { moveAnnotation, transformAnnotation, type Annotation } from './annotations'
 import { computeLayout, type NormalizationMode, type PlacedImage } from './layout'
 import type { LoadedImage } from './image'
 
@@ -128,6 +128,16 @@ function remap(a: Annotation, from: PlacedImage, to: PlacedImage): Annotation {
 }
 
 /**
+ * Brings back an annotation the move pushed past the canvas's top or left edge. That
+ * happens to one drawn above the images, in the label band, when the band goes: moved up
+ * with its image it would be off the canvas, where it can't be seen, selected or deleted.
+ */
+function ontoCanvas(a: Annotation): Annotation {
+  const { x, y } = annotationBounds(a)
+  return x < 0 || y < 0 ? moveAnnotation(a, Math.max(0, -x), Math.max(0, -y)) : a
+}
+
+/**
  * The annotations to keep after the layout changes from `from` (what they were drawn on)
  * to `to`. Returns the same array when nothing moved or changed.
  */
@@ -140,6 +150,6 @@ export function reconcileAnnotations(
   return annotations.flatMap((a) => {
     const slot = owner(from, annotationBounds(a))
     if (from[slot].image !== to[slot].image) return []
-    return [remap(a, from[slot].rect, to[slot].rect)]
+    return [ontoCanvas(remap(a, from[slot].rect, to[slot].rect))]
   })
 }

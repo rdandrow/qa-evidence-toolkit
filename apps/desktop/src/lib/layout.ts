@@ -10,12 +10,19 @@ export interface PlacedImage extends ImageDimensions {
   y: number
 }
 
+/** Where one image's label is drawn, and the text to draw there (trimmed; empty for a blank label). */
+export interface PlacedLabel extends PlacedImage {
+  text: string
+}
+
 /** The strip above the images that holds their labels: one area per image, spanning its cell. */
 export interface LabelBand {
   /** The labels' font size, in canvas px. */
   fontSize: number
-  a: PlacedImage
-  b: PlacedImage
+  /** Space kept clear inside each label area, so a long label's ellipsis stays off the edge. */
+  padding: number
+  a: PlacedLabel
+  b: PlacedLabel
 }
 
 /** Every number is a whole canvas pixel, so the canvas can be exported exactly. */
@@ -45,12 +52,16 @@ const LABEL_FONT_MAX = 96
  * not the window, so the canvas (and an export of it) doesn't change when the window does;
  * on screen it then looks the same whatever the resolution of the captures.
  */
-export function labelMetrics(contentHeight: number): { fontSize: number; height: number } {
+export function labelMetrics(contentHeight: number): {
+  fontSize: number
+  height: number
+  padding: number
+} {
   const fontSize = Math.min(
     LABEL_FONT_MAX,
     Math.max(LABEL_FONT_MIN, Math.round(contentHeight * LABEL_FONT_FRACTION)),
   )
-  return { fontSize, height: fontSize * 2 }
+  return { fontSize, height: fontSize * 2, padding: Math.round(fontSize / 3) }
 }
 
 const DEFAULT_GAP = 4
@@ -165,8 +176,9 @@ export function computeLayout(
     },
     labels: label && {
       fontSize: label.fontSize,
-      a: { x: 0, y: 0, width: cells.a.width, height: label.height },
-      b: { x: bOriginX, y: 0, width: cells.b.width, height: label.height },
+      padding: label.padding,
+      a: { x: 0, y: 0, width: cells.a.width, height: label.height, text: options.labels?.a.trim() ?? '' },
+      b: { x: bOriginX, y: 0, width: cells.b.width, height: label.height, text: options.labels?.b.trim() ?? '' },
     },
   }
 }

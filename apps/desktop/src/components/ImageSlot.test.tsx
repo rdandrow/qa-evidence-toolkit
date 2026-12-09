@@ -97,6 +97,20 @@ describe('ImageSlot', () => {
       expect(screen.getByRole('textbox', { name: 'Image label' })).toHaveAttribute('maxlength', String(LABEL_MAX_LENGTH))
     })
 
+    it('lets text be dragged into it: the slot only claims drags that carry files', () => {
+      render(<ImageSlot slot="A" />)
+      const field = screen.getByRole('textbox', { name: 'Image label' })
+      const drag = (type: string, dataTransfer: object) => {
+        const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer })
+        field.dispatchEvent(event)
+        return event
+      }
+
+      expect(drag('dragover', { types: ['text/plain'], files: [] }).defaultPrevented).toBe(false)
+      expect(drag('drop', { types: ['text/plain'], files: [] }).defaultPrevented).toBe(false)
+      expect(drag('dragover', { types: ['Files'], files: [] }).defaultPrevented).toBe(true)
+    })
+
     it('can be pressed to edit without making the slot the paste target', () => {
       render(<ImageSlot slot="A" />)
 
@@ -338,14 +352,26 @@ describe('ImageSlot', () => {
       expect(slotNames()).toEqual({ A: 'old.png', B: 'old.png' })
     })
 
-    it('leaves a paste into a text field alone', async () => {
+    it('leaves text pasted into a text field alone, even when an image came with it', async () => {
       renderBoth()
 
-      const event = firePaste(screen.getByLabelText('notes'), pasted('one.png'))
+      const event = firePaste(screen.getByLabelText('notes'), [
+        { kind: 'string', type: 'text/plain', getAsFile: () => null },
+        ...pasted('one.png'),
+      ])
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(slotNames()).toEqual({ A: null, B: null })
       expect(event.defaultPrevented).toBe(false)
+    })
+
+    it('takes a screenshot pasted while its label field has the focus', async () => {
+      renderBoth()
+      const field = within(screen.getByTestId('slot-B-dropzone')).getByRole('textbox', { name: 'Image label' })
+
+      firePaste(field, pasted('one.png'))
+
+      await waitFor(() => expect(slotNames()).toEqual({ A: 'one.png', B: null }))
     })
 
     it('leaves a paste with no image alone', () => {

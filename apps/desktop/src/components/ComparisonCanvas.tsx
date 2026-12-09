@@ -124,17 +124,12 @@ export function ComparisonCanvas() {
             {/* Each image's label, in the band the layout reserves above it. Part of the canvas,
                 so part of an export. One line, cut with an ellipsis if it's wider than the image. */}
             {layout.labels &&
-              ([
-                [labels.A, layout.labels.a],
-                [labels.B, layout.labels.b],
-              ] as const).map(([text, area], index) => (
+              [layout.labels.a, layout.labels.b].map((label, index) => (
                 <KonvaText
                   key={index}
-                  text={text.trim()}
-                  {...area}
+                  {...label}
                   fontSize={layout.labels?.fontSize}
-                  // Keeps a long label's ellipsis off the edge of its image.
-                  padding={Math.round((layout.labels?.fontSize ?? 0) / 3)}
+                  padding={layout.labels?.padding}
                   fontFamily={TEXT_FONT_FAMILY}
                   fill={LABEL_COLOR}
                   align="center"

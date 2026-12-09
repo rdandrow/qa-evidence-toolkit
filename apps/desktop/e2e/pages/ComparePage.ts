@@ -113,8 +113,17 @@ export class ComparePage {
     const area = label === 'Expected' ? layout?.labels?.a : layout?.labels?.b
     if (!area) throw new Error('No label band: every label is blank, or the images are not loaded')
     const origin = await this.toScreen(area)
+    // Whole screen pixels, one in from each edge, so the picture never includes a row of
+    // the image below the band or a column of the neighbouring label.
+    const left = Math.ceil(origin.x) + 1
+    const top = Math.ceil(origin.y) + 1
     return this.page.screenshot({
-      clip: { x: origin.x, y: origin.y, width: area.width * scale, height: area.height * scale },
+      clip: {
+        x: left,
+        y: top,
+        width: Math.floor(origin.x + area.width * scale) - 1 - left,
+        height: Math.floor(origin.y + area.height * scale) - 1 - top,
+      },
     })
   }
 

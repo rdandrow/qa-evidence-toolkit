@@ -32,6 +32,12 @@ describe('useSlotLabelsStore', () => {
     expect(labels().A).toHaveLength(LABEL_MAX_LENGTH)
   })
 
+  it('never cuts a character in half', () => {
+    useSlotLabelsStore.getState().setLabel('A', 'x'.repeat(LABEL_MAX_LENGTH - 1) + '😀')
+
+    expect(labels().A).toBe('x'.repeat(LABEL_MAX_LENGTH - 1))
+  })
+
   it('does not notify subscribers when the label is unchanged', () => {
     const listener = vi.fn()
     const unsubscribe = useSlotLabelsStore.subscribe(listener)

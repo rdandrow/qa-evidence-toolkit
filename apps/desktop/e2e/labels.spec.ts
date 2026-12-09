@@ -37,14 +37,20 @@ test.describe('image labels', () => {
     await compare.loadPair(pair)
     const layoutBefore = (await compare.state()).layout
     const actualBefore = await compare.labelPixels('Actual')
+    const expectedWithText = await compare.labelPixels('Expected')
 
     await compare.renameSlot('Expected', '')
 
     await expect.poll(async () => (await compare.state()).labels.A).toBe('')
-    expect((await compare.state()).layout).toEqual(layoutBefore)
+    // The text is gone from the canvas...
+    await expect.poll(async () => (await compare.labelPixels('Expected')).equals(expectedWithText)).toBe(false)
+    // ...and nothing else moved, apart from the layout recording that the label is now blank.
+    expect((await compare.state()).layout).toEqual({
+      ...layoutBefore,
+      labels: { ...layoutBefore!.labels, a: { ...layoutBefore!.labels!.a, text: '' } },
+    })
     expect((await compare.labelPixels('Actual')).equals(actualBefore)).toBe(true)
-    // A blank label area is the plain canvas background: the same pixels as the gap of
-    // equal size beside it would be, so compare it with itself after typing a space.
+    // A label of only spaces is blank too: the same pixels.
     const blank = await compare.labelPixels('Expected')
     await compare.renameSlot('Expected', ' ')
     await expect.poll(async () => (await compare.state()).labels.A).toBe(' ')

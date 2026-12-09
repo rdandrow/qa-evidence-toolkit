@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useActiveSlotStore } from '../store/activeSlot'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
-import { getImageFileFromClipboard } from './clipboard'
+import { clipboardHasText, getImageFileFromClipboard } from './clipboard'
 import { pasteTarget } from './pasteTarget'
 import { isTyping } from './useAnnotationKeyboard'
 
@@ -9,7 +9,9 @@ import { isTyping } from './useAnnotationKeyboard'
  * Lets a slot take an image pasted anywhere on the page when it is the paste target (see
  * `pasteTarget`), and stops it being the active slot when something outside it is pressed or
  * focused, or on Escape, so the keyboard can end its turn too.
- * A paste into a text field, or one with no image, is left to the browser.
+ * A paste with no image is left to the browser, and so is text pasted into a text field.
+ * A screenshot (an image and no text) is an image paste wherever the focus is: a slot's
+ * label field keeps the focus after a rename, and a paste then must still land in a slot.
  */
 export function useSlotPaste(
   slot: SlotId,
@@ -25,9 +27,10 @@ export function useSlotPaste(
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
       // Every slot listens; the one that takes the image marks the event as handled.
-      if (event.defaultPrevented || isTyping(event.target)) return
+      if (event.defaultPrevented) return
       const file = getImageFileFromClipboard(event)
       if (!file) return
+      if (isTyping(event.target) && clipboardHasText(event)) return
       const { active, loading } = useActiveSlotStore.getState()
       if (pasteTarget(active, useImageSlotsStore.getState().slots, loading) !== slot) return
 
