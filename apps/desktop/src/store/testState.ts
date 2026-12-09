@@ -1,11 +1,12 @@
 import type { Annotation, AnnotationStyle } from '../lib/annotations'
 import type { Tool } from '../lib/annotationTools'
-import { computeLayout, type LayoutResult, type NormalizationMode } from '../lib/layout'
+import type { LayoutResult, NormalizationMode } from '../lib/layout'
 import { useActiveSlotStore } from './activeSlot'
 import { useAnnotationHistoryStore } from './annotationHistory'
 import { useAnnotationToolStore } from './annotationTool'
 import { useAnnotationsStore } from './annotations'
 import { useCanvasViewStore } from './canvasView'
+import { currentLayout } from './currentLayout'
 import { useImageSlotsStore, type SlotId } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { useSlotLabelsStore } from './slotLabels'
@@ -63,7 +64,7 @@ export function readTestState(): TestState {
     activeSlot: useActiveSlotStore.getState().active,
     loadingSlots: useActiveSlotStore.getState().loading,
     mode,
-    layout: A && B ? computeLayout(A, B, mode, { labels: { a: labels.A, b: labels.B } }) : null,
+    layout: currentLayout(),
     scale: useCanvasViewStore.getState().scale,
     annotations,
     selectedId,

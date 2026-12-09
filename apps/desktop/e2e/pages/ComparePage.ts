@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
-import type { Locator, Page, Response } from '@playwright/test'
+import type { Download, Locator, Page, Response } from '@playwright/test'
+import type { Finding } from '@qa-evidence-toolkit/core'
 import type { TestState } from '../../src/store/testState'
 import type { Sample, SamplePair } from '../data/samples'
+import type { Pixels } from '../support/pixels'
 
 /** Which slot, by its position: the first is "Expected" and the second "Actual" until the user renames them. */
 export type SlotLabel = 'Expected' | 'Actual'
@@ -27,6 +29,10 @@ export class ComparePage {
   readonly textEditor: Locator
   readonly undoButton: Locator
   readonly redoButton: Locator
+  readonly exportButton: Locator
+  readonly copyButton: Locator
+  /** Says what the last export or copy did. */
+  readonly exportStatus: Locator
   readonly main: Locator
   private readonly page: Page
 
@@ -40,6 +46,11 @@ export class ComparePage {
     const history = page.getByRole('group', { name: 'History' })
     this.undoButton = history.getByRole('button', { name: 'Undo' })
     this.redoButton = history.getByRole('button', { name: 'Redo' })
+    const output = page.getByRole('group', { name: 'Export' })
+    this.exportButton = output.getByRole('button', { name: 'Export PNG' })
+    this.copyButton = output.getByRole('button', { name: 'Copy image' })
+    // The only status region on the page.
+    this.exportStatus = this.main.getByRole('status')
   }
 
   async open(): Promise<Response | null> {
@@ -237,12 +248,113 @@ export class ComparePage {
     await this.page.mouse.up()
   }
 
+  /**
+   * Presses at `from` and moves to `to` without releasing, so a drawing is in progress
+   * (call `releaseMouse` to finish it). Reaches `from` the way `drag` does.
+   */
+  async startDrag(from: CanvasPoint, to: CanvasPoint) {
+    await this.canvas.hover({ position: await this.offset(from) })
+    const end = await this.toScreen(to)
+    await this.page.mouse.down()
+    await this.page.mouse.move(end.x, end.y, { steps: 8 })
+  }
+
+  async releaseMouse() {
+    await this.page.mouse.up()
+  }
+
   async clickCanvas(point: CanvasPoint) {
     await this.canvas.click({ position: await this.offset(point) })
   }
 
   async doubleClickCanvas(point: CanvasPoint) {
     await this.canvas.dblclick({ position: await this.offset(point) })
+  }
+
+  // --- export and copy ---
+
+  /** Clicks Export PNG and returns the downloaded file. */
+  async exportPng(): Promise<{ name: string; png: Buffer }> {
+    return this.downloaded(() => this.exportButton.click())
+  }
+
+  /** Exports with ⌘S / Ctrl+S, a window shortcut, from wherever the focus is. */
+  async exportWithShortcut(): Promise<{ name: string; png: Buffer }> {
+    return this.downloaded(() => this.page.keyboard.press('ControlOrMeta+S'))
+  }
+
+  private async downloaded(act: () => Promise<void>): Promise<{ name: string; png: Buffer }> {
+    const [download] = await Promise.all([this.page.waitForEvent('download'), act()])
+    return { name: download.suggestedFilename(), png: await this.read(download) }
+  }
+
+  private async read(download: Download): Promise<Buffer> {
+    return readFileSync(await download.path())
+  }
+
+  async copyImage() {
+    await this.copyButton.click()
+  }
+
+  /** The PNG on the clipboard, read through the browser's clipboard. Throws if there's none. */
+  async clipboardPng(): Promise<Buffer> {
+    const base64 = await this.page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read()
+      if (!item?.types.includes('image/png')) throw new Error(`No PNG on the clipboard: ${item?.types.join(', ')}`)
+      const bytes = new Uint8Array(await (await item.getType('image/png')).arrayBuffer())
+      let binary = ''
+      for (const byte of bytes) binary += String.fromCharCode(byte)
+      return btoa(binary)
+    })
+    return Buffer.from(base64, 'base64')
+  }
+
+  /** The canvas as it is on screen, as a PNG, once it has repainted. */
+  async canvasScreenshot(): Promise<Buffer> {
+    await this.canvasPainted()
+    return this.canvas.screenshot()
+  }
+
+  /** Decodes a PNG to raw pixels, in the browser (no image library needed here). */
+  async pixels(png: Buffer): Promise<Pixels> {
+    const { width, height, base64 } = await this.page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('No 2D context')
+      context.drawImage(bitmap, 0, 0)
+      const rgba = context.getImageData(0, 0, bitmap.width, bitmap.height, { colorSpace: 'srgb' }).data
+      let binary = ''
+      for (let i = 0; i < rgba.length; i += 0x8000) binary += String.fromCharCode(...rgba.subarray(i, i + 0x8000))
+      return { width: bitmap.width, height: bitmap.height, base64: btoa(binary) }
+    }, png.toString('base64'))
+    return { width, height, data: Buffer.from(base64, 'base64') }
+  }
+
+  /** Compare's finding stub, built from an export of the canvas as it is now. */
+  async findingStub(): Promise<Finding | null> {
+    return this.page.evaluate(() => window.__compareTest?.findingStub() ?? null)
+  }
+
+  async clearSlot(label: SlotLabel) {
+    await this.slot(label).getByRole('button', { name: 'Clear' }).click()
+  }
+
+  /**
+   * Every face of `family` the page declares (one per weight and unicode-range subset),
+   * with its weight and load status. Read from the faces themselves:
+   * `document.fonts.check` answers true for a weight the page doesn't have, because the
+   * browser would use the nearest one.
+   */
+  async fontFaces(family: string): Promise<{ weight: string; status: string }[]> {
+    return this.page.evaluate(
+      (name) =>
+        [...document.fonts]
+          .filter((face) => face.family.replace(/["']/g, '') === name)
+          .map((face) => ({ weight: face.weight, status: face.status })),
+      family,
+    )
   }
 
   // --- keyboard ---

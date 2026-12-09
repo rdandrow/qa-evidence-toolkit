@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComparisonView } from './ComparisonView'
 import { useImageSlotsStore } from '../store/imageSlots'
@@ -13,6 +13,12 @@ vi.mock('./ComparisonCanvas', () => ({
   ComparisonCanvas: () => <div data-testid="canvas-stub" />,
 }))
 
+const exportMocks = vi.hoisted(() => ({
+  saveComparison: vi.fn<() => Promise<string>>(),
+  copyComparison: vi.fn<() => Promise<void>>(),
+}))
+vi.mock('../store/comparisonExport', () => exportMocks)
+
 const sampleImage = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
 
 describe('ComparisonView', () => {
@@ -21,6 +27,78 @@ describe('ComparisonView', () => {
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useLayoutModeStore.setState({ mode: 'match-height' })
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
+    exportMocks.saveComparison.mockReset()
+    exportMocks.copyComparison.mockReset()
+  })
+
+  function showCanvas() {
+    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+    useImageSlotsStore.getState().setSlotImage('B', sampleImage)
+    render(<ComparisonView />)
+  }
+
+  it('exports from the button and says which file it saved', async () => {
+    exportMocks.saveComparison.mockResolvedValue('comparison-2026-12-08-1430.png')
+    showCanvas()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export PNG' }))
+
+    expect(exportMocks.saveComparison).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved comparison-2026-12-08-1430.png'))
+  })
+
+  it('copies from the button and says so', async () => {
+    exportMocks.copyComparison.mockResolvedValue()
+    showCanvas()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+
+    expect(exportMocks.copyComparison).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied the image'))
+  })
+
+  it('says why when a copy or an export fails', async () => {
+    exportMocks.copyComparison.mockRejectedValue(new Error('This browser cannot copy images'))
+    exportMocks.saveComparison.mockRejectedValue(new Error('The image could not be encoded'))
+    showCanvas()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent("Couldn't copy the image: This browser cannot copy images"),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export PNG' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent("Couldn't export: The image could not be encoded"),
+    )
+  })
+
+  it('clears the last message when a new export or copy starts, so a repeat result is announced again', async () => {
+    exportMocks.copyComparison.mockResolvedValueOnce()
+    showCanvas()
+    await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied the image'))
+    let finish = () => {}
+    exportMocks.copyComparison.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent('')
+    finish()
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied the image'))
+  })
+
+  it('exports and copies from the keyboard', async () => {
+    exportMocks.saveComparison.mockResolvedValue('comparison.png')
+    exportMocks.copyComparison.mockResolvedValue()
+    showCanvas()
+
+    fireEvent.keyDown(window, { key: 's', metaKey: true })
+    fireEvent.keyDown(window, { key: 'c', metaKey: true, shiftKey: true })
+
+    expect(exportMocks.saveComparison).toHaveBeenCalledTimes(1)
+    expect(exportMocks.copyComparison).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('status')).not.toHaveTextContent(''))
   })
 
   it('renders nothing until both slots have an image', () => {

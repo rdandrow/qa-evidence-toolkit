@@ -1,4 +1,5 @@
 import Konva from 'konva'
+import { useCallback, useState } from 'react'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
@@ -7,6 +8,8 @@ import { AnnotationToolbar } from './AnnotationToolbar'
 import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
+import { copyComparison, saveComparison } from '../store/comparisonExport'
+import { ExportControls } from './ExportControls'
 
 function deleteSelected() {
   const { selectedId, remove } = useAnnotationsStore.getState()
@@ -27,6 +30,8 @@ function redo() {
   if (!Konva.isDragging()) useAnnotationHistoryStore.getState().redo()
 }
 
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
 const MODE_OPTIONS: { value: NormalizationMode; label: string }[] = [
   { value: 'match-height', label: 'Match height' },
   { value: 'match-width', label: 'Match width' },
@@ -38,11 +43,32 @@ export function ComparisonView() {
   const hasBothImages = useImageSlotsStore((state) => Boolean(state.slots.A && state.slots.B))
   const mode = useLayoutModeStore((state) => state.mode)
   const setMode = useLayoutModeStore((state) => state.setMode)
+  const [exportStatus, setExportStatus] = useState('')
+
+  // Stable, so the keyboard listener isn't re-added on every render.
+  // Each clears the last message first, so the same result twice is announced twice.
+  const exportImage = useCallback(() => {
+    setExportStatus('')
+    saveComparison().then(
+      (name) => setExportStatus(`Saved ${name}`),
+      (error: unknown) => setExportStatus(`Couldn't export: ${reason(error)}`),
+    )
+  }, [])
+  const copyImage = useCallback(() => {
+    setExportStatus('')
+    copyComparison().then(
+      () => setExportStatus('Copied the image'),
+      (error: unknown) => setExportStatus(`Couldn't copy the image: ${reason(error)}`),
+    )
+  }, [])
+
   useAnnotationKeyboard({
     onDelete: deleteSelected,
     onDeselect: deselect,
     onUndo: undo,
     onRedo: redo,
+    onExport: exportImage,
+    onCopy: copyImage,
     enabled: hasBothImages,
   })
 
@@ -64,7 +90,9 @@ export function ComparisonView() {
           ))}
         </select>
       </label>
-      <AnnotationToolbar />
+      <AnnotationToolbar>
+        <ExportControls onExport={exportImage} onCopy={copyImage} status={exportStatus} />
+      </AnnotationToolbar>
       <ComparisonCanvas />
     </section>
   )

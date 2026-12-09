@@ -204,8 +204,36 @@ Settled with the owner in step 6:
   needs to see something new, and never rename one without updating `e2e/`.
 - Rendering fidelity (crisp strokes, handles following the pointer, cursors) is still
   checked by eye: `kit-dev:run-locally`, then `canvas-check`, or the profile's hand-off
-  checklist when no browser tools are available. Pixel checks arrive with export, in
-  step 7(b).
+  checklist when no browser tools are available. One pixel check exists: an export
+  against the screen (`e2e/export.spec.ts`).
+
+## Export, copy and the font
+
+Settled with the owner in step 7(b):
+- "Export PNG" (⌘S) and "Copy image" (⇧⌘C) are in the annotation toolbar and the
+  shortcuts list. They work while typing in a text field too (no field uses those keys).
+  The file is `comparison-YYYY-MM-DD-HHMM.png`, local time.
+- The gap and letterbox areas are **white**, on screen and in the image.
+- Everything on the canvas is drawn in **Inter** (`CANVAS_FONT_FAMILY`, bundled with
+  `@fontsource/inter`, weights 400 and 700). Set `fontFamily` on every Konva `Text`,
+  markers included: Konva's default is Arial. A new weight needs its CSS imported in
+  `main.tsx` and an entry in `CANVAS_FONT_WEIGHTS`. `main.tsx` renders only after
+  `loadCanvasFont()`, because a canvas doesn't redraw when a font arrives.
+
+How it's built:
+- `ComparisonCanvas` registers its Stage with `setExportStage` (`store/comparisonExport.ts`),
+  a module variable, never store state. Export, copy and the finding stub all go through
+  `renderComparison()`.
+- `renderAtNativeSize` (`lib/canvasExport.ts`) hides every `Transformer` and every node
+  named `NOT_EXPORTED_NAME`, sets the Stage's scale to 1, draws `layout.canvas`'s exact
+  size, and restores everything in the same task (Konva draws on the next frame, so the
+  screen never shows it). Something new that shows on screen but isn't part of the image
+  gets `name={NOT_EXPORTED_NAME}`.
+- An open text edit is committed first, with `KonvaRenderer.flushSyncFromReconciler`.
+  `AnnotationLayer` subscribes to the stores under react-konva's own reconciler, which
+  `react-dom`'s `flushSync` doesn't flush: with it, the export missed the new text.
+- Copy hands `ClipboardItem` the PNG still being encoded (a promise), so the write starts
+  inside the user's gesture.
 
 ## Known limits (deliberate, for now)
 

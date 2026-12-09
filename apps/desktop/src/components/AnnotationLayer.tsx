@@ -8,6 +8,7 @@ import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
 import { useTextEditorStore } from '../store/textEditor'
 import { TEXT_FONT_FAMILY, TEXT_LINE_HEIGHT } from '../lib/textEditing'
+import { NOT_EXPORTED_NAME } from '../lib/canvasExport'
 
 /** Konva name on each annotation's Group, used to find which annotation a press hit. */
 export const ANNOTATION_NAME = 'annotation'
@@ -69,6 +70,7 @@ function Body({ annotation: a, scale }: { annotation: Annotation; scale: number 
             align="center"
             verticalAlign="middle"
             fontSize={a.radius}
+            fontFamily={TEXT_FONT_FAMILY}
             fontStyle="bold"
             fill="#ffffff"
           />
@@ -133,7 +135,8 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
         </Group>
       ))}
       {draft && (
-        <Group x={draft.x} y={draft.y} listening={false} opacity={0.7}>
+        // A shape still being drawn isn't part of an export.
+        <Group x={draft.x} y={draft.y} name={NOT_EXPORTED_NAME} listening={false} opacity={0.7}>
           <Body annotation={draft} scale={scale} />
         </Group>
       )}

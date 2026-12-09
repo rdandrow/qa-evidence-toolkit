@@ -28,6 +28,13 @@ describe('shortcutGroups', () => {
     expect(keysFor(false, 'Redo')).toEqual(['Ctrl+Shift+Z', 'Ctrl+Y'])
   })
 
+  it('labels export and copy with ⌘ on Apple platforms and Ctrl elsewhere', () => {
+    expect(keysFor(true, 'Export as PNG')).toEqual(['⌘S'])
+    expect(keysFor(true, 'Copy the image')).toEqual(['⇧⌘C'])
+    expect(keysFor(false, 'Export as PNG')).toEqual(['Ctrl+S'])
+    expect(keysFor(false, 'Copy the image')).toEqual(['Ctrl+Shift+C'])
+  })
+
   it('calls the text keys Return on Apple platforms and Enter elsewhere', () => {
     expect(keysFor(true, 'Finish text')).toEqual(['Return'])
     expect(keysFor(true, 'New line')).toEqual(['⇧Return'])
@@ -38,7 +45,7 @@ describe('shortcutGroups', () => {
   it('lists every shortcut the canvas handles, in groups', () => {
     const groups = shortcutGroups(false)
 
-    expect(groups.map((g) => g.title)).toEqual(['Images', 'Annotations', 'Text', 'Help'])
+    expect(groups.map((g) => g.title)).toEqual(['Images', 'Annotations', 'Text', 'Export', 'Help'])
     expect(groups.flatMap((g) => g.shortcuts.map((s) => s.action))).toEqual([
       'Replace a screenshot',
       'Undo',
@@ -49,6 +56,8 @@ describe('shortcutGroups', () => {
       'New line',
       'Cancel text',
       'Edit existing text',
+      'Export as PNG',
+      'Copy the image',
       'Show shortcuts',
     ])
   })

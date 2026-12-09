@@ -270,6 +270,7 @@ server is the whole app.
   there is, plus the Playwright suite (`npm run e2e`), which drives the real canvas.
   Rendering-affecting bumps (`konva`, `react-konva`, `react`, `vite`, `tailwindcss`) can
   change what the canvas draws, which jsdom can't see: the e2e suite checks behavior and
-  geometry, not pixels, so also do the browser check for those until step 7(b)'s
-  export-matches-screen pixel check exists. A `@playwright/test` bump needs
+  geometry, plus one pixel check: an export against a screenshot of the canvas
+  (`export.spec.ts`), which shows whether export and screen still agree, not whether
+  both changed together, so still look at the canvas in the browser for those. A `@playwright/test` bump needs
   `npm run e2e:install` (new browser build) and a `--repeat-each 10` run.

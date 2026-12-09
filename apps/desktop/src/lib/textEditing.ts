@@ -3,15 +3,16 @@
  * like the text it creates or changes. Pure, so the component that renders it stays thin.
  */
 import { DEFAULT_FONT_SIZE, type Annotation, type AnnotationStyle, type Point } from './annotations'
+import { CANVAS_FONT_FAMILY } from './canvasFont'
 
 /** What the text editor is open on: new text at a canvas point, or existing text. */
 export type TextEdit = { id: null; at: Point } | { id: string }
 
 /**
- * The font both the canvas text and the editor use, so the editor matches what it covers
- * (Konva's `Text` defaults: Arial, line height 1, no padding).
+ * The font both the canvas text and the editor use, so the editor matches what it covers:
+ * the bundled canvas font, with line height 1 and no padding.
  */
-export const TEXT_FONT_FAMILY = 'Arial'
+export const TEXT_FONT_FAMILY = CANVAS_FONT_FAMILY
 export const TEXT_LINE_HEIGHT = 1
 
 /** The editor's position over the Stage and its look, in screen px. */

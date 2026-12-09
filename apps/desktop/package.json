@@ -16,6 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.1",
     "@qa-evidence-toolkit/core": "^0.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "konva": "^10.11.0",
