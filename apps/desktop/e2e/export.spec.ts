@@ -1,5 +1,7 @@
+import { validateFinding } from '@qa-evidence-toolkit/core'
 import { CANVAS_FONT_FAMILY, CANVAS_FONT_WEIGHTS } from '../src/lib/canvasFont'
-import { pair, retina } from './data/samples'
+import { DEFAULT_LABELS } from '../src/store/slotLabels'
+import { mixed, pair, retina } from './data/samples'
 import { expect, test } from './fixtures'
 import { pixelDifference, pngSize } from './support/pixels'
 
@@ -91,5 +93,36 @@ test.describe('export and copy', () => {
     await expect
       .poll(async () => (await compare.state()).slots.B)
       .toEqual({ name: expect.any(String), width: canvas.width, height: canvas.height })
+  })
+
+  test('the finding stub validates against the core model in every normalization mode', async ({ compare }) => {
+    await compare.loadPair(mixed)
+    const modes = ['Match height', 'Match width', 'Fit (letterbox)', 'Stretch']
+    const results = []
+
+    for (const mode of modes) {
+      await compare.chooseMode(mode)
+      await compare.canvasSettled()
+      const { layout } = await compare.state()
+      const finding = await compare.findingStub()
+      results.push({
+        mode,
+        valid: validateFinding(finding).ok,
+        title: finding?.title,
+        annotated: finding?.attachments.find((a) => a.kind === 'annotated-image'),
+        canvas: layout!.canvas,
+      })
+    }
+
+    for (const result of results) {
+      expect(result, result.mode).toMatchObject({
+        valid: true,
+        title: `${DEFAULT_LABELS.A} vs ${DEFAULT_LABELS.B}`,
+        annotated: { ...result.canvas, dataUrl: expect.stringMatching(/^data:image\/png;base64,/) },
+      })
+    }
+    // A phone beside a desktop capture: the modes give different canvases (fit and stretch
+    // share one cell size, so they share a canvas).
+    expect(new Set(results.map((r) => `${r.canvas.width}x${r.canvas.height}`)).size).toBe(3)
   })
 })

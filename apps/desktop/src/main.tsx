@@ -7,6 +7,7 @@ import App from './App.tsx'
 import { trackAnnotationHistory } from './store/annotationHistory'
 import { syncAnnotationsWithLayout } from './store/annotationLayoutSync'
 import { readTestState } from './store/testState'
+import { comparisonFindingStub } from './store/comparisonExport'
 import { loadCanvasFont } from './lib/canvasFont'
 
 // Keep annotations on the images they were drawn on as the layout changes.
@@ -17,7 +18,9 @@ trackAnnotationHistory()
 // End-to-end tests read the app's state through this. Only the e2e build (`--mode e2e`,
 // `.env.e2e`) has it: in every other build the condition is a constant false and the
 // bundler drops the reader.
-if (import.meta.env.VITE_E2E === 'true') window.__compareTest = { state: readTestState }
+if (import.meta.env.VITE_E2E === 'true') {
+  window.__compareTest = { state: readTestState, findingStub: () => comparisonFindingStub() }
+}
 
 // The canvas font loads before the first draw: a canvas doesn't redraw when a font
 // arrives, so text drawn earlier would keep a fallback font. If it can't load, the app

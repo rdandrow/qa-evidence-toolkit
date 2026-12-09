@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Download, Locator, Page, Response } from '@playwright/test'
+import type { Finding } from '@qa-evidence-toolkit/core'
 import type { TestState } from '../../src/store/testState'
 import type { Sample, SamplePair } from '../data/samples'
 import type { Pixels } from '../support/pixels'
@@ -329,6 +330,11 @@ export class ComparePage {
       return { width: bitmap.width, height: bitmap.height, base64: btoa(binary) }
     }, png.toString('base64'))
     return { width, height, data: Buffer.from(base64, 'base64') }
+  }
+
+  /** Compare's finding stub, built from an export of the canvas as it is now. */
+  async findingStub(): Promise<Finding | null> {
+    return this.page.evaluate(() => window.__compareTest?.findingStub() ?? null)
   }
 
   async clearSlot(label: SlotLabel) {

@@ -1,8 +1,10 @@
+import { validateFinding } from '@qa-evidence-toolkit/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExportableStage } from '../lib/canvasExport'
 import { computeLayout } from '../lib/layout'
 import { useAnnotationsStore } from './annotations'
 import {
+  comparisonFindingStub,
   copyComparison,
   renderComparison,
   saveComparison,
@@ -137,6 +139,36 @@ describe('comparison export', () => {
 
     it('rejects when there is nothing to copy', async () => {
       await expect(copyComparison()).rejects.toThrow('There is no comparison to export yet')
+    })
+  })
+
+  describe('comparisonFindingStub', () => {
+    it('builds a valid finding from the images, their labels and the exported comparison', () => {
+      const { stage } = fakeStage()
+      setExportStage(stage)
+      useSlotLabelsStore.setState({ labels: { A: 'Build 1.2', B: 'Build 1.3' } })
+      const now = new Date('2026-12-08T14:30:00Z')
+
+      const finding = comparisonFindingStub(now, 'finding-1')
+
+      expect(finding).toMatchObject({ id: 'finding-1', title: 'Build 1.2 vs Build 1.3' })
+      const canvas = computeLayout(expected, actual, 'match-height', {
+        labels: { a: 'Build 1.2', b: 'Build 1.3' },
+      }).canvas
+      expect(finding?.attachments.map((a) => a.kind)).toEqual(['screenshot', 'screenshot', 'annotated-image'])
+      expect(finding?.attachments[2]).toMatchObject({ dataUrl: PNG_DATA_URL, ...canvas })
+      expect(validateFinding(finding)).toEqual({ ok: true, finding })
+    })
+
+    it('names a blank label after its slot, so the title is never blank', () => {
+      setExportStage(fakeStage().stage)
+      useSlotLabelsStore.setState({ labels: { A: ' ', B: 'Build 1.3' } })
+
+      expect(comparisonFindingStub(new Date(), 'finding-1')?.title).toBe('Expected vs Build 1.3')
+    })
+
+    it('gives nothing while there is no canvas', () => {
+      expect(comparisonFindingStub(new Date(), 'finding-1')).toBeNull()
     })
   })
 })
