@@ -159,18 +159,25 @@ run, so no baseline is stored and the platform doesn't matter.
 - Poll for a change (`expect.poll(async () => (await labelPixels()).equals(before)).toBe(false)`);
   read once for "unchanged", after the state it depends on has been polled.
 
-For the export check in step 7(b):
-- Playwright names screenshot baselines per platform (`-chromium-darwin.png`,
-  `-chromium-linux.png`) and says to generate them in the environment that runs them.
-  CI is Linux. Either compare two images produced **in the same run** (the export
-  against a screenshot of the Stage), which needs no stored baseline, or generate
-  baselines in CI's environment.
-- Playwright has no documented API for comparing two buffers. `toMatchSnapshot` compares
-  a Buffer with a stored file. For export-against-screen, decode both PNGs and compare
-  with a small tested helper in `e2e/support/`; set the tolerance from a measured run,
-  and say in the spec why.
-- Pin the font first (suite handoff, section 7.1): text and marker numerals use Arial,
-  which a Linux runner may not have.
+Export against the screen (`export.spec.ts`, step 7(b)):
+- No stored baselines: Playwright names them per platform and CI is Linux. The spec
+  compares two images from **the same run**, the downloaded PNG (`compare.exportPng` /
+  `exportWithShortcut`, through the `download` event) and `compare.canvasScreenshot()`.
+- They're only comparable at **scale 1**: the spec sets a viewport wide enough for the
+  sample pair (`test.use({ viewport: { width: 1920, height: 1200 } })`) and asserts
+  `state.scale` is 1 first. At smaller windows, check the PNG's size against
+  `layout.canvas` (`pngSize`) instead.
+- Decode in the browser (`compare.pixels`, `createImageBitmap` and `getImageData`), so
+  no image library is needed, and compare with `pixelDifference` (`support/pixels.ts`).
+  The measured difference was zero, so the spec allows none.
+- Put the screen in the state the export should match before the screenshot: the export
+  leaves out the selection's handles, so deselect (Escape, then poll `selectedId`).
+- **A font check must read the faces.** `document.fonts.check('700 16px Inter')` and
+  `fonts.load()` succeed with only the 400 face bundled: the browser uses the nearest
+  weight. `compare.loadedFontWeights` lists the loaded faces themselves. A mutation
+  check found this.
+- An export during a drag: `compare.startDrag(from, to)`, export with the shortcut, then
+  `releaseMouse()`.
 
 ## Locators: role and name first, a test id where the name isn't stable
 
