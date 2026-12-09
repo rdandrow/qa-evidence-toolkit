@@ -342,16 +342,17 @@ export class ComparePage {
   }
 
   /**
-   * The weights of `family` the page has loaded. Read from the font faces themselves:
+   * Every face of `family` the page declares (one per weight and unicode-range subset),
+   * with its weight and load status. Read from the faces themselves:
    * `document.fonts.check` answers true for a weight the page doesn't have, because the
    * browser would use the nearest one.
    */
-  async loadedFontWeights(family: string): Promise<string[]> {
+  async fontFaces(family: string): Promise<{ weight: string; status: string }[]> {
     return this.page.evaluate(
       (name) =>
         [...document.fonts]
-          .filter((face) => face.family.replace(/["']/g, '') === name && face.status === 'loaded')
-          .map((face) => face.weight),
+          .filter((face) => face.family.replace(/["']/g, '') === name)
+          .map((face) => ({ weight: face.weight, status: face.status })),
       family,
     )
   }

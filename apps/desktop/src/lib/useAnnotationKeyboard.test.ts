@@ -195,6 +195,19 @@ describe('useAnnotationKeyboard', () => {
     expect(handled).toBe(false)
   })
 
+  it('does it once while the keys are held: auto-repeat is ignored, but kept from the browser', () => {
+    const { onExport, onCopy } = setup()
+
+    fireEvent.keyDown(window, { key: 's', metaKey: true })
+    const exportRepeat = !fireEvent.keyDown(window, { key: 's', metaKey: true, repeat: true })
+    fireEvent.keyDown(window, { key: 'c', metaKey: true, shiftKey: true })
+    fireEvent.keyDown(window, { key: 'c', metaKey: true, shiftKey: true, repeat: true })
+
+    expect(onExport).toHaveBeenCalledTimes(1)
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    expect(exportRepeat).toBe(true)
+  })
+
   it('exports and copies while typing in a text field, which has no use for those keys', () => {
     const { onExport, onCopy } = setup()
     const field = document.createElement('textarea')

@@ -46,13 +46,16 @@ export function ComparisonView() {
   const [exportStatus, setExportStatus] = useState('')
 
   // Stable, so the keyboard listener isn't re-added on every render.
+  // Each clears the last message first, so the same result twice is announced twice.
   const exportImage = useCallback(() => {
+    setExportStatus('')
     saveComparison().then(
       (name) => setExportStatus(`Saved ${name}`),
       (error: unknown) => setExportStatus(`Couldn't export: ${reason(error)}`),
     )
   }, [])
   const copyImage = useCallback(() => {
+    setExportStatus('')
     copyComparison().then(
       () => setExportStatus('Copied the image'),
       (error: unknown) => setExportStatus(`Couldn't copy the image: ${reason(error)}`),

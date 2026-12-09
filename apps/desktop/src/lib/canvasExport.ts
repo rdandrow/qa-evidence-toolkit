@@ -59,14 +59,20 @@ export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
   })
 }
 
+/** How long a download's object URL is kept: the browser may read it after the click returns. */
+const REVOKE_AFTER_MS = 60_000
+
 /** Saves `blob` as a download named `name`. */
 export function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = name
+  // In the page while it's clicked: some browsers ignore a click on a detached link.
+  document.body.append(link)
   link.click()
-  URL.revokeObjectURL(url)
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS)
 }
 
 /**
@@ -75,6 +81,8 @@ export function downloadBlob(blob: Blob, name: string) {
  */
 export async function copyPngToClipboard(png: Promise<Blob>, clipboard: Clipboard = navigator.clipboard) {
   if (typeof ClipboardItem === 'undefined' || typeof clipboard?.write !== 'function') {
+    // The image is already being encoded; its own failure would be an unhandled rejection.
+    png.catch(() => {})
     throw new Error('This browser cannot copy images')
   }
   await clipboard.write([new ClipboardItem({ 'image/png': png })])

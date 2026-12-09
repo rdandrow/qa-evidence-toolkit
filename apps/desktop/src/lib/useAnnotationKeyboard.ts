@@ -70,6 +70,8 @@ export function useAnnotationKeyboard({
       const output = exportKey(event)
       if (output) {
         event.preventDefault()
+        // Once per press: holding the keys would otherwise download a file per auto-repeat.
+        if (event.repeat) return
         if (output === 'export') onExport()
         else onCopy()
         return

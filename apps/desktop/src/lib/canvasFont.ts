@@ -10,18 +10,22 @@ export const CANVAS_FONT_FAMILY = 'Inter'
 export const CANVAS_FONT_WEIGHTS = [400, 700] as const
 
 /**
- * Loads the canvas font before anything is drawn. A canvas doesn't redraw when a web font
- * arrives later, so Konva would keep the fallback it measured and drew with.
+ * Loads every face of the canvas font before anything is drawn: each weight comes as
+ * several unicode-range subsets (Latin, Latin Extended, Cyrillic, Greek, Vietnamese).
+ * Konva measures text once, and a canvas doesn't redraw when a font arrives, so a subset
+ * the browser fetched only on first use would leave that text in a fallback font. About
+ * 190 KB in all, served with the app.
  */
-export async function loadCanvasFont(fonts: Pick<FontFaceSet, 'load'> = document.fonts) {
-  await Promise.all(
-    CANVAS_FONT_WEIGHTS.map(async (weight) => {
-      // The browser answers with the nearest face it has, so check it's this weight: a
-      // missing bold would otherwise "load" as the regular face, and be drawn fake-bold.
-      const faces = await fonts.load(`${weight} 16px ${CANVAS_FONT_FAMILY}`)
-      if (!faces.some((face) => face.weight === String(weight))) {
-        throw new Error(`The canvas font (${weight} ${CANVAS_FONT_FAMILY}) did not load`)
-      }
-    }),
+export async function loadCanvasFont(faces: Iterable<FontFace> = document.fonts) {
+  const weights: readonly string[] = CANVAS_FONT_WEIGHTS.map(String)
+  const ours = [...faces].filter(
+    (face) => face.family.replace(/["']/g, '') === CANVAS_FONT_FAMILY && weights.includes(face.weight),
   )
+  for (const weight of weights) {
+    // The browser would quietly use the nearest weight it has (a fake bold), so say so.
+    if (!ours.some((face) => face.weight === weight)) {
+      throw new Error(`The canvas font (${weight} ${CANVAS_FONT_FAMILY}) is not bundled`)
+    }
+  }
+  await Promise.all(ours.map((face) => face.load()))
 }

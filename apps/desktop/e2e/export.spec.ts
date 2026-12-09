@@ -73,11 +73,14 @@ test.describe('export and copy', () => {
     })
   })
 
-  test('loads the bundled canvas font in every weight it draws with', async ({ compare }) => {
+  test('loads the bundled canvas font in every weight and every subset', async ({ compare }) => {
     await compare.loadPair(pair)
 
-    const loaded = await compare.loadedFontWeights(CANVAS_FONT_FAMILY)
-    expect(new Set(loaded)).toEqual(new Set(CANVAS_FONT_WEIGHTS.map(String)))
+    const faces = await compare.fontFaces(CANVAS_FONT_FAMILY)
+    expect(new Set(faces.map((face) => face.weight))).toEqual(new Set(CANVAS_FONT_WEIGHTS.map(String)))
+    // Not only the Latin subset the sample labels use: Cyrillic, Greek and the rest too.
+    expect(faces.length).toBeGreaterThan(CANVAS_FONT_WEIGHTS.length)
+    expect(faces.filter((face) => face.status !== 'loaded')).toEqual([])
   })
 
   test('copies the image, and the copy pastes back in as an image', async ({ compare }) => {

@@ -116,7 +116,10 @@ describe('canvasToPng', () => {
 })
 
 describe('downloadBlob', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   it('downloads the blob under the given name, then lets go of its URL', () => {
     const blob = new Blob(['png'], { type: 'image/png' })
@@ -124,9 +127,13 @@ describe('downloadBlob', () => {
     const revokeObjectURL = vi.fn()
     vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
     const clicked: HTMLAnchorElement[] = []
+
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       clicked.push(this)
+      connectedWhenClicked = this.isConnected
     })
+    let connectedWhenClicked = false
+    vi.useFakeTimers()
 
     downloadBlob(blob, 'comparison.png')
 
@@ -134,8 +141,14 @@ describe('downloadBlob', () => {
     expect(clicked).toHaveLength(1)
     expect(clicked[0].download).toBe('comparison.png')
     expect(clicked[0].getAttribute('href')).toBe('blob:export')
+    // In the page while clicked (some browsers ignore a click on a detached link), gone after.
+    expect(connectedWhenClicked).toBe(true)
     expect(clicked[0].isConnected).toBe(false)
+    // The browser may read the URL after click() returns, so it's revoked later, not at once.
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+    vi.runAllTimers()
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:export')
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 })
@@ -164,6 +177,23 @@ describe('copyPngToClipboard', () => {
     // as a user gesture, before the image is encoded.
     expect((items[0] as FakeClipboardItem).data).toEqual({ 'image/png': png })
     expect((items[0] as FakeClipboardItem).data['image/png']).toBe(png)
+  })
+
+  it('handles the pending image when it cannot copy, so its failure is not left unhandled', async () => {
+    vi.stubGlobal('ClipboardItem', undefined)
+    const png = Promise.reject(new Error('The image could not be encoded'))
+    const unhandled = vi.fn()
+    // Vitest runs in Node, where an unhandled rejection is reported on `process` (the app's
+    // types don't include Node's, so it's reached through globalThis).
+    type Listener = (reason: unknown) => void
+    const node = (globalThis as unknown as { process: { on: (e: string, f: Listener) => void; off: (e: string, f: Listener) => void } }).process
+    node.on('unhandledRejection', unhandled)
+
+    await expect(copyPngToClipboard(png, {} as Clipboard)).rejects.toThrow('This browser cannot copy images')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    node.off('unhandledRejection', unhandled)
+    expect(unhandled).not.toHaveBeenCalled()
   })
 
   it('rejects when the clipboard cannot take images', async () => {

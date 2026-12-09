@@ -73,6 +73,21 @@ describe('ComparisonView', () => {
     )
   })
 
+  it('clears the last message when a new export or copy starts, so a repeat result is announced again', async () => {
+    exportMocks.copyComparison.mockResolvedValueOnce()
+    showCanvas()
+    await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied the image'))
+    let finish = () => {}
+    exportMocks.copyComparison.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent('')
+    finish()
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied the image'))
+  })
+
   it('exports and copies from the keyboard', async () => {
     exportMocks.saveComparison.mockResolvedValue('comparison.png')
     exportMocks.copyComparison.mockResolvedValue()

@@ -69,13 +69,15 @@ export function ComparisonCanvas() {
     return () => window.removeEventListener('pointermove', onWindowPointerMove)
   }, [moveDrawing, canvasWidth, canvasHeight])
 
-  // Export, copy and the finding stub draw from this Stage while it's on the page.
-  const hasLayout = layout !== null
+  // Export, copy and the finding stub draw from this Stage, once both images are decoded:
+  // a new or replaced image is decoded after the layout already has its size, and an
+  // export then would have an empty cell. Until then they say there's nothing to export.
+  const imagesDrawn = layout !== null && imageA !== null && imageB !== null
   useEffect(() => {
-    if (!hasLayout) return
+    if (!imagesDrawn) return
     setExportStage(stageRef.current)
     return () => setExportStage(null)
-  }, [hasLayout])
+  }, [imagesDrawn])
 
   if (!layout) return null
 
