@@ -104,7 +104,7 @@ describe('buildFindingStub', () => {
 
   it.each(MODES)('validates against the core model when the images are laid out with %s', (mode) => {
     // A phone capture beside a desktop one: every mode gives a different canvas.
-    const layout = computeLayout(actual, image, mode, { labels: { a: 'Expected', b: 'Actual' } })
+    const layout = computeLayout([actual, image], mode, { labels: ['Expected', 'Actual'] })
 
     const finding = buildFindingStub({
       id: 'finding-1',

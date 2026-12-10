@@ -1,7 +1,12 @@
 import { create } from 'zustand'
 import type { SlotId } from './imageSlots'
 
-export const DEFAULT_LABELS: Record<SlotId, string> = { A: 'Expected', B: 'Actual' }
+export const DEFAULT_LABELS: Record<SlotId, string> = {
+  A: 'Expected',
+  B: 'Actual',
+  C: 'Image 3',
+  D: 'Image 4',
+}
 
 /**
  * Long enough for a build number and a device name. To be revisited (suite handoff, section
@@ -20,7 +25,7 @@ export interface SlotLabelsState {
   /**
    * Each image's label, as typed. It's drawn above the image on the canvas, so it's part
    * of an export. A blank label draws nothing; the band goes when every label is blank.
-   * Keyed by slot, so it follows the slots when they become a list.
+   * Every slot has one, on the page or not.
    */
   labels: Record<SlotId, string>
   setLabel: (slot: SlotId, text: string) => void

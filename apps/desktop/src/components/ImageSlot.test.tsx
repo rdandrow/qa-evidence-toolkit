@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ImageSlot } from './ImageSlot'
+import { dropOnSlot } from '../lib/slotDrop'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useActiveSlotStore } from '../store/activeSlot'
 import { DEFAULT_LABELS, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
@@ -70,7 +71,7 @@ describe('ImageSlot', () => {
       await user.type(field, 'Build 1.3')
 
       expect(field).toHaveValue('Build 1.3')
-      expect(useSlotLabelsStore.getState().labels).toEqual({ A: 'Expected', B: 'Build 1.3' })
+      expect(useSlotLabelsStore.getState().labels).toEqual({ ...DEFAULT_LABELS, B: 'Build 1.3' })
     })
 
     it('names the slot, its file input and its preview', async () => {
@@ -509,6 +510,21 @@ describe('ImageSlot', () => {
 
       expect(useImageSlotsStore.getState().slots.A).toBeNull()
     })
+  })
+
+  it('takes a file handed to it from elsewhere on the page, until it is gone', async () => {
+    const { unmount } = render(<ImageSlot slot="A" />)
+    const transfer = (file: File) => ({ files: [file], items: [], types: ['Files'] }) as unknown as DataTransfer
+
+    act(() => dropOnSlot('A', transfer(makeTextFile())))
+    expect(screen.getByRole('alert')).toHaveTextContent('That file is not an image.')
+
+    act(() => dropOnSlot('A', transfer(makeImageFile('panel.png'))))
+    await waitFor(() => expect(useImageSlotsStore.getState().slots.A?.name).toBe('panel.png'))
+
+    unmount()
+    dropOnSlot('A', transfer(makeImageFile('late.png')))
+    expect(useActiveSlotStore.getState().loading).toEqual([])
   })
 
   it('clears a filled slot', async () => {

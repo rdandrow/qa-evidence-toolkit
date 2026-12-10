@@ -5,10 +5,15 @@ import type { TestState } from '../../src/store/testState'
 import type { Sample, SamplePair } from '../data/samples'
 import type { Pixels } from '../support/pixels'
 
-/** Which slot, by its position: the first is "Expected" and the second "Actual" until the user renames them. */
-export type SlotLabel = 'Expected' | 'Actual'
+/** Which slot, by the label it starts with; the user can rename it. */
+export type SlotLabel = 'Expected' | 'Actual' | 'Image 3' | 'Image 4'
 
-const SLOT_TEST_ID: Record<SlotLabel, string> = { Expected: 'slot-A-dropzone', Actual: 'slot-B-dropzone' }
+const SLOT_TEST_ID: Record<SlotLabel, string> = {
+  Expected: 'slot-A-dropzone',
+  Actual: 'slot-B-dropzone',
+  'Image 3': 'slot-C-dropzone',
+  'Image 4': 'slot-D-dropzone',
+}
 export type ToolName = 'Select' | 'Rectangle' | 'Ellipse' | 'Arrow' | 'Freehand' | 'Text' | 'Marker'
 /** A point in native canvas pixels, the coordinates annotations are stored in. */
 export interface CanvasPoint {
@@ -29,6 +34,7 @@ export class ComparePage {
   readonly textEditor: Locator
   readonly undoButton: Locator
   readonly redoButton: Locator
+  readonly addImageButton: Locator
   readonly exportButton: Locator
   readonly copyButton: Locator
   /** Says what the last export or copy did. */
@@ -46,6 +52,7 @@ export class ComparePage {
     const history = page.getByRole('group', { name: 'History' })
     this.undoButton = history.getByRole('button', { name: 'Undo' })
     this.redoButton = history.getByRole('button', { name: 'Redo' })
+    this.addImageButton = page.getByRole('button', { name: '+ Add image' })
     const output = page.getByRole('group', { name: 'Export' })
     this.exportButton = output.getByRole('button', { name: 'Export PNG' })
     this.copyButton = output.getByRole('button', { name: 'Copy image' })
@@ -118,10 +125,10 @@ export class ComparePage {
    * canvas pixels, so this is how a spec sees that one changed; compare two of these with
    * `Buffer.equals`, never against a stored file.
    */
-  async labelPixels(label: SlotLabel): Promise<Buffer> {
+  async labelPixels(label: 'Expected' | 'Actual'): Promise<Buffer> {
     await this.canvasPainted()
     const { layout, scale } = await this.state()
-    const area = label === 'Expected' ? layout?.labels?.a : layout?.labels?.b
+    const area = layout?.labels?.areas[label === 'Expected' ? 0 : 1]
     if (!area) throw new Error('No label band: every label is blank, or the images are not loaded')
     const origin = await this.toScreen(area)
     // Whole screen pixels, one in from each edge, so the picture never includes a row of
@@ -178,6 +185,14 @@ export class ComparePage {
   /** Drops a file on a slot, as a drag from the desktop would. Works on a filled slot, which has no file input. */
   async dropFile(label: SlotLabel, file: { name: string; mimeType: string; text: string }) {
     await this.slot(label).drop({ files: { name: file.name, mimeType: file.mimeType, buffer: Buffer.from(file.text) } })
+  }
+
+  /** Drops an image file on the canvas at a canvas point. */
+  async dropOnCanvas(sample: Sample, point: CanvasPoint) {
+    await this.canvas.drop(
+      { files: { name: sample.name, mimeType: 'image/png', buffer: readFileSync(sample.path) } },
+      { position: await this.offset(point) },
+    )
   }
 
   /** Presses a slot's background (not one of its buttons), which makes it the paste target. */
@@ -355,6 +370,11 @@ export class ComparePage {
           .map((face) => ({ weight: face.weight, status: face.status })),
       family,
     )
+  }
+
+  /** Removes an added slot (the first two have no Remove button). */
+  async removeSlot(label: SlotLabel) {
+    await this.slot(label).getByRole('button', { name: /^Remove / }).click()
   }
 
   // --- keyboard ---

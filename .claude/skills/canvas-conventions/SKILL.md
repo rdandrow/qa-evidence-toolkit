@@ -32,7 +32,8 @@ Settled with the owner in step 7(a):
 - Each image has a **label** (`store/slotLabels.ts`; "Expected" and "Actual" to start,
   up to `LABEL_MAX_LENGTH` characters, kept as typed). It's drawn on the canvas, so an
   export carries it, in a **band above the images** that `computeLayout` reserves while
-  either label has text (`layout.labels`: one area per image, spanning its cell). A
+  any loaded image's label has text (`layout.labels.areas`: one per image, spanning its
+  cell). A
   blank label draws nothing; when every label is blank the band goes.
 - The label's size follows the **images' height** (`labelMetrics`), not the window and
   not the display scale. Anything that sets the canvas's size must depend only on the
@@ -43,8 +44,8 @@ Settled with the owner in step 7(a):
   canvas only draws them (one line, centered, cut with an ellipsis, `listening={false}`).
   The slot, its file input and its preview are named after the label, or after
   `DEFAULT_LABELS` while it's blank.
-- Every caller passes the labels to `computeLayout` (`ComparisonCanvas`, `placementsFor`,
-  `readTestState`): a layout computed without them puts the images a band too high.
+- The app lays out through `layoutSlots` (`lib/slots.ts`) with the labels, never
+  `computeLayout` directly: a layout without them puts the images a band too high.
 - The band appearing or going is a layout change: `syncAnnotationsWithLayout` moves
   annotations with their images, and it isn't an undo step. Retyping a label moves
   nothing. A label edit itself isn't undoable from the canvas (the field has its own undo).
@@ -103,15 +104,19 @@ Settled with the owner in step 7(a):
   `limitResize`'s `MIN_SIZE` is already in screen px, because Konva's `boundBoxFunc`
   works in absolute coordinates.
 - Annotations follow the image they were drawn on (`lib/annotationPlacement.ts`, run by
-  `store/annotationLayoutSync.ts`, started in `main.tsx`). When an image is replaced or
-  cleared, or the normalization mode changes, each annotation is assigned to the image it
-  **overlaps most** (or, touching neither, the nearest one):
+  `store/annotationLayoutSync.ts`, started in `main.tsx`). When an image is added,
+  replaced, cleared or removed, or the normalization mode changes, each annotation is
+  assigned to the image or empty panel it **overlaps most** (or, touching none, the
+  nearest one):
   - on an image that's still there, it moves and scales with it (stroke, radius and font
     included), so a mode switch never drops anything
-  - on a replaced image, it's dropped (including one crossing the divider that's mostly
-    over that image)
-  - while an image is missing, everything is kept until the next pair is placed, so
-    re-capturing "Actual" keeps the markup on "Expected"
+  - on an image that was replaced, cleared or removed with its slot, it's dropped
+    (including one crossing the divider that's mostly over that image), and undo doesn't
+    bring it back; the rest stays, so re-capturing "Actual" keeps the markup on "Expected"
+  - on an empty panel, it stays when the panel's image arrives and goes when the slot is
+    removed. An export leaves the panel out, and whatever is drawn over it too
+  - a stretch scales a stroke, a marker and text by the geometric mean of both scales, so
+    stretching back restores their size
   - text is placed by its origin, since its rendered size isn't known outside Konva
 
   The image-slots store itself knows nothing about annotations.
@@ -207,6 +212,25 @@ Settled with the owner in step 6:
   checklist when no browser tools are available. One pixel check exists: an export
   against the screen (`e2e/export.spec.ts`).
 
+## Slots and empty panels
+
+Settled with the owner for multi-image:
+- Two to four images in one row. "Expected" and "Actual" always stay; "+ Add image" adds
+  "Image 3" and "Image 4", each with a Remove button. Removing one forgets its label.
+- The canvas shows from the first image on. Each missing image has an **empty panel** the
+  size of the first loaded image's cell, with the slot's prompt. A file dropped on a panel
+  goes to its slot (`lib/slotDrop.ts`); dropped elsewhere on the canvas it's ignored.
+- An export, a copy and the finding stub **leave empty panels out**.
+
+How it's built:
+- `lib/slots.ts` owns the slots: ids `A` to `D` (`SLOT_IDS`), in that order always. In
+  the `imageSlots` store a key means the slot is on the page and null that it's empty, so
+  go through `slotIds(slots)`, never `Object.keys` (a re-added slot's key comes last).
+- `computeLayout` takes a list with null for a missing image and returns `cells` and
+  `images` (null where missing) in the same order. **A missing image must never change
+  the others but to move them sideways** (so its label alone reserves no band): the export is the native render with the panels' columns cut out
+  (`exportStrips`, `drawStrips`), which is right only while that holds.
+
 ## Export, copy and the font
 
 Settled with the owner in step 7(b):
@@ -222,8 +246,8 @@ Settled with the owner in step 7(b):
 
 How it's built:
 - `ComparisonCanvas` registers its Stage with `setExportStage` (`store/comparisonExport.ts`),
-  a module variable, never store state. Export, copy and the finding stub all go through
-  `renderComparison()`.
+  a module variable, never store state, once every image is decoded. Export, copy and the
+  finding stub all go through `renderComparison()`.
 - `renderAtNativeSize` (`lib/canvasExport.ts`) hides every `Transformer` and every node
   named `NOT_EXPORTED_NAME`, sets the Stage's scale to 1, draws `layout.canvas`'s exact
   size, and restores everything in the same task (Konva draws on the next frame, so the

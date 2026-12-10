@@ -62,7 +62,8 @@ element's top-left + point × `state.scale`).
   travelled a few pixels, and the drawing code ignores a drag under `MIN_DRAG`. (That
   Konva needs it is this repo's observation.)
 - Positions from state: a resize handle at `x + width`, `y + height`; text double-clicked
-  at `x + fontSize, y + fontSize / 2`; "on the Actual image" is `layout.b.x + ...`.
+  at `x + fontSize, y + fontSize / 2`; "on the Actual image" is `layout.images[1].x + ...`
+  (`images` is null where a slot is empty; `cells` has its panel).
 - Coordinates that came through the mouse: `screenPixels(state, n)` from
   `support/annotations.ts`. Narrow a kind with `shapes(state, 'rect')`, so the test body
   has no `if`.
@@ -87,8 +88,8 @@ element's top-left + point × `state.scale`).
 
 ## Samples
 
-- `pair`, `mixed` (a phone beside a desktop capture), `tall` (two phone captures) or
-  `retina`, from `data/samples.ts`. Sizes come from the PNG headers.
+- `pair`, `mixed` (a phone beside a desktop capture), `tall` (two phone captures),
+  `retina` or `trio` (three images, all of different sizes), from `data/samples.ts`. Sizes come from the PNG headers.
 - **`pair` can't show layout:** it's two images of the same size, so every normalization
   mode lays them out the same way. A spec about layout, modes or annotations following
   an image uses `mixed`. At step 8 a "shape stays on its image when the mode changes"
@@ -122,7 +123,12 @@ mutation takes a few seconds. Mutations that worked:
 | white background | `BACKGROUND_COLOR = '#d4d4d4'` | the export matches the screen |
 | bold face bundled | drop `import '@fontsource/inter/700.css'` | loads the bundled canvas font |
 | copy writes a PNG | `'text/plain'` for `'image/png'` in the `ClipboardItem` | copies the image |
-| the stub's image is the canvas | `...layout.a` for `...layout.canvas` | the finding stub validates |
+| the canvas shows from the first image | `.every(Boolean)` for `.some(Boolean)` in `ComparisonView` | shows the canvas from the first image |
+| a panel takes a dropped file | drop the `dropOnSlot` call in `ComparisonCanvas` | takes a file dropped on an empty panel |
+| markup stays on a filled panel | drop `before.image === null \|\|` in `keepsItsMarkup` | keeps what is drawn on an empty panel |
+| empty panels left out | return before `drawStrips` in `renderComparison` | leaves the empty panel out |
+| the fourth image is drawn | `D: null` in `ComparisonCanvas`' `decoded` | exports all four images |
+| the stub's image is the canvas | `width: 1, height: 1` for `...rendered.size` | the finding stub validates |
 
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
 CI a test that passes only on a retry fails the run (`failOnFlakyTests`).
@@ -150,8 +156,8 @@ page in the state you mean before scanning.
   (`support/pixels.ts`); the measured difference was zero, so the spec allows none.
   Deselect first (Escape, then poll `selectedId`): the export leaves out the handles.
 - **A font check must read the faces.** `document.fonts.check('700 16px Inter')`
-  succeeds with only the 400 face bundled; `compare.loadedFontWeights` lists the loaded
-  faces. A mutation check found this.
+  succeeds with only the 400 face bundled; `compare.fontFaces` lists the faces and
+  their status. A mutation check found this.
 - An export during a drag: `compare.startDrag(from, to)`, export with the shortcut, then
   `releaseMouse()`.
 

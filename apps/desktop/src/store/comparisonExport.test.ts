@@ -1,6 +1,6 @@
 import { validateFinding } from '@qa-evidence-toolkit/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExportableStage } from '../lib/canvasExport'
+import { drawStrips, type ExportableStage } from '../lib/canvasExport'
 import { computeLayout } from '../lib/layout'
 import { useAnnotationsStore } from './annotations'
 import {
@@ -10,10 +10,18 @@ import {
   saveComparison,
   setExportStage,
 } from './comparisonExport'
+import { useActiveSlotStore } from './activeSlot'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
-import { useSlotLabelsStore } from './slotLabels'
+import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+
+// Cutting out the empty panels draws on a real canvas, which jsdom lacks: canvasExport.test.ts
+// covers it, and the pixels are checked end to end.
+vi.mock('../lib/canvasExport', async (original) => ({
+  ...(await original<typeof import('../lib/canvasExport')>()),
+  drawStrips: vi.fn((source: HTMLCanvasElement) => source),
+}))
 
 const expected = { name: 'expected.png', dataUrl: 'data:image/png;base64,aaa', width: 900, height: 560 }
 const actual = { name: 'actual.png', dataUrl: 'data:image/png;base64,bbb', width: 450, height: 560 }
@@ -43,15 +51,17 @@ function fakeStage() {
 }
 
 const layout = () =>
-  computeLayout(expected, actual, 'match-height', { labels: { a: 'Expected', b: 'Actual' } })
+  computeLayout([expected, actual], 'match-height', { labels: ['Expected', 'Actual'] })
 
 describe('comparison export', () => {
   beforeEach(() => {
     useImageSlotsStore.setState({ slots: { A: expected, B: actual } })
     useLayoutModeStore.setState({ mode: 'match-height' })
-    useSlotLabelsStore.setState({ labels: { A: 'Expected', B: 'Actual' } })
+    useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS, A: 'Expected', B: 'Actual' } })
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
     useTextEditorStore.setState({ editing: null, draft: '' })
+    useActiveSlotStore.setState({ active: null, loading: [] })
+    vi.mocked(drawStrips).mockClear()
   })
 
   afterEach(() => {
@@ -80,15 +90,43 @@ describe('comparison export', () => {
       expect(useAnnotationsStore.getState().annotations[0]).toMatchObject({ kind: 'text', text: 'Moved' })
     })
 
-    it('gives nothing while there is no canvas: no stage, or an image missing', () => {
+    it('gives nothing while there is no canvas: no stage, or no image', () => {
       expect(renderComparison()).toBeNull()
 
       const { stage, seen } = fakeStage()
       setExportStage(stage)
-      useImageSlotsStore.setState({ slots: { A: expected, B: null } })
+      useImageSlotsStore.setState({ slots: { A: null, B: null } })
 
       expect(renderComparison()).toBeNull()
       expect(seen).toEqual([])
+    })
+
+    it('draws what is on screen, then cuts out the panels of missing images', () => {
+      const { stage, seen } = fakeStage()
+      setExportStage(stage)
+      useImageSlotsStore.setState({ slots: { A: expected, B: null, C: actual } })
+      const labels = ['Expected', 'Actual', 'Image 3']
+
+      const exported = renderComparison()
+
+      expect(seen[0].size).toEqual(computeLayout([expected, null, actual], 'match-height', { labels }).canvas)
+      const without = computeLayout([expected, actual], 'match-height', { labels: ['Expected', 'Image 3'] })
+      expect(exported?.size).toEqual(without.canvas)
+      expect(vi.mocked(drawStrips).mock.calls[0].slice(1)).toEqual([
+        [
+          { from: 0, to: 0, width: 900 },
+          { from: 1808, to: 904, width: 450 },
+        ],
+        without.canvas,
+      ])
+    })
+
+    it('exports the stage as drawn when no image is missing', () => {
+      setExportStage(fakeStage().stage)
+
+      renderComparison()
+
+      expect(drawStrips).not.toHaveBeenCalled()
     })
   })
 
@@ -113,6 +151,18 @@ describe('comparison export', () => {
     it('rejects when there is nothing to export', async () => {
       await expect(saveComparison()).rejects.toThrow('There is no comparison to export yet')
     })
+  })
+
+  it('says an image is still loading, rather than exporting without it', async () => {
+    const { stage, seen } = fakeStage()
+    setExportStage(stage)
+    useImageSlotsStore.setState({ slots: { A: expected, B: null } })
+    useActiveSlotStore.setState({ loading: ['B'] })
+
+    await expect(saveComparison()).rejects.toThrow('An image is still loading')
+    await expect(copyComparison()).rejects.toThrow('An image is still loading')
+    expect(comparisonFindingStub()).toBeNull()
+    expect(seen).toEqual([])
   })
 
   describe('copyComparison', () => {
@@ -146,14 +196,14 @@ describe('comparison export', () => {
     it('builds a valid finding from the images, their labels and the exported comparison', () => {
       const { stage } = fakeStage()
       setExportStage(stage)
-      useSlotLabelsStore.setState({ labels: { A: 'Build 1.2', B: 'Build 1.3' } })
+      useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS, A: 'Build 1.2', B: 'Build 1.3' } })
       const now = new Date('2026-12-08T14:30:00Z')
 
       const finding = comparisonFindingStub(now, 'finding-1')
 
       expect(finding).toMatchObject({ id: 'finding-1', title: 'Build 1.2 vs Build 1.3' })
-      const canvas = computeLayout(expected, actual, 'match-height', {
-        labels: { a: 'Build 1.2', b: 'Build 1.3' },
+      const canvas = computeLayout([expected, actual], 'match-height', {
+        labels: ['Build 1.2', 'Build 1.3'],
       }).canvas
       expect(finding?.attachments.map((a) => a.kind)).toEqual(['screenshot', 'screenshot', 'annotated-image'])
       expect(finding?.attachments[2]).toMatchObject({ dataUrl: PNG_DATA_URL, ...canvas })
@@ -162,9 +212,23 @@ describe('comparison export', () => {
 
     it('names a blank label after its slot, so the title is never blank', () => {
       setExportStage(fakeStage().stage)
-      useSlotLabelsStore.setState({ labels: { A: ' ', B: 'Build 1.3' } })
+      useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS, A: ' ', B: 'Build 1.3' } })
 
       expect(comparisonFindingStub(new Date(), 'finding-1')?.title).toBe('Expected vs Build 1.3')
+    })
+
+    it('covers every loaded image, and no missing one', () => {
+      setExportStage(fakeStage().stage)
+      useImageSlotsStore.setState({ slots: { A: expected, B: null, C: actual } })
+
+      const finding = comparisonFindingStub(new Date(), 'finding-1')
+
+      expect(finding?.title).toBe('Expected vs Image 3')
+      expect(finding?.attachments.map((a) => a.name).slice(0, 2)).toEqual(['expected.png', 'actual.png'])
+      expect(finding?.attachments[2]).toMatchObject(
+        computeLayout([expected, actual], 'match-height', { labels: ['Expected', 'Image 3'] }).canvas,
+      )
+      expect(validateFinding(finding).ok).toBe(true)
     })
 
     it('gives nothing while there is no canvas', () => {

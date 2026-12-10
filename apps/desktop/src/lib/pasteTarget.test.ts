@@ -22,6 +22,10 @@ describe('pasteTarget', () => {
     expect(pasteTarget(null, { A: null, B: null }, ['A', 'B'])).toBe('A')
   })
 
+  it('goes by the order of the slots on the page, not the order they were added in', () => {
+    expect(pasteTarget(null, { A: image, B: image, D: null, C: null })).toBe('C')
+  })
+
   it('is nothing when every slot is full and none is active', () => {
     expect(pasteTarget(null, { A: image, B: image })).toBeNull()
   })

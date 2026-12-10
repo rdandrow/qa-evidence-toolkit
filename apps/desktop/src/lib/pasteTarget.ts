@@ -1,4 +1,4 @@
-import type { LoadedImage } from './image'
+import { slotIds, type SlotId, type Slots } from './slots'
 
 /**
  * The slot a pasted image goes to: the active slot (the one the user last pressed), which
@@ -7,13 +7,12 @@ import type { LoadedImage } from './image'
  * paste replaces a wrong one instead of vanishing. Null when every slot holds an image, so
  * a paste never replaces an image nobody pointed at.
  */
-export function pasteTarget<Id extends string>(
-  active: NoInfer<Id> | null,
-  slots: Record<Id, LoadedImage | null>,
-  loading: readonly NoInfer<Id>[] = [],
-): Id | null {
+export function pasteTarget(
+  active: SlotId | null,
+  slots: Slots,
+  loading: readonly SlotId[] = [],
+): SlotId | null {
   if (active !== null) return active
-  const ids = Object.keys(slots) as Id[]
-  const empty = ids.filter((id) => slots[id] === null)
+  const empty = slotIds(slots).filter((id) => slots[id] === null)
   return empty.find((id) => !loading.includes(id)) ?? empty[0] ?? null
 }

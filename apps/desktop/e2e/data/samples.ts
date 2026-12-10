@@ -26,4 +26,7 @@ export const tall = { expected: sample('phone.png'), actual: sample('trio-figma.
 /** Large retina captures. */
 export const retina = { expected: sample('retina-expected.png'), actual: sample('retina-actual.png') }
 
+/** A mock beside two captures of it, all of different sizes and shapes. */
+export const trio = { figma: sample('trio-figma.png'), ios: sample('trio-ios.png'), web: sample('desktop.png') }
+
 export type SamplePair = typeof pair

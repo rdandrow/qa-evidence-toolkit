@@ -172,7 +172,7 @@ server is the whole app.
   `browser_run_code_unsafe`: `page.locator('[aria-label="Choose file for Expected"]').setInputFiles('apps/desktop/fixtures/expected.png')`,
   and the same for "Actual". Paths are relative to the repo root.
 - **Representative check:**
-  1. Both slots render, each with its label in a text field ("Expected", "Actual"), a
+  1. Both slots and "+ Add image" render, each slot with its label in a text field ("Expected", "Actual"), a
      "Paste, drop, or choose a screenshot" prompt and a "Choose file" button.
   2. Load the sample images. Each slot shows its preview, filename and "Clear", and the
      canvas appears.

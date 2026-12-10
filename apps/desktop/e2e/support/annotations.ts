@@ -11,10 +11,15 @@ export function screenPixels(state: TestState, count = 1): number {
   return count / state.scale
 }
 
-/** Where the first annotation's origin is within the Actual image, as fractions of its size. */
-export function positionOnActual(state: TestState): { x: number; y: number } {
-  const image = state.layout?.b
+/** Where the first annotation's origin is within the nth image (from 0), as fractions of its size. */
+export function positionOnImage(state: TestState, index: number): { x: number; y: number } {
+  const image = state.layout?.images[index]
   const [first] = state.annotations
-  if (!image || !first) throw new Error('Needs both images and an annotation')
+  if (!image || !first) throw new Error('Needs the image and an annotation')
   return { x: (first.x - image.x) / image.width, y: (first.y - image.y) / image.height }
+}
+
+/** Where the first annotation's origin is within the Actual image. */
+export function positionOnActual(state: TestState): { x: number; y: number } {
+  return positionOnImage(state, 1)
 }

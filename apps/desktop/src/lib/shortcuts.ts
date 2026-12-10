@@ -2,7 +2,7 @@
  * The keyboard and pointer shortcuts the canvas handles, labelled for the user's platform,
  * for the shortcuts panel and the text editor's hint. Keep in step with
  * `useAnnotationKeyboard`, `TextEditor`, the text tool's double-click, and `useSlotPaste`.
- * The panel shows once every slot is full, so the paste entry describes replacing an image.
+ * The paste entry describes replacing an image: an empty slot needs no click first.
  */
 
 /** True on macOS and iOS, where shortcuts use ⌘ and the Enter key is labelled Return. */

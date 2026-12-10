@@ -25,7 +25,7 @@ test.describe('opening Compare', () => {
     })
     // Match height is the default: both keep their size, with the gap between them and the
     // label band above.
-    expect(state.layout?.canvas.height).toBe(pair.expected.height + state.layout!.labels!.a.height)
+    expect(state.layout?.canvas.height).toBe(pair.expected.height + state.layout!.labels!.areas[0].height)
     expect(state.layout?.canvas.width).toBeGreaterThan(pair.expected.width + pair.actual.width)
     // The canvas keeps its native size and is only displayed smaller, in whole pixels.
     expect(state.scale).toBeGreaterThan(0)
@@ -58,14 +58,14 @@ test.describe('opening Compare', () => {
       await compare.loadPair(samples)
 
       const { layout, scale } = await compare.state()
-      const numbers = [layout!.canvas, layout!.a, layout!.b].flatMap((rect) => Object.values(rect))
+      const numbers = [layout!.canvas, layout!.images[0]!, layout!.images[1]!].flatMap((rect) => Object.values(rect))
       expect(numbers.every((n) => Number.isFinite(n) && n >= 0)).toBe(true)
-      expect(layout!.a.height).toBeCloseTo(layout!.b.height, 5)
+      expect(layout!.images[0]!.height).toBeCloseTo(layout!.images[1]!.height, 5)
       // Every size is a whole pixel, and neither image is distorted beyond that rounding.
       expect(numbers.every(Number.isInteger)).toBe(true)
       const widthFor = (sample: { width: number; height: number }, height: number) => (height * sample.width) / sample.height
-      expect(Math.abs(layout!.a.width - widthFor(samples.expected, layout!.a.height))).toBeLessThanOrEqual(0.5)
-      expect(Math.abs(layout!.b.width - widthFor(samples.actual, layout!.b.height))).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(layout!.images[0]!.width - widthFor(samples.expected, layout!.images[0]!.height))).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(layout!.images[1]!.width - widthFor(samples.actual, layout!.images[1]!.height))).toBeLessThanOrEqual(0.5)
       expect(scale).toBeLessThanOrEqual(1)
       const onScreen = await compare.canvasSizeOnScreen()
       expect(onScreen.width).toBeLessThanOrEqual(page.viewportSize()!.width)

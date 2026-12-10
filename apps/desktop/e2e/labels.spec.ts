@@ -10,11 +10,11 @@ test.describe('image labels', () => {
     expect(labels).toEqual({ A: 'Expected', B: 'Actual' })
     const band = layout!.labels!
     // Each label area sits directly above its image's cell, and the images start below it.
-    expect(band.a).toMatchObject({ x: 0, y: 0 })
-    expect(band.b.x).toBeGreaterThanOrEqual(band.a.x + band.a.width)
-    expect(layout!.a.y).toBeGreaterThanOrEqual(band.a.height)
-    expect(layout!.b.y).toBeGreaterThanOrEqual(band.b.height)
-    expect(layout!.canvas.height).toBe(band.a.height + Math.max(layout!.a.height, layout!.b.height))
+    expect(band.areas[0]).toMatchObject({ x: 0, y: 0 })
+    expect(band.areas[1].x).toBeGreaterThanOrEqual(band.areas[0].x + band.areas[0].width)
+    expect(layout!.images[0]!.y).toBeGreaterThanOrEqual(band.areas[0].height)
+    expect(layout!.images[1]!.y).toBeGreaterThanOrEqual(band.areas[1].height)
+    expect(layout!.canvas.height).toBe(band.areas[0].height + Math.max(layout!.images[0]!.height, layout!.images[1]!.height))
     // Readable on screen, not a sliver.
     expect(band.fontSize * (await compare.state()).scale).toBeGreaterThanOrEqual(8)
   })
@@ -47,7 +47,10 @@ test.describe('image labels', () => {
     // ...and nothing else moved, apart from the layout recording that the label is now blank.
     expect((await compare.state()).layout).toEqual({
       ...layoutBefore,
-      labels: { ...layoutBefore!.labels, a: { ...layoutBefore!.labels!.a, text: '' } },
+      labels: {
+        ...layoutBefore!.labels,
+        areas: [{ ...layoutBefore!.labels!.areas[0], text: '' }, layoutBefore!.labels!.areas[1]],
+      },
     })
     expect((await compare.labelPixels('Actual')).equals(actualBefore)).toBe(true)
     // A label of only spaces is blank too: the same pixels.
@@ -61,8 +64,8 @@ test.describe('image labels', () => {
     await compare.loadPair(mixed)
     await compare.selectTool('Rectangle')
     const { layout } = await compare.state()
-    const onActual = { x: layout!.b.x + layout!.b.width * 0.3, y: layout!.b.y + layout!.b.height * 0.3 }
-    await compare.drag(onActual, { x: onActual.x + layout!.b.width * 0.2, y: onActual.y + layout!.b.height * 0.2 })
+    const onActual = { x: layout!.images[1]!.x + layout!.images[1]!.width * 0.3, y: layout!.images[1]!.y + layout!.images[1]!.height * 0.3 }
+    await compare.drag(onActual, { x: onActual.x + layout!.images[1]!.width * 0.2, y: onActual.y + layout!.images[1]!.height * 0.2 })
     await expect.poll(async () => (await compare.state()).undoSteps).toBe(1)
     const before = await compare.state()
 
@@ -72,8 +75,8 @@ test.describe('image labels', () => {
     await expect.poll(async () => (await compare.state()).layout?.labels).toBeNull()
     await compare.canvasSettled()
     const after = await compare.state()
-    expect(after.layout!.canvas.height).toBe(before.layout!.canvas.height - before.layout!.labels!.a.height)
-    expect(after.layout!.b.y).toBe(before.layout!.b.y - before.layout!.labels!.a.height)
+    expect(after.layout!.canvas.height).toBe(before.layout!.canvas.height - before.layout!.labels!.areas[0].height)
+    expect(after.layout!.images[1]!.y).toBe(before.layout!.images[1]!.y - before.layout!.labels!.areas[0].height)
     expect(positionOnActual(after)).toEqual({
       x: expect.closeTo(positionOnActual(before).x, 3),
       y: expect.closeTo(positionOnActual(before).y, 3),

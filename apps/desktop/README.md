@@ -1,6 +1,6 @@
 # Splitshot (Compare) — `@qa-evidence-toolkit/desktop`
 
-The Compare module of the QA Evidence Toolkit. A macOS desktop GUI app for QA teams: paste or drop two screenshots, normalize them to the
+The Compare module of the QA Evidence Toolkit. A macOS desktop GUI app for QA teams: paste or drop two to four screenshots, normalize them to the
 same size, annotate the differences, and export a single side-by-side PNG for a bug ticket.
 
 ## Stack

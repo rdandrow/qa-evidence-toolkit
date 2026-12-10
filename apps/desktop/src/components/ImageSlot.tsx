@@ -1,7 +1,9 @@
-import { useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
+import { EMPTY_SLOT_PROMPT, isRemovable } from '../lib/slots'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
+import { takeDrops } from '../lib/slotDrop'
 import { useSlotPaste } from '../lib/useSlotPaste'
 import { isTyping } from '../lib/useAnnotationKeyboard'
 import { useActiveSlotStore } from '../store/activeSlot'
@@ -9,9 +11,13 @@ import { DEFAULT_LABELS, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/s
 
 interface ImageSlotProps {
   slot: SlotId
+  /** Puts the focus in the label field, ready to type over, when the slot appears. */
+  focusLabel?: boolean
+  /** Removes the slot. The first two have no Remove button. */
+  onRemove?: () => void
 }
 
-export function ImageSlot({ slot }: ImageSlotProps) {
+export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps) {
   const label = useSlotLabelsStore((state) => state.labels[slot])
   const setLabel = useSlotLabelsStore((state) => state.setLabel)
   // What assistive technology calls this slot: its label, or its usual name while that's blank.
@@ -25,8 +31,27 @@ export function ImageSlot({ slot }: ImageSlotProps) {
   const setLoading = useActiveSlotStore((state) => state.setLoading)
   const inputRef = useRef<HTMLInputElement>(null)
   const zoneRef = useRef<HTMLDivElement>(null)
+  const labelRef = useRef<HTMLInputElement>(null)
   // Counts attempts (and clears), so a load that finishes after a newer one is ignored.
   const latestAttempt = useRef(0)
+
+  useEffect(() => {
+    if (!focusLabel) return
+    labelRef.current?.focus()
+    labelRef.current?.select()
+  }, [focusLabel])
+
+  // A removed slot ignores a load still on the way, and is no longer loading or the paste
+  // target: a paste aimed at it would go nowhere.
+  useEffect(
+    () => () => {
+      latestAttempt.current += 1
+      const { active, setActive, setLoading } = useActiveSlotStore.getState()
+      setLoading(slot, false)
+      if (active === slot) setActive(null)
+    },
+    [slot],
+  )
 
   /** Drops any load still on the way: its result is ignored, and the slot counts as free again. */
   function abandonLoad() {
@@ -70,8 +95,11 @@ export function ImageSlot({ slot }: ImageSlotProps) {
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.files.length === 0) return
     event.preventDefault()
+    acceptDrop(event.dataTransfer)
+  }
 
-    const imageFile = getImageFileFromDataTransfer(event.dataTransfer)
+  function acceptDrop(data: DataTransfer) {
+    const imageFile = getImageFileFromDataTransfer(data)
     if (!imageFile) {
       reject('That file is not an image.')
       return
@@ -83,6 +111,13 @@ export function ImageSlot({ slot }: ImageSlotProps) {
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault()
   }
+
+  // Files dropped on this slot's empty panel on the canvas come here too.
+  const latestAcceptDrop = useRef(acceptDrop)
+  useEffect(() => {
+    latestAcceptDrop.current = acceptDrop
+  })
+  useEffect(() => takeDrops(slot, (data) => latestAcceptDrop.current(data)), [slot])
 
   useSlotPaste(slot, zoneRef, (file) => void acceptFile(file))
 
@@ -113,16 +148,28 @@ export function ImageSlot({ slot }: ImageSlotProps) {
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onPointerDown={handlePointerDown}
-      className={`flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center ${isActive ? 'ring-2 ring-blue-400' : ''}`}
+      className={`relative flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center ${isActive ? 'ring-2 ring-blue-400' : ''}`}
     >
+      {isRemovable(slot) && onRemove && (
+        <button
+          type="button"
+          aria-label={`Remove ${name}`}
+          title="Remove this image"
+          onClick={onRemove}
+          className="absolute top-1 right-1 h-6 w-6 rounded text-sm text-neutral-600 hover:bg-neutral-100"
+        >
+          ✕
+        </button>
+      )}
       <input
+        ref={labelRef}
         type="text"
         aria-label="Image label"
         value={label}
         maxLength={LABEL_MAX_LENGTH}
         placeholder="Add a label"
         onChange={(event) => setLabel(slot, event.target.value)}
-        className="mb-2 w-full rounded border border-transparent bg-transparent px-1 text-center text-sm font-medium text-neutral-700 hover:border-neutral-300 focus:border-blue-400 focus:outline-none"
+        className="mb-2 w-[calc(100%-1.5rem)] rounded border border-transparent bg-transparent px-1 text-center text-sm font-medium text-neutral-700 hover:border-neutral-300 focus:border-blue-400 focus:outline-none"
       />
       {image ? (
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-hidden">
@@ -138,7 +185,7 @@ export function ImageSlot({ slot }: ImageSlotProps) {
         </div>
       ) : (
         <>
-          <p className="text-sm text-neutral-500">Paste, drop, or choose a screenshot</p>
+          <p className="text-sm text-neutral-500">{EMPTY_SLOT_PROMPT}</p>
           <button
             type="button"
             onClick={() => inputRef.current?.click()}

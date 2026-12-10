@@ -4,10 +4,13 @@ import {
   canvasToPng,
   copyPngToClipboard,
   downloadBlob,
+  drawStrips,
   exportFileName,
+  exportStrips,
   renderAtNativeSize,
   type ExportableStage,
 } from './canvasExport'
+import { computeLayout } from './layout'
 
 describe('exportFileName', () => {
   it('names the file after the local date and time, to the minute', () => {
@@ -94,6 +97,60 @@ describe('renderAtNativeSize', () => {
 
     expect(() => renderAtNativeSize(stage, { width: 10, height: 10 })).toThrow('out of memory')
     expect(log.slice(-3)).toEqual(['scale 0.5', 'handles shown', 'draft shown'])
+  })
+})
+
+describe('exportStrips', () => {
+  const image = { width: 100, height: 50 }
+  const strips = (images: ((typeof image) | null)[]) =>
+    exportStrips(
+      computeLayout(images, 'match-height', { gap: 10 }),
+      computeLayout(images.filter(Boolean), 'match-height', { gap: 10 }),
+    )
+
+  it('is the whole canvas when no image is missing', () => {
+    expect(strips([image, image])).toEqual([{ from: 0, to: 0, width: 210 }])
+  })
+
+  it('leaves an empty panel out wherever it is, and closes the gap', () => {
+    expect(strips([null, image])).toEqual([{ from: 110, to: 0, width: 100 }])
+    expect(strips([image, null])).toEqual([{ from: 0, to: 0, width: 100 }])
+    expect(strips([image, null, image])).toEqual([
+      { from: 0, to: 0, width: 100 },
+      { from: 220, to: 110, width: 100 },
+    ])
+  })
+
+  it('keeps neighbouring images in one piece, so what is drawn across their gap stays', () => {
+    expect(strips([null, image, image, null])).toEqual([{ from: 110, to: 0, width: 210 }])
+  })
+})
+
+describe('drawStrips', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('copies each column to its place, on white, in a canvas of exactly the given size', () => {
+    const calls: unknown[][] = []
+    const context = {
+      fillStyle: '',
+      fillRect: (...args: number[]) => calls.push(['fill', context.fillStyle, ...args]),
+      drawImage: (...args: unknown[]) => calls.push(['draw', ...args]),
+    }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never)
+    const source = {} as HTMLCanvasElement
+    const columns = [
+      { from: 0, to: 0, width: 100 },
+      { from: 220, to: 110, width: 100 },
+    ]
+
+    const result = drawStrips(source, columns, { width: 210, height: 50 })
+
+    expect([result.width, result.height]).toEqual([210, 50])
+    expect(calls).toEqual([
+      ['fill', '#ffffff', 0, 0, 210, 50],
+      ['draw', source, 0, 0, 100, 50, 0, 0, 100, 50],
+      ['draw', source, 220, 0, 100, 50, 110, 0, 100, 50],
+    ])
   })
 })
 
