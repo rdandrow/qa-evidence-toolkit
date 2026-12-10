@@ -98,12 +98,13 @@ Settled with the owner in step 7(a):
 - Konva hits a rectangle or an ellipse anywhere inside it, so text boxed after it was typed
   is covered. `textUnder` looks through those shapes: double-clicking such text, with any
   tool, edits it, and a click with the text tool selects it instead of starting more over it.
+  A drag there moves the shape, which is what Konva hit.
 - Cursor (`cursorFor`): move over an annotation and while one is dragged, a text I-beam
   where a click with the text tool would start typing (inside those shapes too), a crosshair where another drawing tool would draw and throughout a
   drawing, and the default arrow otherwise.
 - Drawing moves and the release are heard on the whole window. A drag that leaves the
   canvas keeps following the pointer, clamped to the edge (`clampPoint`), until it's
-  released. Escape, `pointercancel` or the window losing focus cancels a drawing (Escape
+  released. Escape, `pointercancel`, a context menu or the window losing focus cancels a drawing (Escape
   also clears the selection). Delete or Backspace removes the selection, except while
   typing in a text field (selects, color pickers and buttons don't block it) or while the
   canvas is hidden. Only the primary button counts.

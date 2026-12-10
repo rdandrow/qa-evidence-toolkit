@@ -41,13 +41,14 @@ export interface CanvasPress {
  *   gesture: moves update `draft` (the shape to preview), and the release adds the finished
  *   annotation and selects it (or adds nothing, for a stray click). The release is heard
  *   anywhere in the window, so leaving the canvas mid-drag doesn't end the gesture early.
- *   Escape, a cancelled pointer, or the window losing focus cancels it.
+ *   Escape, a cancelled pointer, a context menu, or the window losing focus cancels it.
  * - With the text tool, the release opens the in-place text editor (`store/textEditor`) at
  *   the press point. While it's open, a press commits the text first: on an annotation it
  *   then selects it; on empty canvas it ends there, unless nothing was typed yet.
  * - The text tool also types inside a rectangle or an ellipse: a click there opens the editor
  *   as on empty canvas, unless it's on text the shape was drawn around, which it selects. A
- *   drag still moves the shape: Konva starting one (`onMoveStart`) drops the click.
+ *   drag still moves the shape: Konva starting one (`onMoveStart`) drops the click. A click
+ *   there that ends a text edit does only that, as on empty canvas.
  * - Double-clicking text, with any tool, edits it in place (as in Preview).
  * - Only primary-button presses count.
  */
@@ -116,8 +117,8 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
   }, [])
 
   /**
-   * Konva started moving the annotation `id`: the press was a drag, not a click. Null for the
-   * resize handles, which report a drag of their own when they follow their shape.
+   * Konva started moving the annotation `id`: the press was a drag, not a click. With no id
+   * (not an annotation) the selection stays as it is.
    */
   const onMoveStart = useCallback(
     (id: string | null) => {
@@ -131,9 +132,9 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
 
   const onMoveEnd = useCallback(() => setMoving(false), [])
 
-  /** A double-click, with the ids of every annotation under the pointer. */
-  const onDoubleClick = useCallback((ids: string[]) => {
-    const text = textUnder(ids, useAnnotationsStore.getState().annotations)
+  const onDoubleClick = useCallback(({ idsUnder, onHandle, button }: CanvasPress) => {
+    if (button !== 0 || onHandle) return
+    const text = textUnder(idsUnder(), useAnnotationsStore.getState().annotations)
     if (text) useTextEditorStore.getState().startEdit(text)
   }, [])
 

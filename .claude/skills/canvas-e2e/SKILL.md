@@ -118,6 +118,7 @@ mutation takes a few seconds. Mutations that worked:
 | double-click edits text | delete `onDblClick` in `ComparisonCanvas.tsx` | types text and edits it |
 | a click in a shape starts text | `over === null` for `over !== null` in `typesInside` | types text inside a shape |
 | a drag with the text tool only moves | delete `onDragStart` in `ComparisonCanvas` | drags a shape with the text tool |
+| a handle over text is only a handle | `onHandle: false` in `ComparisonCanvas` | leaves text alone when a resize handle |
 | boxed text is still editable | return `[]` from `idsUnderPointer` in `ComparisonCanvas` | edits text that a box was drawn around |
 | whole-pixel Stage | change the `Math.floor` in `ComparisonCanvas.tsx` | side by side, scaled to fit |
 | the a11y scan sees the page | make the error text `text-red-200` | page with an error |

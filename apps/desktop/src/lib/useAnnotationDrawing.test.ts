@@ -375,7 +375,7 @@ describe('useAnnotationDrawing', () => {
       expect(result.current.dragging).toBeNull()
     })
 
-    it("keeps the selection when the resize handles' own drag is reported, which names no annotation", () => {
+    it('keeps the selection when the drag reported is not of an annotation', () => {
       useAnnotationsStore.setState({ selectedId: 'r1' })
       const { result } = setup('select')
 
@@ -392,7 +392,7 @@ describe('useAnnotationDrawing', () => {
       useAnnotationsStore.setState({ annotations: [note, rect] })
       const { result } = setup(tool)
 
-      act(() => result.current.onDoubleClick(['r1', 't1']))
+      act(() => result.current.onDoubleClick(press(5, 5, 'r1', { idsUnder: () => ['r1', 't1'] })))
 
       expect(useTextEditorStore.getState()).toMatchObject({ editing: { id: 't1' }, draft: 'Note' })
       expect(selectedId()).toBe('t1')
@@ -401,9 +401,22 @@ describe('useAnnotationDrawing', () => {
     it('does nothing where there is no text', () => {
       const { result } = setup('select')
 
-      act(() => result.current.onDoubleClick(['r1']))
+      act(() => result.current.onDoubleClick(press(5, 5, 'r1')))
 
       expect(useTextEditorStore.getState().editing).toBeNull()
+    })
+
+    it.each([
+      ['on a resize handle that lies over text', { onHandle: true }],
+      ['with another button than the primary one', { button: 1 }],
+    ])('does nothing %s', (_, extra) => {
+      useAnnotationsStore.setState({ annotations: [note, rect], selectedId: 'r1' })
+      const { result } = setup('select')
+
+      act(() => result.current.onDoubleClick(press(5, 5, 'r1', { idsUnder: () => ['r1', 't1'], ...extra })))
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(selectedId()).toBe('r1')
     })
   })
 

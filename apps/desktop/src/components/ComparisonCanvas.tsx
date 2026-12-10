@@ -7,7 +7,7 @@ import { emptySlotAt, EMPTY_SLOT_PROMPT, everyImageDecoded, layoutSlots } from '
 import { CANVAS_BACKGROUND } from '../lib/canvasExport'
 import { ANNOTATION_NAME, clampPoint, cursorFor, kindOf } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
-import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
+import { useAnnotationDrawing, type CanvasPress } from '../lib/useAnnotationDrawing'
 import { useAvailableSize } from '../lib/useAvailableSize'
 import type { AnnotationKind } from '../lib/annotations'
 import { useAnnotationToolStore } from '../store/annotationTool'
@@ -102,16 +102,28 @@ export function ComparisonCanvas() {
     return stage.getAllIntersections(at).flatMap((node) => annotationId(node) ?? [])
   }
 
-  function onPointerDown(event: KonvaEventObject<PointerEvent>) {
-    const at = event.target.getStage()?.getRelativePointerPosition()
-    if (!at) return
-    drawing.onPointerDown({
+  /** A press or a double-click as the drawing hook takes it, or null with no pointer position. */
+  function canvasPress(event: KonvaEventObject<MouseEvent | TouchEvent>): CanvasPress | null {
+    const at = stageRef.current?.getRelativePointerPosition()
+    if (!at) return null
+    return {
       at,
       hitId: hitId(event),
       idsUnder: idsUnderPointer,
       onHandle: Boolean(event.target.findAncestor('Transformer')),
-      button: event.evt.button,
-    })
+      // A touch has no button: it counts as the primary one.
+      button: 'button' in event.evt ? event.evt.button : 0,
+    }
+  }
+
+  function onPointerDown(event: KonvaEventObject<PointerEvent>) {
+    const press = canvasPress(event)
+    if (press) drawing.onPointerDown(press)
+  }
+
+  function onDoubleClick(event: KonvaEventObject<MouseEvent | TouchEvent>) {
+    const press = canvasPress(event)
+    if (press) drawing.onDoubleClick(press)
   }
 
   // Files dropped on an empty panel go to its slot. A drop anywhere else on the canvas is
@@ -158,8 +170,8 @@ export function ComparisonCanvas() {
           onPointerMove={onPointerMove}
           onDragStart={(event) => drawing.onMoveStart(hitId(event))}
           onDragEnd={drawing.onMoveEnd}
-          onDblClick={() => drawing.onDoubleClick(idsUnderPointer())}
-          onDblTap={() => drawing.onDoubleClick(idsUnderPointer())}
+          onDblClick={onDoubleClick}
+          onDblTap={onDoubleClick}
         >
           <Layer>
             <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={CANVAS_BACKGROUND} />

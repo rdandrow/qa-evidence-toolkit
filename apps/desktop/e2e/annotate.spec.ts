@@ -117,6 +117,26 @@ test.describe('annotating the comparison', () => {
     await expect(compare.textEditor).toHaveValue('Wrong total')
   })
 
+  test('leaves text alone when a resize handle over it is double-clicked', async ({ compare }) => {
+    await compare.selectTool('Text')
+    await compare.clickCanvas({ x: 300, y: 200 })
+    await compare.typeText('Wrong total')
+    await compare.finishText()
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+    const [text] = shapes(await compare.state(), 'text')
+    // A box whose corner, and so its handle, is on the text.
+    const corner = { x: text.x + text.fontSize, y: text.y + text.fontSize / 2 }
+    await compare.selectTool('Rectangle')
+    await compare.drag({ x: 100, y: 60 }, corner)
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(2)
+    const [box] = shapes(await compare.state(), 'rect')
+
+    await compare.doubleClickCanvas({ x: box.x + box.width, y: box.y + box.height })
+
+    await expect.poll(async () => (await compare.state()).selectedId).toBe(box.id)
+    await expect(compare.textEditor).toHaveCount(0)
+  })
+
   test('drags a shape with the text tool without starting text in it', async ({ compare }) => {
     await compare.selectTool('Ellipse')
     await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })
