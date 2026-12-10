@@ -5,18 +5,20 @@ import { displayScale, labelMetrics } from '../lib/layout'
 import { dropOnSlot } from '../lib/slotDrop'
 import { emptySlotAt, EMPTY_SLOT_PROMPT, everyImageDecoded, layoutSlots } from '../lib/slots'
 import { CANVAS_BACKGROUND } from '../lib/canvasExport'
-import { clampPoint, cursorFor } from '../lib/annotationTools'
+import { ANNOTATION_NAME, clampPoint, cursorFor, kindOf } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
-import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
+import { useAnnotationDrawing, type CanvasPress } from '../lib/useAnnotationDrawing'
 import { useAvailableSize } from '../lib/useAvailableSize'
+import type { AnnotationKind } from '../lib/annotations'
 import { useAnnotationToolStore } from '../store/annotationTool'
+import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
 import { useSlotLabelsStore } from '../store/slotLabels'
 import { TEXT_FONT_FAMILY } from '../lib/textEditing'
 import { setExportStage } from '../store/comparisonExport'
 import { Fragment, useEffect, useRef, useState, type DragEvent } from 'react'
 import type Konva from 'konva'
-import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
+import { AnnotationLayer } from './AnnotationLayer'
 import { TextEditor } from './TextEditor'
 import type { KonvaEventObject } from 'konva/lib/Node'
 
@@ -40,7 +42,7 @@ export function ComparisonCanvas() {
   }
   const drawing = useAnnotationDrawing()
   const tool = useAnnotationToolStore((state) => state.tool)
-  const [overAnnotation, setOverAnnotation] = useState(false)
+  const [over, setOver] = useState<AnnotationKind | null>(null)
   const stageRef = useRef<Konva.Stage>(null)
   const [measureRef, available] = useAvailableSize()
   const setViewScale = useCanvasViewStore((state) => state.setScale)
@@ -90,37 +92,58 @@ export function ComparisonCanvas() {
 
   // Konva events -> canvas points. The relative position undoes the display scale, so
   // annotations are stored in native canvas coordinates.
-  const hitId = (event: KonvaEventObject<PointerEvent>) =>
-    event.target.findAncestor(`.${ANNOTATION_NAME}`, true)?.id() ?? null
+  const annotationId = (node: Konva.Node) => node.findAncestor(`.${ANNOTATION_NAME}`, true)?.id() ?? null
+  const hitId = (event: KonvaEventObject<unknown>) => annotationId(event.target)
 
-  function onPointerDown(event: KonvaEventObject<PointerEvent>) {
-    const at = event.target.getStage()?.getRelativePointerPosition()
-    if (!at) return
-    drawing.onPointerDown({
-      at,
-      hitId: hitId(event),
-      onHandle: Boolean(event.target.findAncestor('Transformer')),
-      button: event.evt.button,
-    })
+  function idsUnderPointer(): string[] {
+    const stage = stageRef.current
+    const at = stage?.getPointerPosition()
+    if (!stage || !at) return []
+    return stage.getAllIntersections(at).flatMap((node) => annotationId(node) ?? [])
   }
 
-  // Files dropped on an empty panel go to its slot. Anywhere else on the canvas a drop does
-  // nothing: left alone, the browser would open the file in place of the app.
+  /** A press or a double-click as the drawing hook takes it, or null with no pointer position. */
+  function canvasPress(event: KonvaEventObject<MouseEvent | TouchEvent>): CanvasPress | null {
+    const at = stageRef.current?.getRelativePointerPosition()
+    if (!at) return null
+    return {
+      at,
+      hitId: hitId(event),
+      idsUnder: idsUnderPointer,
+      onHandle: Boolean(event.target.findAncestor('Transformer')),
+      // A touch has no button: it counts as the primary one.
+      button: 'button' in event.evt ? event.evt.button : 0,
+    }
+  }
+
+  function onPointerDown(event: KonvaEventObject<PointerEvent>) {
+    const press = canvasPress(event)
+    if (press) drawing.onPointerDown(press)
+  }
+
+  function onDoubleClick(event: KonvaEventObject<MouseEvent | TouchEvent>) {
+    const press = canvasPress(event)
+    if (press) drawing.onDoubleClick(press)
+  }
+
+  // Files dropped on an empty panel go to its slot. A drop anywhere else on the canvas is
+  // ignored here, and `useStrayIntake` says where it should go.
   function onDragOver(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault()
   }
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
     if (!laidOut || event.dataTransfer.files.length === 0) return
-    event.preventDefault()
     const { left, top } = event.currentTarget.getBoundingClientRect()
     const slot = emptySlotAt(laidOut, { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale })
-    if (slot) dropOnSlot(slot, event.dataTransfer)
+    if (!slot) return
+    event.preventDefault()
+    dropOnSlot(slot, event.dataTransfer)
   }
 
   // Over the canvas, moves only update the hover cursor; drawing moves come from the window.
   function onPointerMove(event: KonvaEventObject<PointerEvent>) {
-    setOverAnnotation(hitId(event) !== null)
+    setOver(kindOf(hitId(event), useAnnotationsStore.getState().annotations))
   }
 
   // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
@@ -141,10 +164,14 @@ export function ComparisonCanvas() {
           height={stageSize.height}
           scaleX={scale}
           scaleY={scale}
-          className="rounded outline outline-1 outline-neutral-300"
-          style={{ cursor: cursorFor(tool, overAnnotation, drawing.draft !== null) }}
+          className="shadow-sm outline outline-1 outline-line"
+          style={{ cursor: cursorFor(tool, over, drawing.dragging) }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
+          onDragStart={(event) => drawing.onMoveStart(hitId(event))}
+          onDragEnd={drawing.onMoveEnd}
+          onDblClick={onDoubleClick}
+          onDblTap={onDoubleClick}
         >
           <Layer>
             <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={CANVAS_BACKGROUND} />

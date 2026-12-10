@@ -184,4 +184,20 @@ describe('useSlotPaste', () => {
 
     expect(onFile).not.toHaveBeenCalled()
   })
+
+  it('stays the target when the shortcuts panel is pressed or focused', () => {
+    mount('A')
+    useActiveSlotStore.getState().setActive('A')
+    const help = document.body.appendChild(document.createElement('div'))
+    help.setAttribute('data-keeps-paste-target', '')
+    const button = help.appendChild(document.createElement('button'))
+
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    button.focus()
+    expect(useActiveSlotStore.getState().active).toBe('A')
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(useActiveSlotStore.getState().active).toBeNull()
+    help.remove()
+  })
 })

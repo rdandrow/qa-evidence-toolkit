@@ -2,6 +2,9 @@ import { describe, expect, it, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComparisonView } from './ComparisonView'
+import { Notice } from './Notice'
+import { useNoticeStore } from '../store/notice'
+import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { useAnnotationsStore } from '../store/annotations'
@@ -16,6 +19,7 @@ vi.mock('./ComparisonCanvas', () => ({
 const exportMocks = vi.hoisted(() => ({
   saveComparison: vi.fn<() => Promise<string>>(),
   copyComparison: vi.fn<() => Promise<void>>(),
+  markupLeftOut: vi.fn<() => boolean>(() => false),
 }))
 vi.mock('../store/comparisonExport', () => exportMocks)
 
@@ -29,13 +33,47 @@ describe('ComparisonView', () => {
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
     exportMocks.saveComparison.mockReset()
     exportMocks.copyComparison.mockReset()
+    exportMocks.markupLeftOut.mockReset()
+    useNoticeStore.setState({ notice: null })
+    useShortcutsHelpStore.setState({ open: false })
   })
 
   function showCanvas() {
     useImageSlotsStore.getState().setSlotImage('A', sampleImage)
     useImageSlotsStore.getState().setSlotImage('B', sampleImage)
-    render(<ComparisonView />)
+    // The messages show in the app's header.
+    render(
+      <>
+        <Notice />
+        <ComparisonView />
+      </>,
+    )
   }
+
+  it.each([
+    ['Export PNG', 'Saved a.png. Markup on an empty panel was left out.'],
+    ['Copy image', 'Copied the image. Markup on an empty panel was left out.'],
+  ])('says when %s left markup out', async (name, message) => {
+    exportMocks.saveComparison.mockResolvedValue('a.png')
+    exportMocks.copyComparison.mockResolvedValue()
+    exportMocks.markupLeftOut.mockReturnValue(true)
+    showCanvas()
+
+    await userEvent.click(screen.getByRole('button', { name }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(message))
+  })
+
+  it('pauses the canvas shortcuts while the shortcuts panel is open', () => {
+    const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+    useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
+    useShortcutsHelpStore.setState({ open: true })
+    showCanvas()
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+
+    expect(useAnnotationsStore.getState().annotations).toEqual([rect])
+  })
 
   it('exports from the button and says which file it saved', async () => {
     exportMocks.saveComparison.mockResolvedValue('comparison-2026-12-08-1430.png')

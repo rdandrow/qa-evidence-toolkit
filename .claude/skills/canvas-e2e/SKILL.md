@@ -97,6 +97,8 @@ element's top-left + point × `state.scale`).
 - `pair`, `mixed` and `retina` are all limited by the window's **width** at 1440x900;
   only `tall` is limited by its height. A "no taller than 75% of the window" assertion
   held with the limit removed until a `tall` case was added.
+- `compare.drawnPng(width, height)` draws a heavy PNG at run time, for size limits: a file that
+  big doesn't belong in the repo.
 - New samples are drawn by `apps/desktop/fixtures/generate.mjs` (no dependencies,
   deterministic). Add to it and rerun it; never add a real screenshot. The repo is public.
 
@@ -113,7 +115,11 @@ mutation takes a few seconds. Mutations that worked:
 | history is started | delete `trackAnnotationHistory()` in `main.tsx` | undo and redo |
 | layout sync is started | delete `syncAnnotationsWithLayout()` in `main.tsx` | shape stays on its image |
 | a drag moves a shape | delete `onDragEnd` in `AnnotationLayer.tsx` | moves a shape |
-| double-click edits text | delete `onDblClick` in `AnnotationLayer.tsx` | types text and edits it |
+| double-click edits text | delete `onDblClick` in `ComparisonCanvas.tsx` | types text and edits it |
+| a click in a shape starts text | `over === null` for `over !== null` in `typesInside` | types text inside a shape |
+| a drag with the text tool only moves | delete `onDragStart` in `ComparisonCanvas` | drags a shape with the text tool |
+| a handle over text is only a handle | `onHandle: false` in `ComparisonCanvas` | leaves text alone when a resize handle |
+| boxed text is still editable | return `[]` from `idsUnderPointer` in `ComparisonCanvas` | edits text that a box was drawn around |
 | whole-pixel Stage | change the `Math.floor` in `ComparisonCanvas.tsx` | side by side, scaled to fit |
 | the a11y scan sees the page | make the error text `text-red-200` | page with an error |
 | export at native size | `width: size.width - 1` in `renderAtNativeSize` | exports a PNG at the canvas's native size |
@@ -129,6 +135,11 @@ mutation takes a few seconds. Mutations that worked:
 | empty panels left out | return before `drawStrips` in `renderComparison` | leaves the empty panel out |
 | the fourth image is drawn | `D: null` in `ComparisonCanvas`' `decoded` | exports all four images |
 | the stub's image is the canvas | `width: 1, height: 1` for `...rendered.size` | the finding stub validates |
+| a stray drop is caught | delete `useStrayIntake()` in `App.tsx` | keeps the work when a file is dropped beside the slots |
+| shortcuts pause behind the panel | delete `paused: helpOpen` in `ComparisonView` | takes the focus, keeps the canvas shortcuts out |
+| an oversized export is refused | delete the `fitsOneCanvas` check in `renderComparison` | says why when the image would be too large |
+| an export looks the same in both themes | a `matchMedia` color on the canvas background | exports the same image in the dark theme |
+| text cut at a panel is reported | `skipStroke: true` → a width of 0 in `markupLeftOut` | says when text that runs onto an empty panel |
 
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
 CI a test that passes only on a retry fails the run (`failOnFlakyTests`).
@@ -137,7 +148,7 @@ CI a test that passes only on a retry fails the run (`failOnFlakyTests`).
 
 `scanA11y()` (fixture) runs axe with the WCAG 2.0/2.1 A and AA tags and returns trimmed
 problems; assert `toEqual([])`. The `<canvas>` is excluded on purpose (its content is
-pixels); the plan records "the canvas has no keyboard path" as a known limit. Put the
+pixels); `a11y.spec.ts` scans each state in light and in dark. The plan records "the canvas has no keyboard path" as a known limit. Put the
 page in the state you mean before scanning.
 
 ## Pixel checks

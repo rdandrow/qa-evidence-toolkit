@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
 import { EMPTY_SLOT_PROMPT, isRemovable } from '../lib/slots'
@@ -7,7 +7,9 @@ import { takeDrops } from '../lib/slotDrop'
 import { useSlotPaste } from '../lib/useSlotPaste'
 import { isTyping } from '../lib/useAnnotationKeyboard'
 import { useActiveSlotStore } from '../store/activeSlot'
-import { DEFAULT_LABELS, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
+import { DEFAULT_LABELS, LABEL_COUNTER_FROM, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
+import { Button } from './Button'
+import { CloseIcon, ImageIcon } from './icons'
 
 interface ImageSlotProps {
   slot: SlotId
@@ -27,8 +29,12 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
   const clearSlot = useImageSlotsStore((state) => state.clearSlot)
   const [error, setError] = useState<string | null>(null)
   const isActive = useActiveSlotStore((state) => state.active === slot)
+  const loading = useActiveSlotStore((state) => state.loading.includes(slot))
   const setActive = useActiveSlotStore((state) => state.setActive)
   const setLoading = useActiveSlotStore((state) => state.setLoading)
+  const removable = isRemovable(slot) && onRemove !== undefined
+  const nearLimit = label.length >= LABEL_COUNTER_FROM
+  const counterId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const zoneRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLInputElement>(null)
@@ -148,65 +154,76 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onPointerDown={handlePointerDown}
-      className={`relative flex h-64 w-80 flex-col items-center justify-center rounded border-2 border-dashed border-neutral-300 bg-white p-4 text-center ${isActive ? 'ring-2 ring-blue-400' : ''}`}
+      aria-busy={loading}
+      className={`group relative flex min-h-24 w-80 items-center gap-3 rounded-card border bg-raised p-2.5 ${isActive ? 'border-accent-ink ring-2 ring-accent-ink' : 'border-line'}`}
     >
-      {isRemovable(slot) && onRemove && (
-        <button
-          type="button"
+      <div
+        className={`flex size-18 shrink-0 items-center justify-center overflow-hidden rounded-control text-ink-muted ${image ? 'bg-app' : 'border border-dashed border-control-line'}`}
+      >
+        {image ? (
+          <img src={image.dataUrl} alt={`${name} screenshot`} className="size-full object-contain" />
+        ) : (
+          <ImageIcon />
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+        <div className={`flex w-full items-center gap-2 ${removable ? 'pr-7' : ''}`}>
+          <input
+            ref={labelRef}
+            type="text"
+            aria-label="Image label"
+            aria-describedby={nearLimit ? counterId : undefined}
+            value={label}
+            maxLength={LABEL_MAX_LENGTH}
+            placeholder="Add a label"
+            onChange={(event) => setLabel(slot, event.target.value)}
+            className="-ml-1.25 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-ui font-semibold text-ellipsis placeholder:font-normal placeholder:text-ink-muted hover:border-control-line focus:border-transparent focus-visible:outline-offset-0"
+          />
+          {nearLimit && (
+            <span id={counterId} className="hidden text-note text-ink-muted tabular-nums group-focus-within:inline">
+              {label.length}/{LABEL_MAX_LENGTH}
+            </span>
+          )}
+        </div>
+        <p className="max-w-full truncate text-note text-ink-muted">
+          {loading ? 'Loading…' : (image?.name ?? EMPTY_SLOT_PROMPT)}
+        </p>
+        {error && (
+          <p role="alert" className="text-note text-danger">
+            {error}
+          </p>
+        )}
+        {image ? (
+          <Button variant="link" onClick={handleClear}>
+            Clear
+          </Button>
+        ) : (
+          <>
+            <Button variant="link" onClick={() => inputRef.current?.click()}>
+              Choose file
+            </Button>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              aria-label={`Choose file for ${name}`}
+              className="sr-only"
+              onChange={handleFileInputChange}
+            />
+          </>
+        )}
+      </div>
+      {removable && (
+        <Button
+          variant="quiet"
+          icon
           aria-label={`Remove ${name}`}
           title="Remove this image"
           onClick={onRemove}
-          className="absolute top-1 right-1 h-6 w-6 rounded text-sm text-neutral-600 hover:bg-neutral-100"
+          className="absolute top-1 right-1"
         >
-          ✕
-        </button>
-      )}
-      <input
-        ref={labelRef}
-        type="text"
-        aria-label="Image label"
-        value={label}
-        maxLength={LABEL_MAX_LENGTH}
-        placeholder="Add a label"
-        onChange={(event) => setLabel(slot, event.target.value)}
-        className="mb-2 w-[calc(100%-1.5rem)] rounded border border-transparent bg-transparent px-1 text-center text-sm font-medium text-neutral-700 hover:border-neutral-300 focus:border-blue-400 focus:outline-none"
-      />
-      {image ? (
-        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-hidden">
-          <img
-            src={image.dataUrl}
-            alt={`${name} screenshot`}
-            className="min-h-0 max-w-full flex-1 object-contain"
-          />
-          <p className="max-w-full truncate text-xs text-neutral-500">{image.name}</p>
-          <button type="button" onClick={handleClear} className="text-xs text-blue-600 underline">
-            Clear
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="text-sm text-neutral-500">{EMPTY_SLOT_PROMPT}</p>
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="mt-2 text-xs text-blue-600 underline"
-          >
-            Choose file
-          </button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            aria-label={`Choose file for ${name}`}
-            className="sr-only"
-            onChange={handleFileInputChange}
-          />
-        </>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-red-600">
-          {error}
-        </p>
+          <CloseIcon />
+        </Button>
       )}
     </div>
   )

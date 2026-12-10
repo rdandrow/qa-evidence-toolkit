@@ -43,9 +43,11 @@ export function useSlotPaste(
       if (active === slot) setActive(null)
     }
 
-    // A press, or the keyboard focus, landing outside the zone.
+    // A press, or the keyboard focus, landing outside the zone. Not in the shortcuts panel or
+    // its button: it says to click a slot and then paste, so reading it mustn't undo the click.
     function onLeave(event: Event) {
       if (event.target instanceof Node && zone.current?.contains(event.target)) return
+      if (event.target instanceof Element && event.target.closest('[data-keeps-paste-target]')) return
       endTurn()
     }
 

@@ -73,6 +73,22 @@ test.describe('export and copy', () => {
     })
   })
 
+  test('exports the same image in the dark theme as in the light one', async ({ compare, page }) => {
+    // Opened again in each theme: a color read while the canvas is drawn wouldn't change
+    // under a canvas that's already there.
+    const exportIn = async (colorScheme: 'light' | 'dark') => {
+      await page.emulateMedia({ colorScheme })
+      await compare.open()
+      await compare.loadPair(pair)
+      return (await compare.exportPng()).png
+    }
+
+    const light = await exportIn('light')
+    const dark = await exportIn('dark')
+
+    expect(dark.equals(light)).toBe(true)
+  })
+
   test('loads the bundled canvas font in every weight and every subset', async ({ compare }) => {
     await compare.loadPair(pair)
 

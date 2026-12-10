@@ -21,6 +21,9 @@ import {
   type Point,
 } from './annotations'
 
+/** The Konva name of every annotation's node, to find them by. */
+export const ANNOTATION_NAME = 'annotation'
+
 export type Tool = 'select' | AnnotationKind
 
 export interface Gesture {
@@ -128,17 +131,49 @@ export function finishGesture(gesture: Gesture, ctx: FinishContext): Annotation 
 }
 
 /**
- * The canvas cursor: a move cursor over an annotation (pressing grabs it, with any tool), a
- * text cursor where the text tool would start typing, a crosshair where another drawing tool
- * would draw (and throughout a drawing), and the default arrow otherwise.
+ * Whether a click on an annotation of kind `over` starts new text inside it rather than only
+ * selecting it: the text tool on a rectangle or an ellipse. A drag still moves the shape.
+ */
+export function typesInside(tool: Tool, over: AnnotationKind | null): boolean {
+  return tool === 'text' && over !== null && hasInside(over)
+}
+
+/** Shapes drawn as an outline, with room inside for text or for what they were drawn around. */
+function hasInside(kind: AnnotationKind): boolean {
+  return kind === 'rect' || kind === 'ellipse'
+}
+
+/**
+ * The text at a point, given the ids of every annotation there (in any order): the topmost
+ * one, looking through rectangles and ellipses, since text is often boxed after it's typed.
+ * Null when there's none, or when something else covers it.
+ */
+export function textUnder(ids: readonly string[], annotations: readonly Annotation[]): string | null {
+  // The last annotation is drawn on top.
+  const top = annotations.findLast((a) => ids.includes(a.id) && !hasInside(a.kind))
+  return top?.kind === 'text' ? top.id : null
+}
+
+/** The kind of the annotation with this id, or null when there's none. */
+export function kindOf(id: string | null, annotations: readonly Annotation[]): AnnotationKind | null {
+  return annotations.find((a) => a.id === id)?.kind ?? null
+}
+
+/**
+ * The canvas cursor, for the kind of annotation under the pointer (null for none) and the
+ * drag in progress, if any. A move cursor over an annotation (pressing grabs it, with any
+ * tool) and while one is dragged, a text cursor where a click would start typing, a crosshair
+ * where another drawing tool would draw (and throughout a drawing), and the default arrow
+ * otherwise.
  */
 export function cursorFor(
   tool: Tool,
-  overAnnotation: boolean,
-  drawing = false,
+  over: AnnotationKind | null,
+  dragging: 'drawing' | 'moving' | null = null,
 ): 'move' | 'crosshair' | 'text' | 'default' {
-  if (drawing) return 'crosshair'
-  if (overAnnotation) return 'move'
+  if (dragging) return dragging === 'drawing' ? 'crosshair' : 'move'
+  if (typesInside(tool, over)) return 'text'
+  if (over) return 'move'
   if (tool === 'select') return 'default'
   return tool === 'text' ? 'text' : 'crosshair'
 }

@@ -6,6 +6,9 @@ import {
   DEFAULT_MARKER_RADIUS,
   type AnnotationKind,
   type AnnotationStyle,
+  createArrow,
+  createEllipse,
+  createText,
 } from './annotations'
 import {
   extendGesture,
@@ -20,8 +23,11 @@ import {
   nearestOption,
   previewGesture,
   startGesture,
+  textUnder,
   transformerOptions,
+  typesInside,
   type Box,
+  type Tool,
 } from './annotationTools'
 
 const style: AnnotationStyle = { color: '#123456', strokeWidth: 2 }
@@ -174,27 +180,82 @@ describe('sizes chosen on screen, stored at canvas resolution', () => {
   })
 })
 
+describe('typesInside', () => {
+  it('is true for the text tool on a shape with an inside', () => {
+    expect(typesInside('text', 'rect')).toBe(true)
+    expect(typesInside('text', 'ellipse')).toBe(true)
+  })
+
+  it.each<AnnotationKind>(['text', 'arrow', 'freehand', 'marker'])('is false on a %s, which is only grabbed', (kind) => {
+    expect(typesInside('text', kind)).toBe(false)
+  })
+
+  it.each<Tool>(['select', 'rect', 'ellipse', 'arrow', 'freehand', 'marker'])('is false with the %s tool', (tool) => {
+    expect(typesInside(tool, 'rect')).toBe(false)
+  })
+})
+
+describe('textUnder', () => {
+  const at = { x: 0, y: 0 }
+  const to = { x: 50, y: 50 }
+  const label = createText('label', at, 'Note', style)
+  const box = createRect('box', at, to, style)
+  const ring = createEllipse('ring', at, to, style)
+  const arrow = createArrow('arrow', at, to, style)
+
+  it('is the text on top', () => {
+    expect(textUnder(['box', 'label'], [box, label])).toBe('label')
+  })
+
+  it('is the text that rectangles and ellipses were drawn around, whatever order the ids come in', () => {
+    expect(textUnder(['label', 'box', 'ring'], [label, box, ring])).toBe('label')
+    expect(textUnder(['ring', 'box', 'label'], [label, box, ring])).toBe('label')
+  })
+
+  it('is the topmost of two texts', () => {
+    const upper = createText('upper', at, 'Over', style)
+    expect(textUnder(['label', 'upper', 'box'], [label, upper, box])).toBe('upper')
+  })
+
+  it('is null when something without an inside covers the text', () => {
+    expect(textUnder(['label', 'arrow'], [label, arrow])).toBeNull()
+  })
+
+  it('is null when there is no text under the pointer', () => {
+    expect(textUnder(['box'], [label, box])).toBeNull()
+    expect(textUnder([], [label, box])).toBeNull()
+  })
+})
+
 describe('cursorFor', () => {
   it('shows a move cursor over an annotation, with any tool', () => {
-    expect(cursorFor('select', true)).toBe('move')
-    expect(cursorFor('rect', true)).toBe('move')
+    expect(cursorFor('select', 'rect')).toBe('move')
+    expect(cursorFor('rect', 'rect')).toBe('move')
+    expect(cursorFor('text', 'text')).toBe('move')
   })
 
   it('shows a crosshair over empty canvas with a drawing tool', () => {
-    expect(cursorFor('arrow', false)).toBe('crosshair')
+    expect(cursorFor('arrow', null)).toBe('crosshair')
   })
 
-  it('shows a text cursor over empty canvas with the text tool, where a click starts typing', () => {
-    expect(cursorFor('text', false)).toBe('text')
-    expect(cursorFor('text', true)).toBe('move')
+  it('shows a text cursor where a click with the text tool starts typing: empty canvas or inside a shape', () => {
+    expect(cursorFor('text', null)).toBe('text')
+    expect(cursorFor('text', 'rect')).toBe('text')
+    expect(cursorFor('text', 'ellipse')).toBe('text')
   })
 
   it('shows the default cursor over empty canvas with the select tool', () => {
-    expect(cursorFor('select', false)).toBe('default')
+    expect(cursorFor('select', null)).toBe('default')
   })
 
   it('keeps the crosshair while drawing, even across an existing annotation', () => {
-    expect(cursorFor('rect', true, true)).toBe('crosshair')
+    expect(cursorFor('rect', 'rect', 'drawing')).toBe('crosshair')
+  })
+
+  it('shows the move cursor while a shape is dragged, with the text tool too', () => {
+    expect(cursorFor('text', 'rect', 'moving')).toBe('move')
+    // The pointer can run ahead of the shape, off it.
+    expect(cursorFor('arrow', null, 'moving')).toBe('move')
   })
 })
 

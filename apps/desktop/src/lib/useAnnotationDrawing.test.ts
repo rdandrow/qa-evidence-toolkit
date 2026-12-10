@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationDrawing } from './useAnnotationDrawing'
-import { createMarker, createRect, createText, DEFAULT_STYLE } from './annotations'
+import { createEllipse, createMarker, createRect, createText, DEFAULT_STYLE } from './annotations'
 import type { Tool } from './annotationTools'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
@@ -22,6 +22,7 @@ const press = (x: number, y: number, hitId: string | null = null, extra = {}) =>
   hitId,
   onHandle: false,
   button: 0,
+  idsUnder: () => (hitId ? [hitId] : []),
   ...extra,
 })
 
@@ -204,6 +205,8 @@ describe('useAnnotationDrawing', () => {
     it.each([
       ['the pointer is cancelled', () => fireEvent.pointerCancel(window)],
       ['the window loses focus', () => fireEvent.blur(window)],
+      // On macOS a Ctrl+click is a primary press, and the menu can swallow its release.
+      ['a context menu opens', () => fireEvent.contextMenu(window)],
     ])('drops the gesture when %s', (_, interrupt) => {
       const { result } = setup('rect')
 
@@ -295,14 +298,125 @@ describe('useAnnotationDrawing', () => {
       expect(result.current.draft).toBeNull()
     })
 
-    it('selects a pressed annotation instead of opening the editor', () => {
+    it.each([
+      ['rectangle', rect],
+      ['ellipse', createEllipse('e1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)],
+    ])('opens the text editor inside a clicked %s', (_, shape) => {
+      useAnnotationsStore.setState({ annotations: [shape] })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 6, shape.id)))
+      // Selected while pressed, so it can be dragged instead.
+      expect(selectedId()).toBe(shape.id)
+      expect(editing()).toBeNull()
+
+      act(() => result.current.onPointerUp())
+
+      expect(editing()).toEqual({ id: null, at: { x: 5, y: 6 } })
+      expect(annotations()).toEqual([shape])
+      // As on empty canvas: a color picked now is for the text, not for the shape.
+      expect(selectedId()).toBeNull()
+    })
+
+    it('leaves a shape selected, with no editor, when the press became a drag', () => {
       const { result } = setup('text')
 
       act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.onMoveStart('r1'))
       act(() => result.current.onPointerUp())
 
       expect(selectedId()).toBe('r1')
       expect(editing()).toBeNull()
+    })
+
+    it('selects the text a shape was drawn around, instead of starting more text over it', () => {
+      const note = createText('t1', { x: 2, y: 2 }, 'Note', DEFAULT_STYLE)
+      useAnnotationsStore.setState({ annotations: [note, rect] })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1', { idsUnder: () => ['t1', 'r1'] })))
+      act(() => result.current.onPointerUp())
+
+      expect(selectedId()).toBe('t1')
+      expect(editing()).toBeNull()
+    })
+
+    it('only selects a pressed annotation that has no inside', () => {
+      useAnnotationsStore.setState({ annotations: [createMarker('m1', { x: 5, y: 5 }, 1, style)] })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'm1')))
+      act(() => result.current.onPointerUp())
+
+      expect(selectedId()).toBe('m1')
+      expect(editing()).toBeNull()
+    })
+  })
+
+  describe('what is being dragged', () => {
+    it('is a drawing from the first move to the release', () => {
+      const { result } = setup('rect')
+      act(() => result.current.onPointerDown(press(50, 50)))
+      expect(result.current.dragging).toBeNull()
+
+      act(() => result.current.onPointerMove({ x: 90, y: 90 }))
+      expect(result.current.dragging).toBe('drawing')
+
+      act(() => result.current.onPointerUp())
+      expect(result.current.dragging).toBeNull()
+    })
+
+    it('is an annotation from when Konva starts moving it until it stops', () => {
+      const { result } = setup('select')
+      act(() => result.current.onMoveStart('r1'))
+      expect(result.current.dragging).toBe('moving')
+
+      act(() => result.current.onMoveEnd())
+      expect(result.current.dragging).toBeNull()
+    })
+
+    it('keeps the selection when the drag reported is not of an annotation', () => {
+      useAnnotationsStore.setState({ selectedId: 'r1' })
+      const { result } = setup('select')
+
+      act(() => result.current.onMoveStart(null))
+
+      expect(selectedId()).toBe('r1')
+    })
+  })
+
+  describe('a double-click', () => {
+    const note = createText('t1', { x: 2, y: 2 }, 'Note', DEFAULT_STYLE)
+
+    it.each<Tool>(['select', 'text', 'rect'])('edits text, even inside a shape drawn around it (%s tool)', (tool) => {
+      useAnnotationsStore.setState({ annotations: [note, rect] })
+      const { result } = setup(tool)
+
+      act(() => result.current.onDoubleClick(press(5, 5, 'r1', { idsUnder: () => ['r1', 't1'] })))
+
+      expect(useTextEditorStore.getState()).toMatchObject({ editing: { id: 't1' }, draft: 'Note' })
+      expect(selectedId()).toBe('t1')
+    })
+
+    it('does nothing where there is no text', () => {
+      const { result } = setup('select')
+
+      act(() => result.current.onDoubleClick(press(5, 5, 'r1')))
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+    })
+
+    it.each([
+      ['on a resize handle that lies over text', { onHandle: true }],
+      ['with another button than the primary one', { button: 1 }],
+    ])('does nothing %s', (_, extra) => {
+      useAnnotationsStore.setState({ annotations: [note, rect], selectedId: 'r1' })
+      const { result } = setup('select')
+
+      act(() => result.current.onDoubleClick(press(5, 5, 'r1', { idsUnder: () => ['r1', 't1'], ...extra })))
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(selectedId()).toBe('r1')
     })
   })
 
@@ -324,12 +438,50 @@ describe('useAnnotationDrawing', () => {
       },
     )
 
-    it('commits the text and selects a pressed annotation, which Konva then drags', () => {
+    it('ends there on a click inside a shape, keeping the new text selected', () => {
       useTextEditorStore.getState().startNew({ x: 1, y: 1 })
       useTextEditorStore.getState().setDraft('Hi')
       const { result } = setup('text')
 
       act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.onPointerUp())
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(annotations()).toEqual([rect, expect.objectContaining({ text: 'Hi' })])
+      // Not the shape: a Delete or a color picked next is meant for the text.
+      expect(selectedId()).toBe(annotations()[1].id)
+    })
+
+    it('selects that shape if the press turns into a drag', () => {
+      useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+      useTextEditorStore.getState().setDraft('Hi')
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.onMoveStart('r1'))
+      act(() => result.current.onPointerUp())
+
+      expect(selectedId()).toBe('r1')
+    })
+
+    it('moves a new, still-empty editor to a click inside a shape', () => {
+      useTextEditorStore.getState().startNew({ x: 4, y: 4 })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.onPointerUp())
+
+      expect(useTextEditorStore.getState().editing).toEqual({ id: null, at: { x: 5, y: 5 } })
+      expect(selectedId()).toBeNull()
+    })
+
+    it('commits the text and selects a pressed annotation, which Konva then drags', () => {
+      useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+      useTextEditorStore.getState().setDraft('Hi')
+      const { result } = setup('select')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.onPointerUp())
 
       expect(useTextEditorStore.getState().editing).toBeNull()
       expect(selectedId()).toBe('r1')

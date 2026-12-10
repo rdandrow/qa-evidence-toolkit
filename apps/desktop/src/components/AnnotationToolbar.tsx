@@ -3,26 +3,40 @@ import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useCanvasViewStore } from '../store/canvasView'
 import { nearestOption, type Tool } from '../lib/annotationTools'
+import { runningOnApple, withShortcut } from '../lib/shortcuts'
 import type { ReactNode } from 'react'
-import { ShortcutsHelp } from './ShortcutsHelp'
+import { Button } from './Button'
+import {
+  ArrowIcon,
+  DeleteIcon,
+  EllipseIcon,
+  FreehandIcon,
+  MarkerIcon,
+  RectangleIcon,
+  RedoIcon,
+  SelectIcon,
+  StrokeWidthIcon,
+  TextIcon,
+  UndoIcon,
+} from './icons'
+import { Select } from './Select'
 
-const TOOLS: { tool: Tool; label: string }[] = [
-  { tool: 'select', label: 'Select' },
-  { tool: 'rect', label: 'Rectangle' },
-  { tool: 'ellipse', label: 'Ellipse' },
-  { tool: 'arrow', label: 'Arrow' },
-  { tool: 'freehand', label: 'Freehand' },
-  { tool: 'text', label: 'Text' },
-  { tool: 'marker', label: 'Marker' },
+const TOOLS: { tool: Tool; label: string; Icon: () => ReactNode }[] = [
+  { tool: 'select', label: 'Select', Icon: SelectIcon },
+  { tool: 'rect', label: 'Rectangle', Icon: RectangleIcon },
+  { tool: 'ellipse', label: 'Ellipse', Icon: EllipseIcon },
+  { tool: 'arrow', label: 'Arrow', Icon: ArrowIcon },
+  { tool: 'freehand', label: 'Freehand', Icon: FreehandIcon },
+  { tool: 'text', label: 'Text', Icon: TextIcon },
+  { tool: 'marker', label: 'Marker', Icon: MarkerIcon },
 ]
 
 // Placeholder choices until the owner picks them (listed in the PR).
 const STROKE_WIDTHS = [2, 4, 6, 8]
 
-const buttonClass =
-  'rounded border border-neutral-300 px-2 py-1 text-sm aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white disabled:opacity-40 aria-disabled:opacity-40'
+const Divider = () => <span aria-hidden="true" className="h-5 w-px bg-line" />
 
-/** `children` go at the end of the toolbar, before the shortcuts button (the export controls). */
+/** `children` go at the end of the toolbar (the normalization mode and the export controls). */
 export function AnnotationToolbar({ children }: { children?: ReactNode }) {
   const tool = useAnnotationToolStore((state) => state.tool)
   const toolStyle = useAnnotationToolStore((state) => state.style)
@@ -39,6 +53,8 @@ export function AnnotationToolbar({ children }: { children?: ReactNode }) {
   const canRedo = useAnnotationHistoryStore((state) => state.future.length > 0)
   const undo = useAnnotationHistoryStore((state) => state.undo)
   const redo = useAnnotationHistoryStore((state) => state.redo)
+
+  const apple = runningOnApple()
 
   // With a selection, the controls show and change its style; new shapes follow along.
   // Stroke widths are chosen as they look on screen; annotations store canvas pixels.
@@ -62,74 +78,82 @@ export function AnnotationToolbar({ children }: { children?: ReactNode }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm text-neutral-700">
-      <div role="group" aria-label="Annotation tools" className="flex gap-1">
-        {TOOLS.map((option) => (
-          <button
-            key={option.tool}
-            type="button"
-            aria-pressed={tool === option.tool}
-            onClick={() => setTool(option.tool)}
-            className={buttonClass}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-6 py-2 text-ui">
+      <div role="group" aria-label="Annotation tools" className="flex gap-0.5">
+        {TOOLS.map(({ tool: value, label, Icon }) => (
+          <Button
+            key={value}
+            variant="quiet"
+            icon
+            aria-label={label}
+            aria-pressed={tool === value}
+            onClick={() => setTool(value)}
           >
-            {option.label}
-          </button>
+            <Icon />
+          </Button>
         ))}
       </div>
-      <label className="flex items-center gap-2">
-        Color
+      <Divider />
+      <label title="Color" className="flex items-center">
+        <span className="sr-only">Color</span>
         <input
           type="color"
           value={color}
           onChange={(event) => changeColor(event.target.value)}
-          className="h-7 w-10 cursor-pointer rounded border border-neutral-300"
+          className="h-control w-9 cursor-pointer rounded-control border border-control-line bg-raised p-0.5"
         />
       </label>
-      <label className="flex items-center gap-2">
-        Stroke width
-        <select
+      <label title="Stroke width" className="flex items-center gap-1.5">
+        <StrokeWidthIcon />
+        <span className="sr-only">Stroke width</span>
+        <Select
           value={strokeWidth}
           disabled={isText}
           onChange={(event) => changeStrokeWidth(Number(event.target.value))}
-          className="rounded border border-neutral-300 bg-white px-2 py-1 text-sm disabled:opacity-40"
         >
           {STROKE_WIDTHS.map((width) => (
             <option key={width} value={width}>
-              {width}
+              {width} px
             </option>
           ))}
-        </select>
+        </Select>
       </label>
-      <button
-        type="button"
-        disabled={!selected}
-        onClick={() => selected && remove(selected.id)}
-        className={buttonClass}
-      >
-        Delete
-      </button>
-      <div role="group" aria-label="History" className="flex gap-1">
+      <Divider />
+      <div role="group" aria-label="History" className="flex gap-0.5">
         {/* aria-disabled, not disabled: a disabled button drops focus when the last step
             is undone or redone. With nothing to undo or redo, a click changes nothing. */}
-        <button
-          type="button"
+        <Button
+          variant="quiet"
+          icon
+          aria-label="Undo"
+          title={withShortcut('Undo', apple)}
           aria-disabled={!canUndo}
           onClick={undo}
-          className={buttonClass}
         >
-          Undo
-        </button>
-        <button
-          type="button"
+          <UndoIcon />
+        </Button>
+        <Button
+          variant="quiet"
+          icon
+          aria-label="Redo"
+          title={withShortcut('Redo', apple)}
           aria-disabled={!canRedo}
           onClick={redo}
-          className={buttonClass}
         >
-          Redo
-        </button>
+          <RedoIcon />
+        </Button>
       </div>
-      {children}
-      <ShortcutsHelp />
+      <Button
+        variant="quiet"
+        icon
+        aria-label="Delete"
+        title={withShortcut('Delete the selection', apple)}
+        disabled={!selected}
+        onClick={() => selected && remove(selected.id)}
+      >
+        <DeleteIcon />
+      </Button>
+      <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">{children}</div>
     </div>
   )
 }

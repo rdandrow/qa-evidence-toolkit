@@ -179,7 +179,7 @@ server is the whole app.
   3. For canvas changes, read the geometry first:
      `browser_evaluate` on `() => { const s = Konva.stages[0]; const r = s.container().getBoundingClientRect(); return { left: r.left, top: r.top, scale: s.scaleX() } }`.
      A canvas point (x, y) is on screen at (left + x * scale, top + y * scale).
-     With the sample pair at 1440x900: left 24, top 440, scale ≈ 0.772.
+     With the sample pair at 1440x900: left 24, top 230, scale ≈ 0.772.
   4. Act with the mouse and keyboard tools, then check **both** a screenshot (read it)
      and the numbers: `window.Konva.stages[0].find('.annotation')` gives each
      annotation's node (`getClientRect()`, `text()`, `fontSize()`, `visible()`), and
@@ -188,7 +188,8 @@ server is the whole app.
 - **Owner confirmation:** the browser tools are an extra check, not a replacement. The
   owner also confirms user-visible changes by eye before the PR is opened, so list what
   to look at, with the dev server left running.
-- **Viewports / themes:** desktop (1440x900), for now.
+- **Viewports / themes:** desktop (1440x900), and 900x700 for how the bars wrap; light and dark,
+  following the system (`colorScheme` in Playwright, `browser_emulate_media` in the MCP server).
 - **Stale-build guard:** n/a. The dev server reflects the working tree.
 - **PR screenshots:** n/a so far. If needed, use the kit's `publish-shots.sh`. Only the
   sample images above (the repo is public).

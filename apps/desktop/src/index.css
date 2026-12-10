@@ -1,8 +1,83 @@
 @import 'tailwindcss';
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
+/*
+ * The app's design tokens, in the spirit of macOS Preview: quiet neutral greys, one blue
+ * accent, compact controls. Components use these names (`bg-surface`, `text-ink-muted`),
+ * never a palette color, so light and dark stay in step and Report can share them.
+ * The comparison canvas isn't themed: it's the exported image (see `canvas-conventions`).
+ */
+:root {
+  color-scheme: light dark;
+
+  --app: #e9e9eb;
+  --surface: #f6f6f7;
+  --raised: #ffffff;
+  --line: #d2d2d7;
+  --control-line: #85858b;
+  --ink: #1d1d1f;
+  --ink-muted: #5a5a60;
+  --hover: #0000000f;
+  --accent: #0062cc;
+  --accent-ink: #0058b8;
+  --danger: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --app: #1c1c1e;
+    --surface: #29292b;
+    --raised: #363639;
+    --line: #48484b;
+    --control-line: #8e8e94;
+    --ink: #f5f5f7;
+    --ink-muted: #b4b4ba;
+    --hover: #ffffff1a;
+    --accent: #0a6ad6;
+    --accent-ink: #7ab8ff;
+    --danger: #ff9b92;
+  }
+}
+
+@theme inline {
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-control-line: var(--control-line);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-hover: var(--hover);
+  --color-accent: var(--accent);
+  --color-on-accent: #ffffff;
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+
+  /* Over the canvas, which is white in both themes. */
+  --color-canvas-outline: #6b6b70;
+  --color-canvas-hint: #1d1d1fd9;
+  --color-canvas-hint-ink: #ffffff;
+
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.125rem;
+  --text-note: 0.75rem;
+  --text-note--line-height: 1rem;
+
+  --spacing-control: 1.75rem;
+  --radius-control: 0.375rem;
+  --radius-card: 0.625rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  /* Every control shows the keyboard focus the same way. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-ink);
+    outline-offset: 2px;
+  }
 }

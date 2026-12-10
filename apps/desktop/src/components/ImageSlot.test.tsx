@@ -1,11 +1,11 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ImageSlot } from './ImageSlot'
 import { dropOnSlot } from '../lib/slotDrop'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useActiveSlotStore } from '../store/activeSlot'
-import { DEFAULT_LABELS, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
+import { DEFAULT_LABELS, LABEL_COUNTER_FROM, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
 
 /** Loads held back by the fake image (any WebP), for a test to finish in the order it wants. */
 let heldLoads: FakeImage[] = []
@@ -96,6 +96,17 @@ describe('ImageSlot', () => {
       render(<ImageSlot slot="A" />)
 
       expect(screen.getByRole('textbox', { name: 'Image label' })).toHaveAttribute('maxlength', String(LABEL_MAX_LENGTH))
+    })
+
+    it('counts the characters once it is close to the longest', () => {
+      render(<ImageSlot slot="A" />)
+      const field = screen.getByRole('textbox', { name: 'Image label' })
+
+      fireEvent.change(field, { target: { value: 'x'.repeat(LABEL_COUNTER_FROM - 1) } })
+      expect(field).not.toHaveAccessibleDescription()
+
+      fireEvent.change(field, { target: { value: 'x'.repeat(LABEL_COUNTER_FROM) } })
+      expect(field).toHaveAccessibleDescription(`${LABEL_COUNTER_FROM}/${LABEL_MAX_LENGTH}`)
     })
 
     it('lets text be dragged into it: the slot only claims drags that carry files', () => {
@@ -271,6 +282,9 @@ describe('ImageSlot', () => {
       firePaste(document.body, slow('first.webp'))
       firePaste(document.body, slow('second.webp'))
       await waitFor(() => expect(heldLoads).toHaveLength(2))
+      const expected = screen.getByTestId('slot-A-dropzone')
+      expect(expected).toHaveAttribute('aria-busy', 'true')
+      expect(expected).toHaveTextContent('Loading…')
       for (const load of heldLoads) {
         load.width = 50
         load.height = 50
@@ -278,6 +292,8 @@ describe('ImageSlot', () => {
       }
 
       await waitFor(() => expect(slotNames()).toEqual({ A: 'first.webp', B: 'second.webp' }))
+      await waitFor(() => expect(expected).toHaveAttribute('aria-busy', 'false'))
+      expect(expected).not.toHaveTextContent('Loading…')
     })
 
     it('frees a slot for the next paste when its load fails', async () => {

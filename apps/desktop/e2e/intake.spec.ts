@@ -1,5 +1,6 @@
 import { pair } from './data/samples'
 import { expect, test } from './fixtures'
+import { NO_SLOT_FOR_DROP, NO_SLOT_FOR_PASTE } from '../src/lib/useStrayIntake'
 import type { TestState } from '../src/store/testState'
 
 const slotNames = (state: TestState) => ({
@@ -85,5 +86,28 @@ test.describe('getting screenshots in', () => {
 
     await expect(compare.slotError('Expected')).toHaveText('Could not load that file as an image.')
     await expect.poll(async () => (await compare.state()).slots.A).toBeNull()
+  })
+
+  test('keeps the work when a file is dropped beside the slots, and says where it goes', async ({ compare }) => {
+    await compare.loadPair(pair)
+
+    await compare.dropOnPage(pair.actual)
+
+    await expect(compare.exportStatus).toHaveText(NO_SLOT_FOR_DROP)
+    const state = await compare.state()
+    expect(state.loadingSlots).toEqual([])
+    expect(slotNames(state)).toEqual({ A: pair.expected.name, B: pair.actual.name })
+  })
+
+  test('says what to do when a paste has no slot to go to', async ({ compare }) => {
+    await compare.loadPair(pair)
+    await compare.copyToClipboard(pair.actual)
+
+    await compare.paste()
+    await expect(compare.exportStatus).toHaveText(NO_SLOT_FOR_PASTE)
+    await compare.pressSlot('Actual')
+    await compare.paste()
+
+    await expect(compare.exportStatus).toBeEmpty()
   })
 })

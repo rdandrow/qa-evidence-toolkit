@@ -10,6 +10,7 @@ import {
 } from './annotations'
 import {
   annotationBounds,
+  onEmptyPanel,
   placementsFor,
   reconcileAnnotations,
   type Placements,
@@ -97,6 +98,20 @@ describe('reconcileAnnotations: staying on the canvas', () => {
     const [moved] = reconcileAnnotations([onImage], withBand, drawnOn)
 
     expect(moved).toMatchObject({ x: 20, y: 20 })
+  })
+})
+
+describe('onEmptyPanel: whether an export cuts something drawn', () => {
+  const withPanel = { A: drawnOn.A, B: { ...drawnOn.B, image: null } } satisfies Placements
+
+  it.each([
+    ['on the panel', { x: 120, width: 30 }, true],
+    ['partly on it', { x: 90, width: 40 }, true],
+    ['a vertical line on it', { x: 150, width: 0 }, true],
+    ['on an image', { x: 10, width: 20 }, false],
+  ])('%s', (_, extent, cut) => {
+    expect(onEmptyPanel(extent, withPanel)).toBe(cut)
+    expect(onEmptyPanel(extent, drawnOn)).toBe(false)
   })
 })
 

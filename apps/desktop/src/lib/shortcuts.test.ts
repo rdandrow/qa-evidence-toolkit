@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isApplePlatform, shortcutGroups, textEditingHint } from './shortcuts'
+import { isApplePlatform, shortcutGroups, textEditingHint, withShortcut } from './shortcuts'
 
 describe('isApplePlatform', () => {
   it.each(['MacIntel', 'macOS', 'iPhone', 'iPad', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'])(
@@ -10,6 +10,14 @@ describe('isApplePlatform', () => {
   it.each(['Win32', 'Linux x86_64', 'Windows', ''])('is false for %s', (platform) =>
     expect(isApplePlatform(platform)).toBe(false),
   )
+})
+
+describe('withShortcut', () => {
+  it('adds the first key for the platform, and leaves an action with none alone', () => {
+    expect(withShortcut('Redo', true)).toBe('Redo (⇧⌘Z)')
+    expect(withShortcut('Redo', false)).toBe('Redo (Ctrl+Shift+Z)')
+    expect(withShortcut('Rectangle', true)).toBe('Rectangle')
+  })
 })
 
 describe('shortcutGroups', () => {

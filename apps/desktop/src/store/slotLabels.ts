@@ -9,10 +9,13 @@ export const DEFAULT_LABELS: Record<SlotId, string> = {
 }
 
 /**
- * Long enough for a build number and a device name. To be revisited (suite handoff, section
- * 4, "The longest label"): the card's field shows about 40 characters without scrolling.
+ * Long enough for a build number and a device name (suite handoff, section 4, "The longest
+ * label").
  */
 export const LABEL_MAX_LENGTH = 60
+
+/** How long a label is when its card starts to count the characters. */
+export const LABEL_COUNTER_FROM = 45
 
 /** The text cut to the limit, without leaving half of a two-unit character (an emoji) at the end. */
 function withinLimit(text: string): string {

@@ -3,15 +3,12 @@ import { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Text, Transformer } f
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import type { Annotation } from '../lib/annotations'
-import { hitStrokeWidth, limitResize, transformerOptions } from '../lib/annotationTools'
+import { ANNOTATION_NAME, hitStrokeWidth, limitResize, transformerOptions } from '../lib/annotationTools'
 import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
 import { useTextEditorStore } from '../store/textEditor'
 import { TEXT_FONT_FAMILY, TEXT_LINE_HEIGHT } from '../lib/textEditing'
 import { NOT_EXPORTED_NAME } from '../lib/canvasExport'
-
-/** Konva name on each annotation's Group, used to find which annotation a press hit. */
-export const ANNOTATION_NAME = 'annotation'
 
 /**
  * The drawn part of one annotation, at its Group's origin (geometry in the model is
@@ -83,11 +80,6 @@ function onDragEnd(a: Annotation, event: KonvaEventObject<DragEvent>) {
   useAnnotationsStore.getState().moveTo(a.id, event.target.x(), event.target.y())
 }
 
-/** Double-clicking text, with any tool, edits it in place (as in Preview); other kinds are ignored. */
-function onDblClick(a: Annotation) {
-  useTextEditorStore.getState().startEdit(a.id)
-}
-
 function onTransformEnd(a: Annotation, event: KonvaEventObject<Event>) {
   const node = event.target
   const transform = { x: node.x(), y: node.y(), scaleX: node.scaleX(), scaleY: node.scaleY() }
@@ -126,8 +118,6 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
           y={a.y}
           draggable
           visible={a.id !== editingId}
-          onDblClick={() => onDblClick(a)}
-          onDblTap={() => onDblClick(a)}
           onDragEnd={(event) => onDragEnd(a, event)}
           onTransformEnd={(event) => onTransformEnd(a, event)}
         >

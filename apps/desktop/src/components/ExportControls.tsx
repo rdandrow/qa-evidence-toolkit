@@ -1,27 +1,25 @@
-const buttonClass = 'rounded border border-neutral-300 px-2 py-1 text-sm'
+import { runningOnApple, withShortcut } from '../lib/shortcuts'
+import { Button } from './Button'
+import { CopyIcon, ExportIcon } from './icons'
 
 interface ExportControlsProps {
   onExport: () => void
   onCopy: () => void
-  /** What the last export or copy did, announced to assistive technology. */
-  status: string
 }
 
 /** Export the comparison as a PNG file, or copy it as an image (⌘S and ⇧⌘C do the same). */
-export function ExportControls({ onExport, onCopy, status }: ExportControlsProps) {
+export function ExportControls({ onExport, onCopy }: ExportControlsProps) {
+  const apple = runningOnApple()
   return (
-    <div className="flex items-center gap-2">
-      <div role="group" aria-label="Export" className="flex gap-1">
-        <button type="button" onClick={onExport} className={buttonClass}>
-          Export PNG
-        </button>
-        <button type="button" onClick={onCopy} className={buttonClass}>
-          Copy image
-        </button>
-      </div>
-      <p role="status" className="text-sm text-neutral-700">
-        {status}
-      </p>
+    <div role="group" aria-label="Export" className="flex gap-2">
+      <Button onClick={onCopy} title={withShortcut('Copy the image', apple)}>
+        <CopyIcon />
+        Copy image
+      </Button>
+      <Button variant="primary" onClick={onExport} title={withShortcut('Export as PNG', apple)}>
+        <ExportIcon />
+        Export PNG
+      </Button>
     </div>
   )
 }

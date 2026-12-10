@@ -81,6 +81,83 @@ test.describe('annotating the comparison', () => {
       .toEqual(['Button moved right'])
   })
 
+  test('types text inside a shape by clicking in it', async ({ compare }) => {
+    await compare.selectTool('Rectangle')
+    await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+    const drawn = (await compare.state()).annotations[0]
+    await compare.selectTool('Text')
+
+    await compare.clickCanvas({ x: 200, y: 200 })
+    await expect(compare.textEditor).toBeFocused()
+    await compare.typeText('Wrong total')
+    await compare.finishText()
+
+    await expect.poll(async () => shapes(await compare.state(), 'text').map((a) => a.text)).toEqual(['Wrong total'])
+    const state = await compare.state()
+    const [text] = shapes(state, 'text')
+    expect(Math.abs(text.x - 200)).toBeLessThanOrEqual(screenPixels(state))
+    expect(Math.abs(text.y - 200)).toBeLessThanOrEqual(screenPixels(state))
+    expect(state.annotations[0]).toEqual(drawn)
+  })
+
+  test('edits text that a box was drawn around, instead of adding more over it', async ({ compare }) => {
+    await compare.selectTool('Text')
+    await compare.clickCanvas({ x: 200, y: 200 })
+    await compare.typeText('Wrong total')
+    await compare.finishText()
+    await compare.selectTool('Rectangle')
+    await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })
+    await expect.poll(async () => (await compare.state()).annotations.map((a) => a.kind)).toEqual(['text', 'rect'])
+    const [text] = shapes(await compare.state(), 'text')
+    await compare.selectTool('Text')
+
+    await compare.doubleClickCanvas({ x: text.x + text.fontSize, y: text.y + text.fontSize / 2 })
+
+    await expect(compare.textEditor).toHaveValue('Wrong total')
+  })
+
+  test('leaves text alone when a resize handle over it is double-clicked', async ({ compare }) => {
+    await compare.selectTool('Text')
+    await compare.clickCanvas({ x: 300, y: 200 })
+    await compare.typeText('Wrong total')
+    await compare.finishText()
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+    const [text] = shapes(await compare.state(), 'text')
+    // A box whose corner, and so its handle, is on the text.
+    const corner = { x: text.x + text.fontSize, y: text.y + text.fontSize / 2 }
+    await compare.selectTool('Rectangle')
+    await compare.drag({ x: 100, y: 60 }, corner)
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(2)
+    const [box] = shapes(await compare.state(), 'rect')
+
+    await compare.doubleClickCanvas({ x: box.x + box.width, y: box.y + box.height })
+
+    await expect.poll(async () => (await compare.state()).selectedId).toBe(box.id)
+    await expect(compare.textEditor).toHaveCount(0)
+  })
+
+  test('drags a shape with the text tool without starting text in it', async ({ compare }) => {
+    await compare.selectTool('Ellipse')
+    await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+    const before = (await compare.state()).annotations[0]
+    await compare.selectTool('Text')
+    await compare.pointAt({ x: 300, y: 240 })
+    await expect.poll(() => compare.canvasCursor()).toBe('text')
+
+    await compare.startDrag({ x: 300, y: 240 }, { x: 600, y: 340 })
+    await expect.poll(() => compare.canvasCursor()).toBe('move')
+    await compare.releaseMouse()
+
+    await expect.poll(async () => (await compare.state()).annotations[0].x).not.toBe(before.x)
+    await expect(compare.textEditor).toHaveCount(0)
+    await expect.poll(() => compare.canvasCursor()).toBe('text')
+    const state = await compare.state()
+    expect(state.annotations).toHaveLength(1)
+    expect(state.selectedId).toBe(before.id)
+  })
+
   test('undoes and redoes from the keyboard and the toolbar', async ({ compare }) => {
     await compare.selectTool('Ellipse')
     await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
@@ -108,6 +185,18 @@ test.describe('annotating the comparison', () => {
     await compare.press('Delete')
 
     await expect.poll(async () => (await compare.state()).annotations).toEqual([])
+  })
+
+  test('keeps the selected tool filled while it is pointed at', async ({ compare }) => {
+    await compare.selectTool('Rectangle')
+    // Moved away from, then back: its icon is white, so without the fill it can't be seen.
+    await compare.tool('Text').hover()
+    const filled = await compare.backgroundColor(compare.tool('Rectangle'))
+    expect(filled).not.toBe(await compare.backgroundColor(compare.tool('Ellipse')))
+
+    await compare.tool('Rectangle').hover()
+
+    await expect(compare.tool('Rectangle')).toHaveCSS('background-color', filled)
   })
 })
 

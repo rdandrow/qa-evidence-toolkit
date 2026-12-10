@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import type { SlotId } from './imageSlots'
 
+/** Why an export can't be made yet. The message goes once the last image is in (`useStrayIntake`). */
+export const STILL_LOADING = 'An image is still loading'
+
 /** Where a pasted image goes (see `pasteTarget`). */
 export interface ActiveSlotState {
   /** The slot the user last pressed, if any: a paste replaces its image. */

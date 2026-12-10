@@ -5,7 +5,8 @@ import { useLayoutModeStore } from './layoutMode'
 import { useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
 
-function currentPlacements(): Placements | null {
+/** Every slot, and where the canvas shows it now, or null while no image is in. */
+export function currentPlacements(): Placements | null {
   return placementsFor(
     useImageSlotsStore.getState().slots,
     useLayoutModeStore.getState().mode,

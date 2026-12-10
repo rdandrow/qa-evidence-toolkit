@@ -37,9 +37,11 @@ export class ComparePage {
   readonly addImageButton: Locator
   readonly exportButton: Locator
   readonly copyButton: Locator
-  /** Says what the last export or copy did. */
+  /** Says what the last export or copy did, or why a paste or a drop went nowhere. */
   readonly exportStatus: Locator
   readonly main: Locator
+  readonly shortcutsButton: Locator
+  readonly shortcutsPanel: Locator
   private readonly page: Page
 
   constructor(page: Page) {
@@ -57,7 +59,9 @@ export class ComparePage {
     this.exportButton = output.getByRole('button', { name: 'Export PNG' })
     this.copyButton = output.getByRole('button', { name: 'Copy image' })
     // The only status region on the page.
-    this.exportStatus = this.main.getByRole('status')
+    this.exportStatus = page.getByRole('status')
+    this.shortcutsButton = page.getByRole('button', { name: 'Keyboard shortcuts' })
+    this.shortcutsPanel = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
   }
 
   async open(): Promise<Response | null> {
@@ -195,6 +199,42 @@ export class ComparePage {
     )
   }
 
+  /** Drops an image file on the page beside the slots, where nothing takes it. */
+  async dropOnPage(sample: Sample) {
+    await this.page
+      .getByRole('banner')
+      .drop({ files: { name: sample.name, mimeType: 'image/png', buffer: readFileSync(sample.path) } })
+  }
+
+  /**
+   * A PNG of a given size, drawn in the browser: blocks of random color, so it's about as
+   * heavy as a real capture (flat color would compress to nothing).
+   */
+  async drawnPng(width: number, height: number): Promise<Buffer> {
+    const base64 = await this.page.evaluate(
+      async ([w, h]) => {
+        const canvas = new OffscreenCanvas(w, h)
+        const context = canvas.getContext('2d')
+        if (!context) throw new Error('No 2D context')
+        // The same picture every run.
+        let seed = 1
+        for (let y = 0; y < h; y += 8) {
+          for (let x = 0; x < w; x += 8) {
+            seed = (seed * 16807) % 2147483647
+            context.fillStyle = `rgb(${seed & 255} ${(seed >> 8) & 255} ${(seed >> 16) & 255})`
+            context.fillRect(x, y, 8, 8)
+          }
+        }
+        const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())
+        let binary = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        return btoa(binary)
+      },
+      [width, height],
+    )
+    return Buffer.from(base64, 'base64')
+  }
+
   /** Presses a slot's background (not one of its buttons), which makes it the paste target. */
   async pressSlot(label: SlotLabel) {
     await this.slot(label).click({ position: { x: 8, y: 8 } })
@@ -217,6 +257,11 @@ export class ComparePage {
 
   tool(name: ToolName): Locator {
     return this.tools.getByRole('button', { name, exact: true })
+  }
+
+  /** A control's computed background color, to compare with another state's. */
+  async backgroundColor(control: Locator): Promise<string> {
+    return control.evaluate((element) => getComputedStyle(element).backgroundColor)
   }
 
   async selectTool(name: ToolName) {
@@ -276,6 +321,19 @@ export class ComparePage {
 
   async releaseMouse() {
     await this.page.mouse.up()
+  }
+
+  /** Moves the pointer over a canvas point without pressing. */
+  async pointAt(point: CanvasPoint) {
+    await this.canvas.hover({ position: await this.offset(point) })
+  }
+
+  /** The cursor shown where the pointer is, if that's over the canvas. */
+  async canvasCursor(): Promise<string | null> {
+    return this.canvas.evaluate((element) => {
+      const hovered = [...element.querySelectorAll('*:hover')].at(-1)
+      return hovered ? getComputedStyle(hovered).cursor : null
+    })
   }
 
   async clickCanvas(point: CanvasPoint) {

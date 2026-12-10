@@ -89,12 +89,22 @@ Settled with the owner in step 7(a):
   click (under `MIN_DRAG`) creates nothing.
 - The selection and its handles show with any tool. The Select tool is the default, a mode
   where a press never draws.
-- Cursor (`cursorFor`): move over an annotation, a text I-beam where the text tool would
-  start typing, a crosshair where another drawing tool would draw and throughout a
+- One exception, asked for by the owner in the UI polish review: with the **text tool**, a
+  *click* inside a rectangle or an ellipse starts text there (`typesInside`). The press
+  still selects the shape, so a *drag* moves it: Konva's `dragstart`, bubbling to the Stage
+  (`onMoveStart`), drops the click and selects what moves. A click there that ends a text
+  edit leaves the new text selected, as on empty canvas. The text is an annotation of its
+  own; it doesn't move with the shape. A click on the shape's outline types too.
+- Konva hits a rectangle or an ellipse anywhere inside it, so text boxed after it was typed
+  is covered. `textUnder` looks through those shapes: double-clicking such text, with any
+  tool, edits it, and a click with the text tool selects it instead of starting more over it.
+  A drag there moves the shape, which is what Konva hit.
+- Cursor (`cursorFor`): move over an annotation and while one is dragged, a text I-beam
+  where a click with the text tool would start typing (inside those shapes too), a crosshair where another drawing tool would draw and throughout a
   drawing, and the default arrow otherwise.
 - Drawing moves and the release are heard on the whole window. A drag that leaves the
   canvas keeps following the pointer, clamped to the edge (`clampPoint`), until it's
-  released. Escape, `pointercancel` or the window losing focus cancels a drawing (Escape
+  released. Escape, `pointercancel`, a context menu or the window losing focus cancels a drawing (Escape
   also clears the selection). Delete or Backspace removes the selection, except while
   typing in a text field (selects, color pickers and buttons don't block it) or while the
   canvas is hidden. Only the primary button counts.
@@ -124,8 +134,8 @@ Settled with the owner in step 7(a):
 ## Text: edited in place by an HTML textarea over the Stage
 
 Settled with the owner in step 5(c):
-- With the text tool, a **click** on empty canvas opens the editor at that point, which
-  becomes the text's top-left corner. Double-clicking existing text, with any tool,
+- With the text tool, a **click** on empty canvas, or inside a rectangle or an ellipse,
+  opens the editor at that point, which becomes the text's top-left corner. Double-clicking existing text, with any tool,
   edits it. Enter (or leaving the field) commits, Shift+Enter adds a line, and Escape
   cancels: new text is dropped, and an edit leaves the text as it was. Committing
   empty or whitespace-only text adds nothing, or deletes the existing text. Trailing
@@ -231,6 +241,28 @@ How it's built:
   the others but to move them sideways** (so its label alone reserves no band): the export is the native render with the panels' columns cut out
   (`exportStrips`, `drawStrips`), which is right only while that holds.
 
+## The page around the canvas
+
+Settled with the owner in the UI polish pass (reference: macOS Preview):
+- One header (the suite's name, the module, messages, "?"), the slots as compact cards, one
+  toolbar of icon buttons, then the canvas. Every icon button has an `aria-label` and a
+  tooltip, with its shortcut where it has one (`withShortcut`).
+- Light and dark follow the system. The canvas, and so an export, is the same in both:
+  nothing drawn on the Stage may read a theme token.
+
+How it's built:
+- **Messages** go through `store/notice.ts` and show in the header (`Notice`), where they
+  can't move or cover the canvas. A confirmation goes by itself; a problem stays until it's
+  dismissed, or the user changes the images or the mode. An error about one slot's file stays in its card.
+- **A drop or paste no slot takes** is caught by `useStrayIntake` (mounted in `App`), which
+  says where it should go. A handler that takes a drop must call `preventDefault` on it, and
+  one that doesn't must not: that's how the guard tells. Left alone, the browser opens the
+  file in place of the app.
+- **The shortcuts panel** takes the focus and gives it back, and the canvas shortcuts are
+  `paused` while it's open (`store/shortcutsHelp.ts`). A press or focus inside
+  `data-keeps-paste-target` doesn't end a pressed slot's turn: the panel says to click a slot
+  and then paste.
+
 ## Export, copy and the font
 
 Settled with the owner in step 7(b):
@@ -248,6 +280,11 @@ How it's built:
 - `ComparisonCanvas` registers its Stage with `setExportStage` (`store/comparisonExport.ts`),
   a module variable, never store state, once every image is decoded. Export, copy and the
   finding stub all go through `renderComparison()`.
+- A browser canvas has a largest size (65,535 px a side, 16,384² in all, measured in
+  Chromium), past which it comes out blank. `renderComparison` refuses those and names the
+  modes that fit (`tooLarge`). Empty panels don't count: the kept strips are drawn one by one. Intake has no limit of its own: four 5K captures work.
+- `markupLeftOut()` says whether an export drops markup drawn on an empty panel, for the
+  message. It reads the Konva nodes, because only they know how wide text is.
 - `renderAtNativeSize` (`lib/canvasExport.ts`) hides every `Transformer` and every node
   named `NOT_EXPORTED_NAME`, sets the Stage's scale to 1, draws `layout.canvas`'s exact
   size, and restores everything in the same task (Konva draws on the next frame, so the
@@ -262,7 +299,7 @@ How it's built:
 ## Known limits (deliberate, for now)
 
 - A new shape can't be started on top of an existing one (the press grabs it), as in
-  Preview.
+  Preview. Text can: see **Interaction**.
 - Arrowheads add a little padding to an arrow's resize box, so arrow resizes can land
   slightly short.
 - While a resize handle is dragged, the stroke stretches with the shape until release.

@@ -135,12 +135,12 @@ describe('AnnotationToolbar', () => {
     })
   })
 
-  it('offers the keyboard shortcuts panel', async () => {
+  it('names each icon in a tooltip, with its shortcut where it has one', () => {
     render(<AnnotationToolbar />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
-
-    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Freehand' })).toHaveAttribute('title', 'Freehand')
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute('title', 'Undo (Ctrl+Z)')
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('title', 'Delete the selection (Delete)')
   })
 
   describe('undo and redo', () => {
