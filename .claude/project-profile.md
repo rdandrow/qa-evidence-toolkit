@@ -15,8 +15,9 @@ React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `r
 and Zustand. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
 (`Finding` and `validateFinding`): source-only TypeScript with no build step, imported by
 workspace name. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
-from `.nvmrc` (26). There's no backend, no auth, and no Electron shell yet. The Vite dev
-server is the whole app.
+from `.nvmrc` (26). There's no backend and no auth. The Vite dev
+server is the whole app in a browser; Electron 45 wraps the built page as a macOS app
+(`apps/desktop/electron`, see `CLAUDE.md` → Desktop shell).
 
 ## Run
 
@@ -33,6 +34,9 @@ server is the whole app.
   actually used** (the log's `Local:` line, which may be 5174 or higher) is still bound
   afterwards, and you confirmed that port was free before starting, run
   `lsof -ti:<port> -sTCP:LISTEN | xargs -r kill`. Never kill a port you didn't start on.
+- **Desktop app:** `npm run app` builds and opens it (run it in the background: it stays in
+  the foreground until the window is closed). It uses no port. On a new machine, and after an
+  `electron` bump, run `npm run electron:install` first.
 - **Services:** n/a
 - **Production build:** `npm run build`, which runs `tsc -b` and then each workspace's
   `build` (the desktop one is `tsc -b && vite build`), so every build path type-checks.
@@ -47,7 +51,7 @@ server is the whole app.
 
 ## Test
 
-- **Baseline (all gates):** `npm run lint && npm run typecheck && npm run coverage && npm run build && npm run check:node-import && npm run e2e`.
+- **Baseline (all gates):** `npm run lint && npm run typecheck && npm run coverage && npm run build && npm run check:node-import && npm run e2e && npm run e2e:desktop`.
   These are CI's steps. CI runs the tests through `coverage`, so a coverage-provider
   problem fails here too. After switching branches or bumping dependencies, run
   `npm ci` first, as CI does.
@@ -84,6 +88,10 @@ server is the whole app.
   warning per process. The report is in
   `apps/desktop/playwright-report/`, traces for failures in `apps/desktop/test-results/`
   (both git-ignored).
+- **Desktop E2E:** `npm run e2e:desktop` (macOS) builds the e2e page and the Electron side, then
+  runs `apps/desktop/e2e-desktop/` against the real app, opening a window per test. It leaves out
+  `@clipboard` specs, which overwrite the Mac's clipboard; `CI=1` runs them too. Playwright's key
+  presses never reach a macOS menu, so menu items are clicked and the real keys are checked by hand.
 - **Types / lint / format:** `npm run typecheck` (`tsc -b` over every project reference);
   `npm run lint` (`oxlint --deny-warnings --report-unused-disable-directives`, one `.oxlintrc.json` for
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
@@ -217,8 +225,9 @@ server is the whole app.
 
 ## CI
 
-- **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with two
-  jobs. `quality`: `npm ci`, lint, typecheck, `npm run coverage`, build, `npm run check:node-import`. `e2e`
+- **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with three
+  jobs. `desktop` ("Desktop app (macOS)", on `macos-latest`): `npm ci`, `npm run electron:install`,
+  `npm run e2e:desktop`; it isn't a required check yet (suite handoff, section 11). `quality`: `npm ci`, lint, typecheck, `npm run coverage`, build, `npm run check:node-import`. `e2e`
   ("End-to-end (Playwright)"): `npm ci`, `npm run e2e:install`, `npm run e2e`. `quality` uploads the `coverage`
   artifact (14 days) even when tests fail. PR runs cancel superseded runs; each push to
   `main` gets its own group.
@@ -229,7 +238,7 @@ server is the whole app.
   `persist-credentials: false`.
 - **Security scanning:** Dependabot alerts and security updates, and CodeQL default setup (no workflow file; it runs as the `CodeQL` workflow on pushes to `main`, on PRs, and on a schedule), all turned on 2026-12-07. CodeQL isn't in the `main` ruleset.
 - **Lighthouse / perf budgets:** n/a
-- **Artifacts:** `ci.yml`'s `quality` job ("Lint, typecheck, test, build") uploads `coverage` (`coverage/`, kept 14 days) whenever the test step ran, including when tests failed; its `e2e` job uploads `playwright-report` (the HTML report and `test-results/` traces, kept 14 days) the same way
+- **Artifacts:** `ci.yml`'s `quality` job ("Lint, typecheck, test, build") uploads `coverage` (`coverage/`, kept 14 days) whenever the test step ran, including when tests failed; its `e2e` job uploads `playwright-report` (the HTML report and `test-results/` traces, kept 14 days) the same way, and the `desktop` job `playwright-report-desktop`
 - **CI quirks:** in CI (`process.env.CI`) Playwright forbids `test.only`, retries twice,
   and records a trace on the first retry; a test that passes only on retry is reported
   as flaky and is a bug to fix. The e2e job runs on Linux, where fonts differ from
@@ -250,6 +259,9 @@ server is the whole app.
   repo owned by a GitHub organization. The Node version (`.nvmrc`) isn't managed by
   Dependabot; bump it by hand.
 - **Held packages:** none
+- **Electron:** its package has no install script any more; the app itself is fetched by
+  `npm run electron:install`, or on first use. A new major changes its Node version: update
+  `build.target` in `vite.electron.config.ts`.
 - **Tooling traps:** a Vite config change can affect both dev and test, because the
   workspace `vite.config.ts` is shared. Run `npm test` after any change to it.
 - **Types packages:** `@types/node` follows the major in `.nvmrc`. Node types load only

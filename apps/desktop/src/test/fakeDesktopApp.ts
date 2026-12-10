@@ -1,0 +1,18 @@
+import { vi } from 'vitest'
+import type { DesktopApp, MenuCommand } from '../lib/desktopApp'
+
+/** Puts a stand-in for the desktop app's bridge on the window, until the test ends (`setup.ts`). */
+export function fakeDesktopApp() {
+  const handlers = new Set<(command: MenuCommand) => void>()
+  const app = {
+    saveImage: vi.fn<DesktopApp['saveImage']>(() => Promise.resolve({ status: 'cancelled' })),
+    openImages: vi.fn<DesktopApp['openImages']>(() => Promise.resolve([])),
+    setHasImage: vi.fn<DesktopApp['setHasImage']>(),
+    onCommand: vi.fn<DesktopApp['onCommand']>((handler) => {
+      handlers.add(handler)
+      return () => void handlers.delete(handler)
+    }),
+  }
+  window.desktopApp = app
+  return { ...app, choose: (command: MenuCommand) => handlers.forEach((handler) => handler(command)), handlers }
+}

@@ -2,7 +2,7 @@
  * The keyboard and pointer shortcuts the canvas handles, labelled for the user's platform,
  * for the shortcuts panel and the text editor's hint. Keep in step with
  * `useAnnotationKeyboard`, `TextEditor`, the text tool's double-click, and `useSlotPaste`.
- * The paste entry describes replacing an image: an empty slot needs no click first.
+ * Opening images is in the desktop app's menu only. The paste entry describes replacing an image: an empty slot needs no click first.
  */
 
 /** True on macOS and iOS, where shortcuts use ⌘ and the Enter key is labelled Return. */
@@ -24,11 +24,12 @@ export interface ShortcutGroup {
 const returnKey = (apple: boolean) => (apple ? 'Return' : 'Enter')
 const shiftReturn = (apple: boolean) => (apple ? '⇧Return' : 'Shift+Enter')
 
-export function shortcutGroups(apple: boolean): ShortcutGroup[] {
+export function shortcutGroups(apple: boolean, desktop = false): ShortcutGroup[] {
   return [
     {
       title: 'Images',
       shortcuts: [
+        ...(desktop ? [{ action: 'Open images', keys: [apple ? '⌘O' : 'Ctrl+O'] }] : []),
         { action: 'Replace a screenshot', keys: [`Click its slot, then ${apple ? '⌘V' : 'Ctrl+V'}`] },
       ],
     },

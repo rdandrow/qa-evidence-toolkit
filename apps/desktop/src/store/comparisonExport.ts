@@ -12,6 +12,7 @@ import {
   type CanvasSize,
   type ExportableStage,
 } from '../lib/canvasExport'
+import { desktopApp } from '../lib/desktopApp'
 import { onEmptyPanel } from '../lib/annotationPlacement'
 import { ANNOTATION_NAME } from '../lib/annotationTools'
 import { buildFindingStub } from '../lib/finding'
@@ -103,12 +104,22 @@ export function markupLeftOut(): boolean {
     .some((node) => onEmptyPanel(node.getClientRect({ relativeTo: node.getStage() ?? undefined, skipStroke: true }), placements))
 }
 
-/** Downloads the comparison as a PNG and returns the file's name. */
-export async function saveComparison(now = new Date()): Promise<string> {
+/**
+ * Saves the comparison as a PNG and returns the file's name: in a browser as a download, in
+ * the desktop app where the Save dialog says (null when that's cancelled).
+ */
+export async function saveComparison(now = new Date()): Promise<string | null> {
   const canvas = renderOrFail()
   const name = exportFileName(now)
-  downloadBlob(await canvasToPng(canvas), name)
-  return name
+  const png = await canvasToPng(canvas)
+  const app = desktopApp()
+  if (!app) {
+    downloadBlob(png, name)
+    return name
+  }
+  const result = await app.saveImage(name, new Uint8Array(await png.arrayBuffer()))
+  if (result.status === 'failed') throw new Error(result.reason)
+  return result.status === 'saved' ? result.name : null
 }
 
 /** Copies the comparison to the clipboard as a PNG. */

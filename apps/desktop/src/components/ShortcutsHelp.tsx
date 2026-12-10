@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type FocusEvent } from 'react'
 import { Button } from './Button'
 import { runningOnApple, shortcutGroups } from '../lib/shortcuts'
+import { desktopApp } from '../lib/desktopApp'
 import { isTyping } from '../lib/useAnnotationKeyboard'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 
@@ -95,7 +96,7 @@ export function ShortcutsHelp() {
           <h2 id={titleId} className="mb-3 text-sm font-semibold">
             Keyboard shortcuts
           </h2>
-          {shortcutGroups(runningOnApple()).map((group) => (
+          {shortcutGroups(runningOnApple(), desktopApp() !== undefined).map((group) => (
             <section key={group.title} className="mt-3 first-of-type:mt-0">
               <h3 className="mb-1 text-note font-medium text-ink-muted">
                 {group.title}

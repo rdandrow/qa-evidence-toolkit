@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationKeyboard } from './useAnnotationKeyboard'
+import { fakeDesktopApp } from '../test/fakeDesktopApp'
 
 function setup(enabled = true, paused = false) {
   const onDelete = vi.fn()
@@ -266,5 +267,25 @@ describe('useAnnotationKeyboard', () => {
 
       expect(handled).toBe(true)
     })
+  })
+
+  it('leaves the keys the desktop app has in its menu to the menu, and keeps the rest', () => {
+    fakeDesktopApp()
+    const { onDelete, onDeselect, onUndo, onRedo, onExport, onCopy } = setup()
+
+    const keys = [
+      { key: 'z', metaKey: true },
+      { key: 'z', metaKey: true, shiftKey: true },
+      { key: 's', metaKey: true },
+      { key: 'c', metaKey: true, shiftKey: true },
+    ]
+    // Not prevented either: a key the page has handled might never reach the menu.
+    expect(keys.map((key) => fireEvent.keyDown(window, key))).toEqual([true, true, true, true])
+    for (const handler of [onUndo, onRedo, onExport, onCopy]) expect(handler).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onDelete).toHaveBeenCalledTimes(1)
+    expect(onDeselect).toHaveBeenCalledTimes(1)
   })
 })

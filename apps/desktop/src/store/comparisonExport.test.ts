@@ -17,6 +17,7 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+import { fakeDesktopApp } from '../test/fakeDesktopApp'
 
 // Cutting out the empty panels draws on a real canvas, which jsdom lacks: canvasExport.test.ts
 // covers it, and the pixels are checked end to end.
@@ -186,6 +187,32 @@ describe('comparison export', () => {
       expect(name).toBe('comparison-2026-12-08-1430.png')
       expect(downloads).toEqual(['comparison-2026-12-08-1430.png'])
       expect(createObjectURL).toHaveBeenCalledWith(png)
+    })
+
+    describe('in the desktop app', () => {
+      it('saves where the dialog says, and returns the name it was saved under', async () => {
+        setExportStage(fakeStage().stage)
+        const app = fakeDesktopApp()
+        app.saveImage.mockResolvedValue({ status: 'saved', name: 'bug-12.png' })
+
+        await expect(saveComparison(new Date(2026, 11, 8, 14, 30))).resolves.toBe('bug-12.png')
+
+        const [name, bytes] = app.saveImage.mock.calls[0]
+        expect(name).toBe('comparison-2026-12-08-1430.png')
+        expect(new TextDecoder().decode(bytes)).toBe('png')
+      })
+
+      it('returns null when the dialog is cancelled', async () => {
+        setExportStage(fakeStage().stage)
+        fakeDesktopApp()
+        await expect(saveComparison()).resolves.toBeNull()
+      })
+
+      it('rejects with the reason when the file cannot be written', async () => {
+        setExportStage(fakeStage().stage)
+        fakeDesktopApp().saveImage.mockResolvedValue({ status: 'failed', reason: 'The disk is full' })
+        await expect(saveComparison()).rejects.toThrow('The disk is full')
+      })
     })
 
     it('rejects when there is nothing to export', async () => {

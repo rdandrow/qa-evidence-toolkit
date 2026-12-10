@@ -1,0 +1,82 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import type { OpenedFile, SaveResult } from '../src/lib/desktopApp'
+
+/** The native dialogs, which `main.ts` supplies. */
+export interface Dialogs {
+  /** Where to save, starting from `defaultPath`, or null when it's cancelled. */
+  save: (defaultPath: string) => Promise<string | null>
+  /** The files to open: none when it's cancelled. */
+  open: () => Promise<string[]>
+}
+
+/** The image types the page can draw, by file extension. */
+const IMAGE_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
+}
+
+export const IMAGE_EXTENSIONS = Object.keys(IMAGE_TYPES)
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
+
+const isPng = (bytes: unknown): bytes is Uint8Array =>
+  bytes instanceof Uint8Array && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte)
+
+async function read(file: string): Promise<OpenedFile> {
+  const type = IMAGE_TYPES[path.extname(file).slice(1).toLowerCase()] ?? ''
+  // An unreadable file is handed on empty: its slot then says it couldn't be loaded.
+  const bytes = await readFile(file).then(
+    (content) => new Uint8Array(content),
+    () => new Uint8Array(),
+  )
+  return { name: path.basename(file), type, bytes }
+}
+
+/**
+ * Saving and opening for the page. The page never names a path: it suggests a file name, and
+ * the person picks the place in a dialog, one dialog at a time.
+ */
+export function createFiles(dialogs: Dialogs, startFolder: string) {
+  // Where the last image was saved: macOS no longer remembers it for Electron's dialogs.
+  let folder = startFolder
+  let asking = false
+
+  async function ask<T>(dialog: () => Promise<T>, busy: T): Promise<T> {
+    if (asking) return busy
+    asking = true
+    try {
+      return await dialog()
+    } finally {
+      asking = false
+    }
+  }
+
+  return {
+    async saveImage(name: unknown, png: unknown): Promise<SaveResult> {
+      if (typeof name !== 'string' || path.basename(name) !== name || !isPng(png)) {
+        throw new Error('Not an image to save')
+      }
+      const file = await ask(() => dialogs.save(path.join(folder, name)), null)
+      if (file === null) return { status: 'cancelled' }
+      try {
+        await writeFile(file, png)
+      } catch (error) {
+        const code = error instanceof Error && 'code' in error ? ` (${String(error.code)})` : ''
+        return { status: 'failed', reason: `The file could not be saved there${code}` }
+      }
+      folder = path.dirname(file)
+      return { status: 'saved', name: path.basename(file) }
+    },
+
+    async openImages(): Promise<OpenedFile[]> {
+      return Promise.all((await ask(dialogs.open, [])).map(read))
+    },
+  }
+}

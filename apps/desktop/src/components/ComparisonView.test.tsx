@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ComparisonView } from './ComparisonView'
 import { Notice } from './Notice'
@@ -10,6 +10,7 @@ import { useLayoutModeStore } from '../store/layoutMode'
 import { useAnnotationsStore } from '../store/annotations'
 import { trackAnnotationHistory, useAnnotationHistoryStore } from '../store/annotationHistory'
 import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+import { fakeDesktopApp } from '../test/fakeDesktopApp'
 import Konva from 'konva'
 
 vi.mock('./ComparisonCanvas', () => ({
@@ -17,7 +18,7 @@ vi.mock('./ComparisonCanvas', () => ({
 }))
 
 const exportMocks = vi.hoisted(() => ({
-  saveComparison: vi.fn<() => Promise<string>>(),
+  saveComparison: vi.fn<() => Promise<string | null>>(),
   copyComparison: vi.fn<() => Promise<void>>(),
   markupLeftOut: vi.fn<() => boolean>(() => false),
 }))
@@ -49,6 +50,49 @@ describe('ComparisonView', () => {
       </>,
     )
   }
+
+  describe('in the desktop app', () => {
+    it('says nothing when the Save dialog is cancelled', async () => {
+      fakeDesktopApp()
+      exportMocks.saveComparison.mockResolvedValue(null)
+      exportMocks.markupLeftOut.mockReturnValue(true)
+      showCanvas()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Export PNG' }))
+
+      expect(exportMocks.saveComparison).toHaveBeenCalledTimes(1)
+      expect(useNoticeStore.getState().notice).toBeNull()
+    })
+
+    it('exports, and opens the shortcuts, from the menu', async () => {
+      const app = fakeDesktopApp()
+      exportMocks.saveComparison.mockResolvedValue('a.png')
+      showCanvas()
+
+      act(() => app.choose('export'))
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved a.png'))
+
+      app.choose('shortcuts')
+      expect(useShortcutsHelpStore.getState().open).toBe(true)
+    })
+
+    it('says when more images were chosen than there are slots for', async () => {
+      const app = fakeDesktopApp()
+      const file = { name: 'x.png', type: 'image/png', bytes: new Uint8Array([1]) }
+      app.openImages.mockResolvedValue([file, file])
+      showCanvas()
+      useImageSlotsStore.setState({ slots: { A: sampleImage, B: sampleImage, C: sampleImage, D: sampleImage } })
+
+      act(() => app.choose('open'))
+
+      await waitFor(() =>
+        expect(useNoticeStore.getState().notice).toMatchObject({
+          message: 'A comparison holds 4 images, so 2 of the files were left out.',
+          tone: 'error',
+        }),
+      )
+    })
+  })
 
   it.each([
     ['Export PNG', 'Saved a.png. Markup on an empty panel was left out.'],

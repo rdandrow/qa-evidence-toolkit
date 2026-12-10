@@ -12,6 +12,9 @@ plugins) belong in that workspace's own config, with a `test.name` so output is 
 Library packages with no Vite app (`packages/core`) use a `vitest.config.ts` of their own
 instead; the root `tsconfig.node.json` type-checks `packages/*/vitest.config.ts`.
 
+The Electron side has a build of its own, `vite.electron.config.ts`, into `dist-electron`: a
+sandboxed preload script has to be one CommonJS file, and the main process is an ES module.
+
 ## Env vars
 
 - Only variables prefixed `VITE_` are exposed to client code, via `import.meta.env.VITE_X` —

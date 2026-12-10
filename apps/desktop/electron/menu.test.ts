@@ -1,0 +1,64 @@
+// @vitest-environment node
+import type { MenuItemConstructorOptions } from 'electron'
+import { describe, expect, it, vi } from 'vitest'
+import { menuTemplate } from './menu'
+import type { MenuCommand } from '../src/lib/desktopApp'
+
+const items = (template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
+  template.flatMap((item) => [item, ...(Array.isArray(item.submenu) ? items(item.submenu) : [])])
+
+function setup(development = false) {
+  const send = vi.fn<(command: MenuCommand) => void>()
+  const all = items(menuTemplate({ send, development }))
+  const choose = (id: string) => {
+    const click = all.find((item) => item.id === id)?.click as (() => void) | undefined
+    if (!click) throw new Error(`No menu item ${id}`)
+    click()
+  }
+  return { send, all, choose }
+}
+
+describe('menuTemplate', () => {
+  it.each<[MenuCommand, string]>([
+    ['open', 'CmdOrCtrl+O'],
+    ['export', 'CmdOrCtrl+S'],
+    ['copy', 'Shift+CmdOrCtrl+C'],
+    ['undo', 'CmdOrCtrl+Z'],
+    ['redo', 'Shift+CmdOrCtrl+Z'],
+  ])('has %s on %s, which tells the page', (command, accelerator) => {
+    const { send, all, choose } = setup()
+
+    expect(all.find((item) => item.id === command)?.accelerator).toBe(accelerator)
+    choose(command)
+
+    expect(send).toHaveBeenCalledExactlyOnceWith(command)
+  })
+
+  it('opens the shortcuts panel from the Help menu', () => {
+    const { send, choose } = setup()
+    choose('shortcuts')
+    expect(send).toHaveBeenCalledExactlyOnceWith('shortcuts')
+  })
+
+  it('has the standard roles text fields and windows need', () => {
+    const roles = setup().all.map((item) => item.role)
+    expect(roles).toEqual(expect.arrayContaining(['appMenu', 'cut', 'copy', 'paste', 'selectAll', 'close', 'windowMenu']))
+  })
+
+  it('never offers to reload: that would throw the work away', () => {
+    const roles = [...setup().all, ...setup(true).all].map((item) => item.role)
+    expect(roles).not.toContain('reload')
+    expect(roles).not.toContain('forceReload')
+    expect(roles).not.toContain('viewMenu')
+  })
+
+  it('shows the developer tools only in development', () => {
+    expect(setup(true).all.map((item) => item.role)).toContain('toggleDevTools')
+    expect(setup(false).all.map((item) => item.role)).not.toContain('toggleDevTools')
+  })
+
+  it('starts with export and copy off: there is no image yet', () => {
+    const off = setup().all.filter((item) => item.enabled === false).map((item) => item.id)
+    expect(off).toEqual(['export', 'copy'])
+  })
+})

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { desktopApp } from './desktopApp'
 
 export interface AnnotationKeyboardHandlers {
   /** Delete or Backspace: remove the selected annotation. */
@@ -70,7 +71,10 @@ export function useAnnotationKeyboard({
     function onKeyDown(event: KeyboardEvent) {
       // Export and copy work while typing too: a text field has no use for those keys, and
       // an open text edit is committed before the image is made.
+      // In the desktop app these keys belong to the menu bar (see `useMenuCommands`).
+      const menuOwnsKeys = desktopApp() !== undefined
       const output = exportKey(event)
+      if (output && menuOwnsKeys) return
       if (output) {
         event.preventDefault()
         // Once per press: holding the keys would otherwise download a file per auto-repeat.
@@ -81,6 +85,7 @@ export function useAnnotationKeyboard({
       }
       if (paused || isTyping(event.target)) return
       const history = historyKey(event)
+      if (history && menuOwnsKeys) return
       if (history) {
         event.preventDefault()
         if (history === 'undo') onUndo()

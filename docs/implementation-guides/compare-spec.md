@@ -71,7 +71,7 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 
 ## 6. Architecture notes
 
-- **Keep the web app and shell separate** so the web app can still run standalone in a browser for fast iteration and testing. *(Now: the Electron shell is planned inside the monorepo; see suite-handoff §6 and the open decision in its §4.)*
+- **Keep the web app and shell separate** so the web app can still run standalone in a browser for fast iteration and testing. *(Now: both are in `apps/desktop`, with the shell in its own `electron/` folder, and the web app never imports it.)*
 - **Layers on the Konva stage:** (1) background, (2) image A, (3) image B, (4) annotations. Annotations sit on top so they can cross the divider.
 - **Resize logic** should be a pure function (input: two image dimensions plus mode, output: target dimensions and positions) so it is easy to unit test.
 - **Export at native resolution**, not at on-screen zoom level. Use a pixel ratio so annotations stay crisp.
