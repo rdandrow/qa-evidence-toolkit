@@ -187,6 +187,14 @@ export class ComparePage {
     await this.slot(label).drop({ files: { name: file.name, mimeType: file.mimeType, buffer: Buffer.from(file.text) } })
   }
 
+  /** Drops an image file on the canvas at a canvas point. */
+  async dropOnCanvas(sample: Sample, point: CanvasPoint) {
+    await this.canvas.drop(
+      { files: { name: sample.name, mimeType: 'image/png', buffer: readFileSync(sample.path) } },
+      { position: await this.offset(point) },
+    )
+  }
+
   /** Presses a slot's background (not one of its buttons), which makes it the paste target. */
   async pressSlot(label: SlotLabel) {
     await this.slot(label).click({ position: { x: 8, y: 8 } })

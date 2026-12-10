@@ -1,3 +1,4 @@
+import type { Point } from './annotations'
 import type { LoadedImage } from './image'
 import { computeLayout, type LayoutResult, type NormalizationMode } from './layout'
 
@@ -50,4 +51,17 @@ export function layoutSlots(
       { labels: ids.map((id) => labels[id] ?? '') },
     ),
   }
+}
+
+/** The slot whose empty panel is at a canvas point, if any. */
+export function emptySlotAt({ ids, layout }: SlotLayout, { x, y }: Point): SlotId | null {
+  const index = layout.cells.findIndex(
+    (cell, i) =>
+      layout.images[i] === null &&
+      x >= cell.x &&
+      x < cell.x + cell.width &&
+      y >= cell.y &&
+      y < cell.y + cell.height,
+  )
+  return ids[index] ?? null
 }

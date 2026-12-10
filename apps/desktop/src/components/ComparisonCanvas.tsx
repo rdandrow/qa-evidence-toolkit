@@ -2,7 +2,8 @@ import { Stage, Layer, Rect, Image as KonvaImage, Text as KonvaText } from 'reac
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { displayScale, labelMetrics } from '../lib/layout'
-import { EMPTY_SLOT_PROMPT, layoutSlots } from '../lib/slots'
+import { dropOnSlot } from '../lib/slotDrop'
+import { emptySlotAt, EMPTY_SLOT_PROMPT, layoutSlots } from '../lib/slots'
 import { CANVAS_BACKGROUND } from '../lib/canvasExport'
 import { clampPoint, cursorFor } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
@@ -13,7 +14,7 @@ import { useCanvasViewStore } from '../store/canvasView'
 import { useSlotLabelsStore } from '../store/slotLabels'
 import { TEXT_FONT_FAMILY } from '../lib/textEditing'
 import { setExportStage } from '../store/comparisonExport'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type DragEvent } from 'react'
 import type Konva from 'konva'
 import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
 import { TextEditor } from './TextEditor'
@@ -103,6 +104,20 @@ export function ComparisonCanvas() {
     })
   }
 
+  // Files dropped on an empty panel go to its slot. Anywhere else on the canvas a drop does
+  // nothing: left alone, the browser would open the file in place of the app.
+  function onDragOver(event: DragEvent<HTMLDivElement>) {
+    if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+  }
+
+  function onDrop(event: DragEvent<HTMLDivElement>) {
+    if (!laidOut || event.dataTransfer.files.length === 0) return
+    event.preventDefault()
+    const { left, top } = event.currentTarget.getBoundingClientRect()
+    const slot = emptySlotAt(laidOut, { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale })
+    if (slot) dropOnSlot(slot, event.dataTransfer)
+  }
+
   // Over the canvas, moves only update the hover cursor; drawing moves come from the window.
   function onPointerMove(event: KonvaEventObject<PointerEvent>) {
     setOverAnnotation(hitId(event) !== null)
@@ -119,7 +134,7 @@ export function ComparisonCanvas() {
     // An outline (not a border) keeps the frame from adding to the measured width.
     <div ref={measureRef} className="flex w-full justify-center">
       {/* Positioned at the Stage's top-left, so the text editor can be laid over it. */}
-      <div className="relative" data-testid="comparison-canvas">
+      <div className="relative" data-testid="comparison-canvas" onDragOver={onDragOver} onDrop={onDrop}>
         <Stage
           ref={stageRef}
           width={stageSize.width}

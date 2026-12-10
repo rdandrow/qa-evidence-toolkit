@@ -3,6 +3,7 @@ import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
 import { EMPTY_SLOT_PROMPT, isRemovable } from '../lib/slots'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
+import { takeDrops } from '../lib/slotDrop'
 import { useSlotPaste } from '../lib/useSlotPaste'
 import { isTyping } from '../lib/useAnnotationKeyboard'
 import { useActiveSlotStore } from '../store/activeSlot'
@@ -94,8 +95,11 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.files.length === 0) return
     event.preventDefault()
+    acceptDrop(event.dataTransfer)
+  }
 
-    const imageFile = getImageFileFromDataTransfer(event.dataTransfer)
+  function acceptDrop(data: DataTransfer) {
+    const imageFile = getImageFileFromDataTransfer(data)
     if (!imageFile) {
       reject('That file is not an image.')
       return
@@ -107,6 +111,13 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault()
   }
+
+  // Files dropped on this slot's empty panel on the canvas come here too.
+  const latestAcceptDrop = useRef(acceptDrop)
+  useEffect(() => {
+    latestAcceptDrop.current = acceptDrop
+  })
+  useEffect(() => takeDrops(slot, (data) => latestAcceptDrop.current(data)), [slot])
 
   useSlotPaste(slot, zoneRef, (file) => void acceptFile(file))
 
@@ -158,7 +169,7 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
         maxLength={LABEL_MAX_LENGTH}
         placeholder="Add a label"
         onChange={(event) => setLabel(slot, event.target.value)}
-        className="mb-2 w-full rounded border border-transparent bg-transparent px-1 text-center text-sm font-medium text-neutral-700 hover:border-neutral-300 focus:border-blue-400 focus:outline-none"
+        className="mb-2 w-[calc(100%-1.5rem)] rounded border border-transparent bg-transparent px-1 text-center text-sm font-medium text-neutral-700 hover:border-neutral-300 focus:border-blue-400 focus:outline-none"
       />
       {image ? (
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-hidden">

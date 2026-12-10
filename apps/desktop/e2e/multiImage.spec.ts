@@ -44,6 +44,21 @@ test.describe('more or fewer than two images', () => {
     expect(positionOnImage(after, 1).y).toBeCloseTo(before.y, 2)
   })
 
+  test('takes a file dropped on an empty panel, and ignores one dropped on an image', async ({ compare }) => {
+    await compare.chooseFile('Expected', mixed.expected.path)
+    await compare.canvasSettled()
+    const { cells } = (await compare.state()).layout!
+    const centre = (cell: (typeof cells)[number]) => ({ x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 })
+
+    await compare.dropOnCanvas(mixed.actual, centre(cells[0]))
+    // A slot that took it would be loading at once.
+    expect((await compare.state()).loadingSlots).toEqual([])
+    await compare.dropOnCanvas(mixed.actual, centre(cells[1]))
+
+    await expect.poll(async () => (await compare.state()).slots.B?.name).toBe(mixed.actual.name)
+    expect((await compare.state()).slots.A?.name).toBe(mixed.expected.name)
+  })
+
   test('compares, annotates and exports three images of mixed sizes in every mode', async ({ compare }) => {
     await loadTrio(compare)
     await drawOnImage(compare, 2)

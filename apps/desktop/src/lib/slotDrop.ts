@@ -1,0 +1,19 @@
+import type { SlotId } from './slots'
+
+/**
+ * Hands files dropped on a slot's empty panel on the canvas to the slot's card, which does
+ * the loading and shows any error.
+ */
+const takers = new Map<SlotId, (data: DataTransfer) => void>()
+
+/** Called by a slot's card while it's on the page. Returns a function that stops it. */
+export function takeDrops(slot: SlotId, take: (data: DataTransfer) => void): () => void {
+  takers.set(slot, take)
+  return () => {
+    if (takers.get(slot) === take) takers.delete(slot)
+  }
+}
+
+export function dropOnSlot(slot: SlotId, data: DataTransfer) {
+  takers.get(slot)?.(data)
+}
