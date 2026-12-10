@@ -317,6 +317,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
   - one set of design tokens (color, spacing, type, radius) in Tailwind's theme, used everywhere, in place of one-off classes
   - the slots, toolbar and canvas frame: hierarchy, spacing, icons for the tools, hover, focus and disabled states, the empty state before any image is loaded
   - feedback: loading and error states, and what happens when a paste has nowhere to go
+  - the export status line: at 1440px it wraps the toolbar and moves the canvas down. Also whether an export should say that it left out markup drawn on an empty panel (open since multi-image)
   - the label field in the slot card: its longest length and whether it shows a counter (open decision in section 4)
   - a visible keyboard focus everywhere, and text and control contrast that passes the accessibility scan
   - light and dark themes, if the owner wants both
