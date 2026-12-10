@@ -32,7 +32,8 @@ Settled with the owner in step 7(a):
 - Each image has a **label** (`store/slotLabels.ts`; "Expected" and "Actual" to start,
   up to `LABEL_MAX_LENGTH` characters, kept as typed). It's drawn on the canvas, so an
   export carries it, in a **band above the images** that `computeLayout` reserves while
-  any label has text (`layout.labels.areas`: one per image, spanning its cell). A
+  any loaded image's label has text (`layout.labels.areas`: one per image, spanning its
+  cell). A
   blank label draws nothing; when every label is blank the band goes.
 - The label's size follows the **images' height** (`labelMetrics`), not the window and
   not the display scale. Anything that sets the canvas's size must depend only on the
@@ -105,14 +106,17 @@ Settled with the owner in step 7(a):
 - Annotations follow the image they were drawn on (`lib/annotationPlacement.ts`, run by
   `store/annotationLayoutSync.ts`, started in `main.tsx`). When an image is added,
   replaced, cleared or removed, or the normalization mode changes, each annotation is
-  assigned to the loaded image it **overlaps most** (or, touching none, the nearest one):
+  assigned to the image or empty panel it **overlaps most** (or, touching none, the
+  nearest one):
   - on an image that's still there, it moves and scales with it (stroke, radius and font
     included), so a mode switch never drops anything
   - on an image that was replaced, cleared or removed with its slot, it's dropped
     (including one crossing the divider that's mostly over that image), and undo doesn't
     bring it back; the rest stays, so re-capturing "Actual" keeps the markup on "Expected"
-  - one drawn over an empty panel belongs to the nearest image, like one in the gap. An
-    export leaves the panel out, and the part of the annotation over it too
+  - on an empty panel, it stays when the panel's image arrives and goes when the slot is
+    removed. An export leaves the panel out, and whatever is drawn over it too
+  - a stretch scales a stroke, a marker and text by the geometric mean of both scales, so
+    stretching back restores their size
   - text is placed by its origin, since its rendered size isn't known outside Konva
 
   The image-slots store itself knows nothing about annotations.
@@ -224,7 +228,7 @@ How it's built:
   go through `slotIds(slots)`, never `Object.keys` (a re-added slot's key comes last).
 - `computeLayout` takes a list with null for a missing image and returns `cells` and
   `images` (null where missing) in the same order. **A missing image must never change
-  another's size**: the export is the native render with the panels' columns cut out
+  the others but to move them sideways** (so its label alone reserves no band): the export is the native render with the panels' columns cut out
   (`exportStrips`, `drawStrips`), which is right only while that holds.
 
 ## Export, copy and the font

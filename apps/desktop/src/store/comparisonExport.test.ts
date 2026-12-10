@@ -113,7 +113,10 @@ describe('comparison export', () => {
       const without = computeLayout([expected, actual], 'match-height', { labels: ['Expected', 'Image 3'] })
       expect(exported?.size).toEqual(without.canvas)
       expect(vi.mocked(drawStrips).mock.calls[0].slice(1)).toEqual([
-        { top: 0, columns: [{ from: 0, to: 0, width: 900 }, { from: 1808, to: 904, width: 450 }] },
+        [
+          { from: 0, to: 0, width: 900 },
+          { from: 1808, to: 904, width: 450 },
+        ],
         without.canvas,
       ])
     })
@@ -158,6 +161,7 @@ describe('comparison export', () => {
 
     await expect(saveComparison()).rejects.toThrow('An image is still loading')
     await expect(copyComparison()).rejects.toThrow('An image is still loading')
+    expect(comparisonFindingStub()).toBeNull()
     expect(seen).toEqual([])
   })
 

@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { dropOnSlot } from '../lib/slotDrop'
 import { SLOT_IDS, slotIds, type SlotId } from '../lib/slots'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { DEFAULT_LABELS, useSlotLabelsStore } from '../store/slotLabels'
@@ -15,9 +16,24 @@ export function SlotList() {
   const addRef = useRef<HTMLButtonElement>(null)
   const ids = slotIds(slots)
 
-  function add() {
+  function add(): SlotId | null {
     addSlot()
-    setAdded(slotIds(useImageSlotsStore.getState().slots).find((id) => !ids.includes(id)) ?? null)
+    const slot = slotIds(useImageSlotsStore.getState().slots).find((id) => !ids.includes(id)) ?? null
+    setAdded(slot)
+    return slot
+  }
+
+  // The button looks like a place to drop a file, so it is one: it adds an image with it.
+  function handleDrop(event: DragEvent<HTMLButtonElement>) {
+    if (event.dataTransfer.files.length === 0) return
+    event.preventDefault()
+    // Rendered at once, so the new slot is there to take the file.
+    const slot = flushSync(add)
+    if (slot) dropOnSlot(slot, event.dataTransfer)
+  }
+
+  function handleDragOver(event: DragEvent<HTMLButtonElement>) {
+    if (event.dataTransfer.types.includes('Files')) event.preventDefault()
   }
 
   function remove(slot: SlotId) {
@@ -40,6 +56,8 @@ export function SlotList() {
           ref={addRef}
           type="button"
           onClick={add}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
           className="h-64 w-32 rounded border-2 border-dashed border-neutral-300 text-sm text-neutral-600 hover:bg-white"
         >
           + Add image

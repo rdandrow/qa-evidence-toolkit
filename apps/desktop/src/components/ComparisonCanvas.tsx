@@ -3,7 +3,7 @@ import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { displayScale, labelMetrics } from '../lib/layout'
 import { dropOnSlot } from '../lib/slotDrop'
-import { emptySlotAt, EMPTY_SLOT_PROMPT, layoutSlots } from '../lib/slots'
+import { emptySlotAt, EMPTY_SLOT_PROMPT, everyImageDecoded, layoutSlots } from '../lib/slots'
 import { CANVAS_BACKGROUND } from '../lib/canvasExport'
 import { clampPoint, cursorFor } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
@@ -79,7 +79,7 @@ export function ComparisonCanvas() {
   // Export, copy and the finding stub draw from this Stage, once every image is decoded:
   // a new or replaced image is decoded after the layout already has its size, and an
   // export then would have an empty cell. Until then they say there's nothing to export.
-  const imagesDrawn = laidOut !== null && laidOut.ids.every((id) => !slots[id] || decoded[id] !== null)
+  const imagesDrawn = everyImageDecoded(slots, decoded)
   useEffect(() => {
     if (!imagesDrawn) return
     setExportStage(stageRef.current)

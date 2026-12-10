@@ -335,9 +335,16 @@ describe('computeLayout: missing images', () => {
   })
 
   it('keeps a label area for a missing image', () => {
-    const { labels } = computeLayout([phone, null], 'match-height', { labels: ['', 'Actual'] })
+    const { labels } = computeLayout([phone, null], 'match-height', { labels: ['Phone', 'Actual'] })
 
     expect(labels?.areas[1].text).toBe('Actual')
+  })
+
+  it('reserves no band for the label of a missing image alone, since an export would not have it', () => {
+    const result = computeLayout([phone, null], 'match-height', { labels: ['', 'Actual'] })
+
+    expect(result.labels).toBeNull()
+    expect(result.canvas.height).toBe(844)
   })
 
   it('refuses to lay out nothing', () => {

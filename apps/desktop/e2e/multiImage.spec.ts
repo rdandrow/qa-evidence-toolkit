@@ -59,6 +59,26 @@ test.describe('more or fewer than two images', () => {
     expect((await compare.state()).slots.A?.name).toBe(mixed.expected.name)
   })
 
+  test('keeps what is drawn on an empty panel when its image arrives, and drops it with the slot', async ({ compare }) => {
+    await compare.chooseFile('Expected', pair.expected.path)
+    await compare.addImageButton.click()
+    await compare.canvasSettled()
+    const { cells } = (await compare.state()).layout!
+    await compare.selectTool('Marker')
+    for (const cell of [cells[1], cells[2]]) {
+      await compare.clickCanvas({ x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 })
+    }
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(2)
+    const [onActual] = (await compare.state()).annotations
+
+    await compare.chooseFile('Actual', pair.actual.path)
+    await expect.poll(async () => (await compare.state()).slots.B).not.toBeNull()
+    expect((await compare.state()).annotations).toHaveLength(2)
+    await compare.removeSlot('Image 3')
+
+    await expect.poll(async () => (await compare.state()).annotations).toEqual([onActual])
+  })
+
   test('compares, annotates and exports three images of mixed sizes in every mode', async ({ compare }) => {
     await loadTrio(compare)
     await drawOnImage(compare, 2)

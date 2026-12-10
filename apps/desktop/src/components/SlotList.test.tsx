@@ -66,6 +66,22 @@ describe('SlotList', () => {
     expect(names()).toEqual(['Expected', 'Actual', 'Image 3', 'Image 4'])
   })
 
+  it('adds an image from a file dropped on the button, instead of letting the browser open it', async () => {
+    vi.stubGlobal('Image', HeldImage)
+    render(<SlotList />)
+    const file = new File(['x'], 'shot.png', { type: 'image/png' })
+    const dataTransfer = { files: [file], items: [], types: ['Files'] }
+
+    const overHandled = !fireEvent.dragOver(addButton(), { dataTransfer })
+    const dropHandled = !fireEvent.drop(addButton(), { dataTransfer })
+
+    expect([overHandled, dropHandled]).toEqual([true, true])
+    expect(names()).toEqual(['Expected', 'Actual', 'Image 3'])
+    await vi.waitFor(() => expect(heldLoads).toHaveLength(1))
+    heldLoads[0].onload?.()
+    await vi.waitFor(() => expect(useImageSlotsStore.getState().slots.C?.name).toBe('shot.png'))
+  })
+
   it('does not leave a removed slot as the paste target or as loading', async () => {
     vi.stubGlobal('Image', HeldImage)
     const user = userEvent.setup()

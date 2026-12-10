@@ -65,3 +65,9 @@ export function emptySlotAt({ ids, layout }: SlotLayout, { x, y }: Point): SlotI
   )
   return ids[index] ?? null
 }
+
+/** Whether every image on the page is decoded, so the canvas shows them all. False with none. */
+export function everyImageDecoded(slots: Slots, decoded: Record<SlotId, HTMLImageElement | null>): boolean {
+  const loaded = slotIds(loadedSlots(slots))
+  return loaded.length > 0 && loaded.every((id) => decoded[id] !== null)
+}

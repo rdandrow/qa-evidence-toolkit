@@ -102,33 +102,27 @@ describe('renderAtNativeSize', () => {
 
 describe('exportStrips', () => {
   const image = { width: 100, height: 50 }
-  const strips = (images: ((typeof image) | null)[], labels?: string[]) => {
-    const shown = computeLayout(images, 'match-height', { gap: 10, labels })
-    const kept = images.flatMap((entry, i) => (entry ? [labels?.[i] ?? ''] : []))
-    const exported = computeLayout(kept.map(() => image), 'match-height', { gap: 10, labels: kept })
-    return exportStrips(shown, exported)
-  }
+  const strips = (images: ((typeof image) | null)[]) =>
+    exportStrips(
+      computeLayout(images, 'match-height', { gap: 10 }),
+      computeLayout(images.filter(Boolean), 'match-height', { gap: 10 }),
+    )
 
   it('is the whole canvas when no image is missing', () => {
-    expect(strips([image, image])).toEqual({ top: 0, columns: [{ from: 0, to: 0, width: 210 }] })
+    expect(strips([image, image])).toEqual([{ from: 0, to: 0, width: 210 }])
   })
 
   it('leaves an empty panel out wherever it is, and closes the gap', () => {
-    expect(strips([null, image]).columns).toEqual([{ from: 110, to: 0, width: 100 }])
-    expect(strips([image, null]).columns).toEqual([{ from: 0, to: 0, width: 100 }])
-    expect(strips([image, null, image]).columns).toEqual([
+    expect(strips([null, image])).toEqual([{ from: 110, to: 0, width: 100 }])
+    expect(strips([image, null])).toEqual([{ from: 0, to: 0, width: 100 }])
+    expect(strips([image, null, image])).toEqual([
       { from: 0, to: 0, width: 100 },
       { from: 220, to: 110, width: 100 },
     ])
   })
 
   it('keeps neighbouring images in one piece, so what is drawn across their gap stays', () => {
-    expect(strips([null, image, image, null]).columns).toEqual([{ from: 110, to: 0, width: 210 }])
-  })
-
-  it('cuts the label band off when only missing images have a label', () => {
-    expect(strips([image, null], ['', 'Actual']).top).toBe(28)
-    expect(strips([image, null], ['Expected', 'Actual']).top).toBe(0)
+    expect(strips([null, image, image, null])).toEqual([{ from: 110, to: 0, width: 210 }])
   })
 })
 
@@ -149,13 +143,13 @@ describe('drawStrips', () => {
       { from: 220, to: 110, width: 100 },
     ]
 
-    const result = drawStrips(source, { top: 28, columns }, { width: 210, height: 50 })
+    const result = drawStrips(source, columns, { width: 210, height: 50 })
 
     expect([result.width, result.height]).toEqual([210, 50])
     expect(calls).toEqual([
       ['fill', '#ffffff', 0, 0, 210, 50],
-      ['draw', source, 0, 28, 100, 50, 0, 0, 100, 50],
-      ['draw', source, 220, 28, 100, 50, 110, 0, 100, 50],
+      ['draw', source, 0, 0, 100, 50, 0, 0, 100, 50],
+      ['draw', source, 220, 0, 100, 50, 110, 0, 100, 50],
     ])
   })
 })

@@ -3,7 +3,8 @@
  *
  * Annotations are stored in whole-canvas coordinates. When an image is replaced or cleared,
  * or the normalization mode changes, the layout moves and resizes the images. Each
- * annotation belongs to the image it overlaps most (or, touching none, the nearest one).
+ * annotation belongs to the image, or the empty panel, it overlaps most (or, touching none, the nearest
+ * one). What's drawn on an empty panel stays there when its image arrives.
  * Annotations on an image that's still there move and scale with it; those on an image that
  * was replaced, cleared or removed are dropped. So a layout-only change (a mode switch) never drops anything.
  */
@@ -11,14 +12,17 @@ import { moveAnnotation, transformAnnotation, type Annotation } from './annotati
 import type { NormalizationMode, PlacedImage } from './layout'
 import { layoutSlots, SLOT_IDS, type SlotId, type Slots } from './slots'
 
-/** One image and where the layout draws it on the canvas. */
+/** One slot's image, or its empty panel, and where the layout draws it on the canvas. */
 export interface Placement {
-  /** Identifies the image (its data URL): the same picture loaded again counts as unchanged. */
-  image: string
+  /**
+   * Identifies the image (its data URL): the same picture loaded again counts as unchanged.
+   * Null for an empty panel.
+   */
+  image: string | null
   rect: PlacedImage
 }
 
-/** The loaded images, by slot. Empty slots have no entry: nothing is drawn on them. */
+/** Every slot on the page. */
 export type Placements = Partial<Record<SlotId, Placement>>
 
 interface Bounds {
@@ -54,7 +58,7 @@ export function annotationBounds(a: Annotation): Bounds {
 }
 
 /**
- * The loaded images and where the layout draws them, or null while there are none. The
+ * Every slot and where the layout draws it, or null while no image is loaded. The
  * labels matter only through the band they reserve above the images.
  */
 export function placementsFor(
@@ -66,9 +70,10 @@ export function placementsFor(
   if (!laidOut) return null
   const placements: Placements = {}
   laidOut.ids.forEach((id, i) => {
-    const image = slots[id]
-    const rect = laidOut.layout.images[i]
-    if (image && rect) placements[id] = { image: image.dataUrl, rect }
+    placements[id] = {
+      image: slots[id]?.dataUrl ?? null,
+      rect: laidOut.layout.images[i] ?? laidOut.layout.cells[i],
+    }
   })
   return placements
 }
@@ -92,7 +97,7 @@ function centerDistance(rect: PlacedImage, b: Bounds): number {
   return Math.hypot(dx, dy)
 }
 
-/** The slot whose image an annotation belongs to: the one it overlaps most, else the nearest. */
+/** The slot an annotation belongs to: the one it overlaps most, else the nearest. */
 function owner(from: Placements, b: Bounds): SlotId | null {
   let best: { id: SlotId; overlap: number; distance: number } | null = null
   for (const id of SLOT_IDS) {
@@ -108,14 +113,19 @@ function owner(from: Placements, b: Bounds): SlotId | null {
   return best?.id ?? null
 }
 
-/** Whether every image in `from` is still in `to`, drawn in the same place. */
+/** Whether what was drawn on `before` can stay: the same image, or a panel, now filled or not. */
+function keepsItsMarkup(before: Placement, after: Placement | undefined): after is Placement {
+  return after !== undefined && (before.image === null || before.image === after.image)
+}
+
+/** Whether everything in `from` is still in `to`, drawn in the same place. */
 function nothingMoved(from: Placements, to: Placements): boolean {
   return SLOT_IDS.every((id) => {
     const before = from[id]
     const after = to[id]
     if (!before) return true
     return (
-      before.image === after?.image &&
+      keepsItsMarkup(before, after) &&
       before.rect.x === after.rect.x &&
       before.rect.y === after.rect.y &&
       before.rect.width === after.rect.width &&
@@ -124,17 +134,23 @@ function nothingMoved(from: Placements, to: Placements): boolean {
   })
 }
 
-/** Moves and scales an annotation from one drawn image rect to another. */
+/**
+ * Moves and scales an annotation from one drawn image rect to another. A stroke, a marker
+ * and text have one size, so a stretch scales them by the geometric mean of both scales:
+ * stretching back then gives exactly the size they had.
+ */
 function remap(a: Annotation, from: PlacedImage, to: PlacedImage): Annotation {
   const scaleX = to.width / from.width
   const scaleY = to.height / from.height
+  const even = Math.sqrt(scaleX * scaleY)
+  const oneSize = a.kind === 'marker' || a.kind === 'text'
   const moved = transformAnnotation(a, {
     x: to.x + (a.x - from.x) * scaleX,
     y: to.y + (a.y - from.y) * scaleY,
-    scaleX,
-    scaleY,
+    scaleX: oneSize ? even : scaleX,
+    scaleY: oneSize ? even : scaleY,
   })
-  return { ...moved, strokeWidth: a.strokeWidth * Math.min(scaleX, scaleY) }
+  return { ...moved, strokeWidth: a.strokeWidth * even }
 }
 
 /**
@@ -161,7 +177,7 @@ export function reconcileAnnotations(
     const slot = owner(from, annotationBounds(a))
     const before = slot && from[slot]
     const after = slot && to[slot]
-    if (!before || !after || before.image !== after.image) return []
+    if (!before || !after || !keepsItsMarkup(before, after)) return []
     return [ontoCanvas(remap(a, before.rect, after.rect))]
   })
 }

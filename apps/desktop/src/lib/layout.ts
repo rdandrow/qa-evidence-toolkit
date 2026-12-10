@@ -44,7 +44,7 @@ export interface LayoutOptions {
   gap?: number
   /** Shared cell size used by 'fit' and 'stretch'. Defaults to the bounding box of the images. */
   fitCanvas?: ImageDimensions
-  /** Each image's label, in order. A band is reserved above the images while any has text. */
+  /** Each image's label, in order. A band is reserved above the images while any loaded one has text. */
   labels?: readonly string[]
 }
 
@@ -151,7 +151,7 @@ function wholePixels(cell: Cell): Cell {
 
 /**
  * Lays the images out in one row. A missing image (null) gets an empty panel the size of
- * the first loaded image's cell, and never affects the size of the loaded ones: an export
+ * the first loaded image's cell, and never affects the loaded ones but to move them sideways: an export
  * leaves the panels out (see `exportStrips`) and relies on that. Needs one loaded image.
  */
 export function computeLayout(
@@ -166,7 +166,8 @@ export function computeLayout(
   const loadedCells = cellsForMode(loaded, mode, options).map(wholePixels)
   const contentHeight = Math.max(...loadedCells.map((cell) => cell.height))
   const texts = images.map((_, i) => options.labels?.[i]?.trim() ?? '')
-  const label = texts.some((text) => text !== '') ? labelMetrics(contentHeight) : null
+  // Only a loaded image's label reserves the band: an export has the loaded images alone.
+  const label = images.some((image, i) => image && texts[i] !== '') ? labelMetrics(contentHeight) : null
   const top = label?.height ?? 0
 
   const cells: PlacedImage[] = []

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptySlotAt, isRemovable, layoutSlots, loadedSlots, slotIds } from './slots'
+import { emptySlotAt, everyImageDecoded, isRemovable, layoutSlots, loadedSlots, slotIds } from './slots'
 
 const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 100 }
 
@@ -27,11 +27,27 @@ describe('layoutSlots', () => {
   })
 
   it('lays out every slot on the page with its own label', () => {
-    const laidOut = layoutSlots({ A: null, B: image, D: null }, 'fit', { A: 'Figma', C: 'not shown', D: 'Web' })
+    const laidOut = layoutSlots({ A: null, B: image, D: null }, 'fit', { A: 'Figma', B: 'Phone', C: 'not shown', D: 'Web' })
 
     expect(laidOut?.ids).toEqual(['A', 'B', 'D'])
     expect(laidOut?.layout.images.map((rect) => rect !== null)).toEqual([false, true, false])
-    expect(laidOut?.layout.labels?.areas.map((area) => area.text)).toEqual(['Figma', '', 'Web'])
+    expect(laidOut?.layout.labels?.areas.map((area) => area.text)).toEqual(['Figma', 'Phone', 'Web'])
+  })
+})
+
+describe('everyImageDecoded', () => {
+  const element = {} as HTMLImageElement
+  const none = { A: null, B: null, C: null, D: null }
+
+  it('waits for the images there are, and not for empty slots', () => {
+    const slots = { A: image, B: null, C: image }
+
+    expect(everyImageDecoded(slots, { ...none, A: element })).toBe(false)
+    expect(everyImageDecoded(slots, { ...none, A: element, C: element })).toBe(true)
+  })
+
+  it('is false while there is no image at all', () => {
+    expect(everyImageDecoded({ A: null, B: null }, none)).toBe(false)
   })
 })
 

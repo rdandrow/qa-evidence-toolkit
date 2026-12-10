@@ -6,7 +6,7 @@ import type { ImageDimensions } from './layout'
  * (tracked on resize), for fitting the canvas to the page.
  *
  * Returns a callback ref rather than taking a ref object: the element may mount after the
- * hook (the canvas renders only once both images load), and a callback ref re-runs the
+ * hook (the canvas renders only once an image loads), and a callback ref re-runs the
  * measurement when it does. Width is 0 until an element is attached.
  */
 export function useAvailableSize(): [(element: Element | null) => void, ImageDimensions] {

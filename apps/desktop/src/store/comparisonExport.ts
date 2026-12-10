@@ -57,9 +57,13 @@ export function renderComparison(): { canvas: HTMLCanvasElement; size: CanvasSiz
   return { canvas: drawStrips(canvas, exportStrips(shown, exported), size), size }
 }
 
+/** While an image loads, its slot counts as empty, and would be left out without a word. */
+function imageOnTheWay(): boolean {
+  return useActiveSlotStore.getState().loading.length > 0
+}
+
 function renderOrFail(): HTMLCanvasElement {
-  // Its panel would be left out, and the export would miss an image the user just added.
-  if (useActiveSlotStore.getState().loading.length > 0) throw new Error('An image is still loading')
+  if (imageOnTheWay()) throw new Error('An image is still loading')
   const rendered = renderComparison()
   if (!rendered) throw new Error('There is no comparison to export yet')
   return rendered.canvas
@@ -80,9 +84,10 @@ export async function copyComparison(clipboard?: Clipboard) {
 
 /**
  * The finding Report will start from (suite handoff, step 7(c)), or null when there's no
- * canvas. A blank label is named after its slot's default, so the title is never blank.
+ * canvas or an image is still loading. A blank label is named after its slot's default, so the title is never blank.
  */
 export function comparisonFindingStub(now = new Date(), id: string = crypto.randomUUID()): Finding | null {
+  if (imageOnTheWay()) return null
   const rendered = renderComparison()
   if (!rendered) return null
   const { slots } = useImageSlotsStore.getState()

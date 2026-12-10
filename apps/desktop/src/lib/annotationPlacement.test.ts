@@ -112,10 +112,14 @@ describe('placementsFor', () => {
     expect(placementsFor({ A: null, B: null }, 'match-height')).toBeNull()
   })
 
-  it('places only the loaded images, beside the panels of the missing ones', () => {
+  it('places the panels of missing images too, with no image', () => {
     const placements = placementsFor({ A: null, B: image('b', 100, 100), C: null }, 'match-height')
 
-    expect(placements).toEqual({ B: { image: 'b', rect: { x: 104, y: 0, width: 100, height: 100 } } })
+    expect(placements).toEqual({
+      A: { image: null, rect: { x: 0, y: 0, width: 100, height: 100 } },
+      B: { image: 'b', rect: { x: 104, y: 0, width: 100, height: 100 } },
+      C: { image: null, rect: { x: 208, y: 0, width: 100, height: 100 } },
+    })
   })
 
   it('records each image and where the layout draws it', () => {
@@ -222,7 +226,8 @@ describe('reconcileAnnotations', () => {
     const now: Placements = { ...drawnOn, A: { ...drawnOn.A, rect: { x: 0, y: 0, width: 50, height: 100 } } }
 
     expect(reconcileAnnotations([onA], drawnOn, now)).toEqual([
-      { ...onA, x: 5, y: 10, width: 10, height: 30, strokeWidth: 2 },
+      // Halfway between the two scales (their geometric mean), so stretching back restores it.
+      { ...onA, x: 5, y: 10, width: 10, height: 30, strokeWidth: 4 * Math.sqrt(0.5) },
     ])
   })
 
@@ -238,7 +243,46 @@ describe('reconcileAnnotations', () => {
   })
 
   it('drops the annotations of an image that was cleared or removed, and keeps the rest', () => {
+    const cleared: Placements = { A: drawnOn.A, B: { ...drawnOn.B, image: null } }
+
+    expect(reconcileAnnotations([onA, onB], drawnOn, cleared)).toEqual([onA])
     expect(reconcileAnnotations([onA, onB], drawnOn, { A: drawnOn.A })).toEqual([onA])
+  })
+
+  describe('drawn over an empty panel', () => {
+    const withPanel = { ...drawnOn, B: { ...drawnOn.B, image: null } } satisfies Placements
+
+    it('goes when the slot is removed, instead of staying where the canvas no longer is', () => {
+      expect(reconcileAnnotations([onA, onB], withPanel, { A: drawnOn.A })).toEqual([onA])
+    })
+
+    it('stays in place on the image that arrives, scaled with it', () => {
+      const arrived: Placements = {
+        A: drawnOn.A,
+        B: { image: 'b.png', rect: { x: 110, y: 0, width: 50, height: 50 } },
+      }
+
+      const [kept] = reconcileAnnotations([onB], withPanel, arrived)
+
+      expect(kept).toMatchObject({ x: 115, y: 5, width: 15, height: 15 })
+    })
+  })
+
+  it('gets every size back after a stretch is undone, strokes and markers included', () => {
+    const marker = createMarker('m', { x: 50, y: 50 }, 1, style)
+    const text = createText('t', { x: 20, y: 20 }, 'Typo', style)
+    const wide: Placements = { ...drawnOn, A: { ...drawnOn.A, rect: { x: 0, y: 0, width: 200, height: 50 } } }
+    const tall: Placements = { ...drawnOn, A: { ...drawnOn.A, rect: { x: 0, y: 0, width: 50, height: 100 } } }
+    const all = [onA, marker, text]
+
+    const round = [wide, drawnOn, tall, drawnOn].reduce<{ from: Placements; list: typeof all }>(
+      ({ from, list }, to) => ({ from: to, list: reconcileAnnotations(list, from, to) as typeof all }),
+      { from: drawnOn, list: all },
+    ).list
+
+    expect(round[0].strokeWidth).toBeCloseTo(onA.strokeWidth)
+    expect(round[1]).toMatchObject({ x: 50, y: 50, radius: expect.closeTo(marker.radius) })
+    expect(round[2]).toMatchObject({ x: 20, y: 20, fontSize: expect.closeTo(text.fontSize) })
   })
 
   it('leaves annotations alone when an image joins without moving the others', () => {
