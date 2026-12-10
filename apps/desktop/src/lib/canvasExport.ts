@@ -21,6 +21,16 @@ export interface CanvasSize {
   height: number
 }
 
+/** The most a browser draws on one canvas: past either limit Chromium's stays blank (measured). */
+const MAX_CANVAS_SIDE = 65_535
+const MAX_CANVAS_AREA = 16_384 * 16_384
+
+function assertDrawable({ width, height }: CanvasSize) {
+  if (width <= MAX_CANVAS_SIDE && height <= MAX_CANVAS_SIDE && width * height <= MAX_CANVAS_AREA) return
+  // Those two modes scale every image down to the smallest one.
+  throw new Error(`${width} × ${height} pixels is too large an image. Try Match height or Match width`)
+}
+
 const pad = (value: number) => String(value).padStart(2, '0')
 
 /** `comparison-2026-12-08-1430.png`: the local date and time, to the minute. */
@@ -36,9 +46,10 @@ export function exportFileName(date: Date): string {
  * Scaling the displayed Stage back up isn't enough: its size is floored for display, so
  * the result could be a pixel short. Konva draws on the next animation frame, and all of
  * this runs in one task, so the screen never shows the stage at scale 1 or without its
- * handles.
+ * handles. Throws when the image is larger than a browser can draw.
  */
 export function renderAtNativeSize(stage: ExportableStage, size: CanvasSize): HTMLCanvasElement {
+  assertDrawable(size)
   const hidden = [...stage.find('Transformer'), ...stage.find(`.${NOT_EXPORTED_NAME}`)].filter((node) =>
     node.visible(),
   )

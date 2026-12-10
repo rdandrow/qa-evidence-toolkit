@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationKeyboard } from './useAnnotationKeyboard'
 
-function setup(enabled = true) {
+function setup(enabled = true, paused = false) {
   const onDelete = vi.fn()
   const onDeselect = vi.fn()
   const onUndo = vi.fn()
@@ -10,7 +10,7 @@ function setup(enabled = true) {
   const onExport = vi.fn()
   const onCopy = vi.fn()
   const hook = renderHook(() =>
-    useAnnotationKeyboard({ onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, enabled }),
+    useAnnotationKeyboard({ onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, enabled, paused }),
   )
   return { onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, hook }
 }
@@ -243,5 +243,28 @@ describe('useAnnotationKeyboard', () => {
     fireEvent.keyDown(window, { key: 'Delete' })
 
     expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  describe('while paused (the shortcuts panel is open)', () => {
+    it('acts on no shortcut', () => {
+      const { hook, ...handlers } = setup(true, true)
+
+      for (const key of ['Delete', 'Backspace', 'Escape']) fireEvent.keyDown(window, { key })
+      fireEvent.keyDown(window, { key: 'z', metaKey: true })
+      fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
+      fireEvent.keyDown(window, { key: 's', metaKey: true })
+      fireEvent.keyDown(window, { key: 'c', metaKey: true, shiftKey: true })
+
+      for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled()
+      hook.unmount()
+    })
+
+    it('still keeps ⌘S from opening the browser’s own save dialog', () => {
+      setup(true, true)
+
+      const handled = !fireEvent.keyDown(window, { key: 's', metaKey: true })
+
+      expect(handled).toBe(true)
+    })
   })
 })

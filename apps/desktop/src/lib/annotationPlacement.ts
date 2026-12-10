@@ -97,6 +97,17 @@ function centerDistance(rect: PlacedImage, b: Bounds): number {
   return Math.hypot(dx, dy)
 }
 
+/**
+ * Whether some of an annotation is drawn over an empty panel, or above or below it: an export
+ * cuts those whole columns out. (Text counts by where it starts, as its size is unknown.)
+ */
+export function onEmptyPanel(a: Annotation, placements: Placements): boolean {
+  const { x, width } = annotationBounds(a)
+  return Object.values(placements).some(
+    ({ image, rect }) => image === null && axisOverlap(x, x + width, rect.x, rect.x + rect.width) > 0,
+  )
+}
+
 /** The slot an annotation belongs to: the one it overlaps most, else the nearest. */
 function owner(from: Placements, b: Bounds): SlotId | null {
   let best: { id: SlotId; overlap: number; distance: number } | null = null

@@ -15,6 +15,8 @@ export interface AnnotationKeyboardHandlers {
   onCopy: () => void
   /** False while there's no canvas to act on (default true). */
   enabled?: boolean
+  /** True while something over the canvas has the keyboard (the shortcuts panel): nothing acts. */
+  paused?: boolean
 }
 
 // Fields that take typing, where Backspace and Escape belong to the field. Selects, color
@@ -61,6 +63,7 @@ export function useAnnotationKeyboard({
   onExport,
   onCopy,
   enabled = true,
+  paused = false,
 }: AnnotationKeyboardHandlers) {
   useEffect(() => {
     if (!enabled) return
@@ -71,12 +74,12 @@ export function useAnnotationKeyboard({
       if (output) {
         event.preventDefault()
         // Once per press: holding the keys would otherwise download a file per auto-repeat.
-        if (event.repeat) return
+        if (event.repeat || paused) return
         if (output === 'export') onExport()
         else onCopy()
         return
       }
-      if (isTyping(event.target)) return
+      if (paused || isTyping(event.target)) return
       const history = historyKey(event)
       if (history) {
         event.preventDefault()
@@ -87,5 +90,5 @@ export function useAnnotationKeyboard({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, enabled])
+  }, [onDelete, onDeselect, onUndo, onRedo, onExport, onCopy, enabled, paused])
 }

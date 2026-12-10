@@ -10,6 +10,7 @@ import {
 } from './annotations'
 import {
   annotationBounds,
+  onEmptyPanel,
   placementsFor,
   reconcileAnnotations,
   type Placements,
@@ -97,6 +98,23 @@ describe('reconcileAnnotations: staying on the canvas', () => {
     const [moved] = reconcileAnnotations([onImage], withBand, drawnOn)
 
     expect(moved).toMatchObject({ x: 20, y: 20 })
+  })
+})
+
+describe('onEmptyPanel: whether an export cuts an annotation', () => {
+  const withPanel = { A: drawnOn.A, B: { ...drawnOn.B, image: null } } satisfies Placements
+
+  it.each([
+    ['on the panel', onB, true],
+    ['partly on it', acrossDivider, true],
+    ['in the label band above it', createMarker('m', { x: 150, y: -10 }, 1, style), true],
+    ['on an image', onA, false],
+  ])('%s', (_, annotation, cut) => {
+    expect(onEmptyPanel(annotation, withPanel)).toBe(cut)
+  })
+
+  it('is never so when every slot has its image', () => {
+    expect([onA, onB, acrossDivider].some((a) => onEmptyPanel(a, drawnOn))).toBe(false)
   })
 })
 

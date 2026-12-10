@@ -12,6 +12,32 @@ import {
 } from './canvasExport'
 import { computeLayout } from './layout'
 
+describe('the largest image a browser can draw', () => {
+  it.each([
+    { width: 16384, height: 16384 },
+    { width: 65535, height: 1000 },
+  ])('renders $width × $height', (size) => {
+    const { stage, toCanvas } = fakeStage()
+
+    renderAtNativeSize(stage, size)
+
+    expect(toCanvas).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { width: 16385, height: 16384 },
+    { width: 65536, height: 1000 },
+    { width: 1000, height: 65536 },
+  ])('refuses $width × $height, saying what to do, instead of exporting a blank image', (size) => {
+    const { stage, toCanvas } = fakeStage()
+
+    expect(() => renderAtNativeSize(stage, size)).toThrow(
+      `${size.width} × ${size.height} pixels is too large an image. Try Match height or Match width`,
+    )
+    expect(toCanvas).not.toHaveBeenCalled()
+  })
+})
+
 describe('exportFileName', () => {
   it('names the file after the local date and time, to the minute', () => {
     expect(exportFileName(new Date(2026, 11, 8, 14, 30, 59))).toBe('comparison-2026-12-08-1430.png')

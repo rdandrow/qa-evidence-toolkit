@@ -1,0 +1,36 @@
+import { pair } from './data/samples'
+import { expect, test } from './fixtures'
+import { shapes } from './support/annotations'
+
+test.describe('the shortcuts panel', () => {
+  test('takes the focus, keeps the canvas shortcuts out, and gives both back', async ({ compare }) => {
+    await compare.loadPair(pair)
+    await compare.selectTool('Rectangle')
+    await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
+    await expect.poll(async () => shapes(await compare.state(), 'rect')).toHaveLength(1)
+    // Drawing took the focus off the tool's button.
+    await compare.tool('Rectangle').focus()
+    await compare.press('?')
+    await expect(compare.shortcutsPanel).toBeFocused()
+
+    await compare.press('Delete')
+    await compare.undo()
+    expect((await compare.state()).annotations).toHaveLength(1)
+
+    await compare.press('Escape')
+    await expect(compare.shortcutsPanel).toBeHidden()
+    await expect(compare.tool('Rectangle')).toBeFocused()
+    // That Escape closed the panel and nothing else: the shape is still selected.
+    expect((await compare.state()).selectedId).not.toBeNull()
+    await compare.press('Delete')
+    await expect.poll(async () => (await compare.state()).annotations).toEqual([])
+  })
+
+  test('has no detectable accessibility problems', { tag: '@a11y' }, async ({ compare, scanA11y }) => {
+    await compare.loadPair(pair)
+    await compare.shortcutsButton.click()
+    await expect(compare.shortcutsPanel).toBeVisible()
+
+    expect(await scanA11y()).toEqual([])
+  })
+})

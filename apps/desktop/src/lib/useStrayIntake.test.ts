@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createEvent, fireEvent, renderHook } from '@testing-library/react'
+import { useActiveSlotStore } from '../store/activeSlot'
+import { useImageSlotsStore } from '../store/imageSlots'
+import { useNoticeStore } from '../store/notice'
+import { NO_IMAGE_TO_PASTE, NO_SLOT_FOR_DROP, NO_SLOT_FOR_PASTE, useStrayIntake } from './useStrayIntake'
+
+const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
+const file = new File(['bytes'], 'pasted.png', { type: 'image/png' })
+const imageItem = { kind: 'file', type: 'image/png', getAsFile: () => file }
+const textItem = { kind: 'string', type: 'text/plain', getAsFile: () => null }
+
+const notice = () => useNoticeStore.getState().notice
+
+function paste(items: unknown[], target: Element = document.body) {
+  const event = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { items } })
+  target.dispatchEvent(event)
+  return event
+}
+
+function drag(type: 'drop' | 'dragOver', types: string[], target: Element = document.body) {
+  const event = createEvent[type](target, { dataTransfer: { types, files: types.includes('Files') ? [file] : [] } })
+  fireEvent(target, event)
+  return event
+}
+
+function textField() {
+  const field = document.createElement('input')
+  field.type = 'text'
+  document.body.append(field)
+  return field
+}
+
+describe('useStrayIntake', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    useImageSlotsStore.setState({ slots: { A: image, B: image } })
+    useActiveSlotStore.setState({ active: null, loading: [] })
+    useNoticeStore.setState({ notice: null })
+  })
+
+  describe('a drop no slot takes', () => {
+    it.each([['a file', ['Files']], ['a link', ['text/uri-list', 'text/plain']]])(
+      'keeps %s from replacing the page, and says where to drop it',
+      (_, types) => {
+        renderHook(() => useStrayIntake())
+
+        expect(drag('dragOver', types).defaultPrevented).toBe(true)
+        expect(drag('drop', types).defaultPrevented).toBe(true)
+
+        expect(notice()).toEqual({ message: NO_SLOT_FOR_DROP, tone: 'error' })
+      },
+    )
+
+    it('leaves dragged text to the browser, and a link to the text field it is dropped in', () => {
+      renderHook(() => useStrayIntake())
+
+      expect(drag('drop', ['text/plain']).defaultPrevented).toBe(false)
+      expect(drag('drop', ['text/uri-list'], textField()).defaultPrevented).toBe(false)
+
+      expect(notice()).toBeNull()
+    })
+
+    it('keeps a file out even over a text field, where the browser would still open it', () => {
+      renderHook(() => useStrayIntake())
+
+      expect(drag('drop', ['Files'], textField()).defaultPrevented).toBe(true)
+    })
+
+    it('says nothing about a drop a slot took, and clears the last message', () => {
+      renderHook(() => useStrayIntake())
+      useNoticeStore.getState().show(NO_SLOT_FOR_DROP, 'error')
+      const slot = document.createElement('div')
+      slot.addEventListener('drop', (event) => event.preventDefault())
+      document.body.append(slot)
+
+      drag('drop', ['Files'], slot)
+
+      expect(notice()).toBeNull()
+    })
+  })
+
+  describe('a paste', () => {
+    it('says what to do when every slot is full and none was pressed', () => {
+      renderHook(() => useStrayIntake())
+
+      paste([imageItem])
+
+      expect(notice()).toEqual({ message: NO_SLOT_FOR_PASTE, tone: 'error' })
+    })
+
+    it.each([
+      ['there is an empty slot', () => useImageSlotsStore.setState({ slots: { A: image, B: null } })],
+      ['a slot was pressed', () => useActiveSlotStore.setState({ active: 'A' })],
+    ])('clears the last message when %s', (_, arrange) => {
+      arrange()
+      renderHook(() => useStrayIntake())
+      useNoticeStore.getState().show(NO_SLOT_FOR_PASTE, 'error')
+
+      paste([imageItem])
+
+      expect(notice()).toBeNull()
+    })
+
+    it('says so when the clipboard holds no image', () => {
+      renderHook(() => useStrayIntake())
+
+      paste([textItem])
+
+      expect(notice()).toEqual({ message: NO_IMAGE_TO_PASTE, tone: 'error' })
+    })
+
+    it.each([['text', [textItem]], ['text with an image', [textItem, imageItem]]])(
+      'leaves %s pasted into a text field alone',
+      (_, items) => {
+        renderHook(() => useStrayIntake())
+
+        const event = paste(items, textField())
+
+        expect(notice()).toBeNull()
+        expect(event.defaultPrevented).toBe(false)
+      },
+    )
+  })
+
+  it('stops listening when it goes', () => {
+    const { unmount } = renderHook(() => useStrayIntake())
+    unmount()
+    const show = vi.spyOn(useNoticeStore.getState(), 'show')
+
+    expect(drag('drop', ['Files']).defaultPrevented).toBe(false)
+    paste([imageItem])
+
+    expect(show).not.toHaveBeenCalled()
+    expect(notice()).toBeNull()
+  })
+})

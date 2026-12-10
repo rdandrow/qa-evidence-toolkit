@@ -11,9 +11,12 @@ import {
   type CanvasSize,
   type ExportableStage,
 } from '../lib/canvasExport'
+import { onEmptyPanel } from '../lib/annotationPlacement'
 import { buildFindingStub } from '../lib/finding'
 import { layoutSlots, loadedSlots, slotIds } from '../lib/slots'
 import { useActiveSlotStore } from './activeSlot'
+import { currentPlacements } from './annotationLayoutSync'
+import { useAnnotationsStore } from './annotations'
 import { currentLayout } from './currentLayout'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
@@ -67,6 +70,15 @@ function renderOrFail(): HTMLCanvasElement {
   const rendered = renderComparison()
   if (!rendered) throw new Error('There is no comparison to export yet')
   return rendered.canvas
+}
+
+/**
+ * Whether an export made now leaves some markup out, because it's on an empty panel. Ask
+ * after starting the export, which commits an open text edit.
+ */
+export function markupLeftOut(): boolean {
+  const placements = currentPlacements()
+  return placements !== null && useAnnotationsStore.getState().annotations.some((a) => onEmptyPanel(a, placements))
 }
 
 /** Downloads the comparison as a PNG and returns the file's name. */

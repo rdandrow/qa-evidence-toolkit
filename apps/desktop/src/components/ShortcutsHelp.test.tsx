@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { ShortcutsHelp } from './ShortcutsHelp'
 
 const button = () => screen.getByRole('button', { name: 'Keyboard shortcuts' })
@@ -10,6 +11,7 @@ describe('ShortcutsHelp', () => {
   afterEach(() => {
     cleanup()
     document.body.innerHTML = ''
+    useShortcutsHelpStore.setState({ open: false })
   })
 
   it('starts closed', () => {
@@ -102,5 +104,63 @@ describe('ShortcutsHelp', () => {
 
     fireEvent.pointerDown(document.body)
     expect(panel()).toBeNull()
+  })
+
+  describe('focus', () => {
+    it('goes to the panel when it opens, and back where it was on Escape', () => {
+      render(<ShortcutsHelp />)
+      const before = document.createElement('button')
+      document.body.append(before)
+      before.focus()
+
+      fireEvent.keyDown(before, { key: '?' })
+      expect(panel()).toHaveFocus()
+
+      fireEvent.keyDown(panel()!, { key: 'Escape' })
+      expect(before).toHaveFocus()
+    })
+
+    it('goes back to the button it was opened from', async () => {
+      render(<ShortcutsHelp />)
+      await userEvent.click(button())
+      expect(panel()).toHaveFocus()
+
+      fireEvent.keyDown(panel()!, { key: '?' })
+
+      expect(button()).toHaveFocus()
+    })
+
+    it('stays where a press outside put it', async () => {
+      render(<ShortcutsHelp />)
+      const other = document.createElement('input')
+      document.body.append(other)
+      await userEvent.click(button())
+
+      await userEvent.click(other)
+
+      expect(panel()).toBeNull()
+      expect(other).toHaveFocus()
+    })
+
+    it('closes the panel when it moves on with Tab', async () => {
+      render(<ShortcutsHelp />)
+      const next = document.createElement('button')
+      document.body.append(next)
+      await userEvent.click(button())
+
+      await userEvent.tab()
+
+      expect(next).toHaveFocus()
+      expect(panel()).toBeNull()
+    })
+
+    it('leaves the panel open when the whole window loses it', async () => {
+      render(<ShortcutsHelp />)
+      await userEvent.click(button())
+
+      fireEvent.blur(panel()!, { relatedTarget: null })
+
+      expect(panel()).not.toBeNull()
+    })
   })
 })

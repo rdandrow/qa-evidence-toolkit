@@ -1,11 +1,13 @@
 import { validateFinding } from '@qa-evidence-toolkit/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawStrips, type ExportableStage } from '../lib/canvasExport'
+import { createRect, DEFAULT_STYLE } from '../lib/annotations'
 import { computeLayout } from '../lib/layout'
 import { useAnnotationsStore } from './annotations'
 import {
   comparisonFindingStub,
   copyComparison,
+  markupLeftOut,
   renderComparison,
   saveComparison,
   setExportStage,
@@ -163,6 +165,28 @@ describe('comparison export', () => {
     await expect(copyComparison()).rejects.toThrow('An image is still loading')
     expect(comparisonFindingStub()).toBeNull()
     expect(seen).toEqual([])
+  })
+
+  describe('markupLeftOut', () => {
+    const onActual = createRect('r', { x: 950, y: 100 }, { x: 1000, y: 200 }, DEFAULT_STYLE)
+
+    it('is true only for markup on an empty panel', () => {
+      useAnnotationsStore.setState({ annotations: [onActual] })
+      expect(markupLeftOut()).toBe(false)
+
+      useImageSlotsStore.setState({ slots: { A: expected, B: null } })
+      expect(markupLeftOut()).toBe(true)
+
+      useAnnotationsStore.setState({ annotations: [] })
+      expect(markupLeftOut()).toBe(false)
+    })
+
+    it('is false while there is no canvas', () => {
+      useImageSlotsStore.setState({ slots: { A: null, B: null } })
+      useAnnotationsStore.setState({ annotations: [onActual] })
+
+      expect(markupLeftOut()).toBe(false)
+    })
   })
 
   describe('copyComparison', () => {

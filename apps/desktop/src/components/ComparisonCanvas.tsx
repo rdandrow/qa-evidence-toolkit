@@ -104,18 +104,19 @@ export function ComparisonCanvas() {
     })
   }
 
-  // Files dropped on an empty panel go to its slot. Anywhere else on the canvas a drop does
-  // nothing: left alone, the browser would open the file in place of the app.
+  // Files dropped on an empty panel go to its slot. A drop anywhere else on the canvas is
+  // ignored here, and `useStrayIntake` says where it should go.
   function onDragOver(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault()
   }
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
     if (!laidOut || event.dataTransfer.files.length === 0) return
-    event.preventDefault()
     const { left, top } = event.currentTarget.getBoundingClientRect()
     const slot = emptySlotAt(laidOut, { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale })
-    if (slot) dropOnSlot(slot, event.dataTransfer)
+    if (!slot) return
+    event.preventDefault()
+    dropOnSlot(slot, event.dataTransfer)
   }
 
   // Over the canvas, moves only update the hover cursor; drawing moves come from the window.
