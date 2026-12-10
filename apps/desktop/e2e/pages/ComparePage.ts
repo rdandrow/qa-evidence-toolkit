@@ -323,6 +323,19 @@ export class ComparePage {
     await this.page.mouse.up()
   }
 
+  /** Moves the pointer over a canvas point without pressing. */
+  async pointAt(point: CanvasPoint) {
+    await this.canvas.hover({ position: await this.offset(point) })
+  }
+
+  /** The cursor shown where the pointer is, if that's over the canvas. */
+  async canvasCursor(): Promise<string | null> {
+    return this.canvas.evaluate((element) => {
+      const hovered = [...element.querySelectorAll('*:hover')].at(-1)
+      return hovered ? getComputedStyle(hovered).cursor : null
+    })
+  }
+
   async clickCanvas(point: CanvasPoint) {
     await this.canvas.click({ position: await this.offset(point) })
   }

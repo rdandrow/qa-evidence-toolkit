@@ -5,6 +5,7 @@ import {
   finishGesture,
   previewGesture,
   startGesture,
+  typesInside,
   type Gesture,
 } from './annotationTools'
 import { useAnnotationToolStore } from '../store/annotationTool'
@@ -40,6 +41,9 @@ export interface CanvasPress {
  * - With the text tool, the release opens the in-place text editor (`store/textEditor`) at
  *   the press point. While it's open, a press commits the text first: on an annotation it
  *   then selects it; on empty canvas it ends there, unless nothing was typed yet.
+ * - The text tool also types inside a rectangle or an ellipse: a click there opens the editor
+ *   as on empty canvas. The press still selects the shape, so a drag moves it: the canvas
+ *   calls `cancel` when Konva starts one.
  * - Only primary-button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
@@ -49,19 +53,22 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
 
   const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
     if (button !== 0 || onHandle) return
-    const { select } = useAnnotationsStore.getState()
+    const { select, annotations } = useAnnotationsStore.getState()
+    const { tool } = useAnnotationToolStore.getState()
     // While text is being edited, a press commits it. A press on empty canvas then does
     // nothing more (it was a click away), unless the editor was new and still empty: then
     // the press acts as usual, so a second click (or a double-click) places it anew.
     const textEditor = useTextEditorStore.getState()
+    let typed = false
     if (textEditor.editing) {
-      const typed = textEditor.editing.id !== null || textEditor.draft.trim() !== ''
+      typed = textEditor.editing.id !== null || textEditor.draft.trim() !== ''
       textEditor.commit()
       if (typed && !hitId) return
     }
     select(hitId)
     // A press alone draws nothing visible; the draft appears on the first move.
-    if (!hitId) gesture.current = startGesture(useAnnotationToolStore.getState().tool, at)
+    const hitKind = annotations.find((a) => a.id === hitId)?.kind ?? null
+    if (!hitId || (!typed && typesInside(tool, hitKind))) gesture.current = startGesture(tool, at)
   }, [])
 
   const onPointerMove = useCallback((at: Point) => {
@@ -79,6 +86,9 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     // Text opens the in-place editor on release, not on the press: the press's own focus
     // change (to the page) would close an editor opened then.
     if (finished.tool === 'text') {
+      // A shape typed into was selected by the press. Let it go, so that a color picked or a
+      // Delete pressed next isn't meant for it.
+      useAnnotationsStore.getState().select(null)
       useTextEditorStore.getState().startNew(finished.points[0])
       return
     }

@@ -81,6 +81,47 @@ test.describe('annotating the comparison', () => {
       .toEqual(['Button moved right'])
   })
 
+  test('types text inside a shape by clicking in it', async ({ compare }) => {
+    await compare.selectTool('Rectangle')
+    await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+    const drawn = (await compare.state()).annotations[0]
+    await compare.selectTool('Text')
+
+    await compare.clickCanvas({ x: 200, y: 200 })
+    await expect(compare.textEditor).toBeFocused()
+    await compare.typeText('Wrong total')
+    await compare.finishText()
+
+    await expect.poll(async () => shapes(await compare.state(), 'text').map((a) => a.text)).toEqual(['Wrong total'])
+    const state = await compare.state()
+    const [text] = shapes(state, 'text')
+    expect(Math.abs(text.x - 200)).toBeLessThanOrEqual(screenPixels(state))
+    expect(Math.abs(text.y - 200)).toBeLessThanOrEqual(screenPixels(state))
+    expect(state.annotations[0]).toEqual(drawn)
+  })
+
+  test('drags a shape with the text tool without starting text in it', async ({ compare }) => {
+    await compare.selectTool('Ellipse')
+    await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+    const before = (await compare.state()).annotations[0]
+    await compare.selectTool('Text')
+    await compare.pointAt({ x: 300, y: 240 })
+    await expect.poll(() => compare.canvasCursor()).toBe('text')
+
+    await compare.startDrag({ x: 300, y: 240 }, { x: 600, y: 340 })
+    await expect.poll(() => compare.canvasCursor()).toBe('move')
+    await compare.releaseMouse()
+
+    await expect.poll(async () => (await compare.state()).annotations[0].x).not.toBe(before.x)
+    await expect(compare.textEditor).toHaveCount(0)
+    await expect.poll(() => compare.canvasCursor()).toBe('text')
+    const state = await compare.state()
+    expect(state.annotations).toHaveLength(1)
+    expect(state.selectedId).toBe(before.id)
+  })
+
   test('undoes and redoes from the keyboard and the toolbar', async ({ compare }) => {
     await compare.selectTool('Ellipse')
     await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })

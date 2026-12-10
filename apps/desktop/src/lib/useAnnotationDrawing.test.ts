@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationDrawing } from './useAnnotationDrawing'
-import { createMarker, createRect, createText, DEFAULT_STYLE } from './annotations'
+import { createEllipse, createMarker, createRect, createText, DEFAULT_STYLE } from './annotations'
 import type { Tool } from './annotationTools'
 import { useAnnotationToolStore } from '../store/annotationTool'
 import { useAnnotationsStore } from '../store/annotations'
@@ -295,13 +295,45 @@ describe('useAnnotationDrawing', () => {
       expect(result.current.draft).toBeNull()
     })
 
-    it('selects a pressed annotation instead of opening the editor', () => {
+    it.each([
+      ['rectangle', rect],
+      ['ellipse', createEllipse('e1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)],
+    ])('opens the text editor inside a clicked %s', (_, shape) => {
+      useAnnotationsStore.setState({ annotations: [shape] })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 6, shape.id)))
+      // Selected while pressed, so it can be dragged instead.
+      expect(selectedId()).toBe(shape.id)
+      expect(editing()).toBeNull()
+
+      act(() => result.current.onPointerUp())
+
+      expect(editing()).toEqual({ id: null, at: { x: 5, y: 6 } })
+      expect(annotations()).toEqual([shape])
+      // As on empty canvas: a color picked now is for the text, not for the shape.
+      expect(selectedId()).toBeNull()
+    })
+
+    it('leaves a shape selected, with no editor, when the press became a drag', () => {
       const { result } = setup('text')
 
       act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.cancel()) // what the canvas calls when Konva starts a drag
       act(() => result.current.onPointerUp())
 
       expect(selectedId()).toBe('r1')
+      expect(editing()).toBeNull()
+    })
+
+    it('only selects a pressed annotation that has no inside', () => {
+      useAnnotationsStore.setState({ annotations: [createMarker('m1', { x: 5, y: 5 }, 1, style)] })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'm1')))
+      act(() => result.current.onPointerUp())
+
+      expect(selectedId()).toBe('m1')
       expect(editing()).toBeNull()
     })
   })
@@ -330,6 +362,8 @@ describe('useAnnotationDrawing', () => {
       const { result } = setup('text')
 
       act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      // A click away that landed in a shape: it doesn't start another text there.
+      act(() => result.current.onPointerUp())
 
       expect(useTextEditorStore.getState().editing).toBeNull()
       expect(selectedId()).toBe('r1')

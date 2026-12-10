@@ -9,7 +9,9 @@ import { ANNOTATION_NAME, clampPoint, cursorFor } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
 import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
 import { useAvailableSize } from '../lib/useAvailableSize'
+import type { AnnotationKind } from '../lib/annotations'
 import { useAnnotationToolStore } from '../store/annotationTool'
+import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
 import { useSlotLabelsStore } from '../store/slotLabels'
 import { TEXT_FONT_FAMILY } from '../lib/textEditing'
@@ -40,7 +42,8 @@ export function ComparisonCanvas() {
   }
   const drawing = useAnnotationDrawing()
   const tool = useAnnotationToolStore((state) => state.tool)
-  const [overAnnotation, setOverAnnotation] = useState(false)
+  const [over, setOver] = useState<AnnotationKind | null>(null)
+  const [moving, setMoving] = useState(false)
   const stageRef = useRef<Konva.Stage>(null)
   const [measureRef, available] = useAvailableSize()
   const setViewScale = useCanvasViewStore((state) => state.setScale)
@@ -121,7 +124,15 @@ export function ComparisonCanvas() {
 
   // Over the canvas, moves only update the hover cursor; drawing moves come from the window.
   function onPointerMove(event: KonvaEventObject<PointerEvent>) {
-    setOverAnnotation(hitId(event) !== null)
+    const id = hitId(event)
+    setOver(useAnnotationsStore.getState().annotations.find((a) => a.id === id)?.kind ?? null)
+  }
+
+  // Konva starts moving a pressed annotation once the pointer has travelled a few pixels. The
+  // press was a drag then, not a click, so the text tool mustn't start typing on release.
+  function onDragStart() {
+    drawing.cancel()
+    setMoving(true)
   }
 
   // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
@@ -143,9 +154,11 @@ export function ComparisonCanvas() {
           scaleX={scale}
           scaleY={scale}
           className="shadow-sm outline outline-1 outline-line"
-          style={{ cursor: cursorFor(tool, overAnnotation, drawing.draft !== null) }}
+          style={{ cursor: cursorFor(tool, over, moving ? 'moving' : drawing.draft && 'drawing') }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
+          onDragStart={onDragStart}
+          onDragEnd={() => setMoving(false)}
         >
           <Layer>
             <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={CANVAS_BACKGROUND} />

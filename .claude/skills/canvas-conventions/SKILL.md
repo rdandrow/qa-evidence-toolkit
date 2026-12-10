@@ -89,8 +89,12 @@ Settled with the owner in step 7(a):
   click (under `MIN_DRAG`) creates nothing.
 - The selection and its handles show with any tool. The Select tool is the default, a mode
   where a press never draws.
-- Cursor (`cursorFor`): move over an annotation, a text I-beam where the text tool would
-  start typing, a crosshair where another drawing tool would draw and throughout a
+- One exception, asked for by the owner in the UI polish review: with the **text tool**, a
+  *click* inside a rectangle or an ellipse starts text there (`typesInside`). The press
+  still selects the shape, so a *drag* moves it: Konva's `dragstart`, bubbling to the Stage,
+  cancels the click. The text is an annotation of its own; it doesn't move with the shape.
+- Cursor (`cursorFor`): move over an annotation and while one is dragged, a text I-beam
+  where a click with the text tool would start typing (inside those shapes too), a crosshair where another drawing tool would draw and throughout a
   drawing, and the default arrow otherwise.
 - Drawing moves and the release are heard on the whole window. A drag that leaves the
   canvas keeps following the pointer, clamped to the edge (`clampPoint`), until it's
@@ -124,8 +128,8 @@ Settled with the owner in step 7(a):
 ## Text: edited in place by an HTML textarea over the Stage
 
 Settled with the owner in step 5(c):
-- With the text tool, a **click** on empty canvas opens the editor at that point, which
-  becomes the text's top-left corner. Double-clicking existing text, with any tool,
+- With the text tool, a **click** on empty canvas, or inside a rectangle or an ellipse,
+  opens the editor at that point, which becomes the text's top-left corner. Double-clicking existing text, with any tool,
   edits it. Enter (or leaving the field) commits, Shift+Enter adds a line, and Escape
   cancels: new text is dropped, and an edit leaves the text as it was. Committing
   empty or whitespace-only text adds nothing, or deletes the existing text. Trailing
@@ -289,7 +293,7 @@ How it's built:
 ## Known limits (deliberate, for now)
 
 - A new shape can't be started on top of an existing one (the press grabs it), as in
-  Preview.
+  Preview. Text can: see **Interaction**.
 - Arrowheads add a little padding to an arrow's resize box, so arrow resizes can land
   slightly short.
 - While a resize handle is dragged, the stroke stretches with the shape until release.

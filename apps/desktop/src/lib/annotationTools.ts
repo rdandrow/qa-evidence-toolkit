@@ -131,17 +131,28 @@ export function finishGesture(gesture: Gesture, ctx: FinishContext): Annotation 
 }
 
 /**
- * The canvas cursor: a move cursor over an annotation (pressing grabs it, with any tool), a
- * text cursor where the text tool would start typing, a crosshair where another drawing tool
- * would draw (and throughout a drawing), and the default arrow otherwise.
+ * Whether a click on an annotation of kind `over` starts new text inside it rather than only
+ * selecting it: the text tool on a rectangle or an ellipse. A drag still moves the shape.
+ */
+export function typesInside(tool: Tool, over: AnnotationKind | null): boolean {
+  return tool === 'text' && (over === 'rect' || over === 'ellipse')
+}
+
+/**
+ * The canvas cursor, for the kind of annotation under the pointer (null for none) and the
+ * drag in progress, if any. A move cursor over an annotation (pressing grabs it, with any
+ * tool) and while one is dragged, a text cursor where a click would start typing, a crosshair
+ * where another drawing tool would draw (and throughout a drawing), and the default arrow
+ * otherwise.
  */
 export function cursorFor(
   tool: Tool,
-  overAnnotation: boolean,
-  drawing = false,
+  over: AnnotationKind | null,
+  dragging: 'drawing' | 'moving' | null = null,
 ): 'move' | 'crosshair' | 'text' | 'default' {
-  if (drawing) return 'crosshair'
-  if (overAnnotation) return 'move'
+  if (dragging) return dragging === 'drawing' ? 'crosshair' : 'move'
+  if (typesInside(tool, over)) return 'text'
+  if (over) return 'move'
   if (tool === 'select') return 'default'
   return tool === 'text' ? 'text' : 'crosshair'
 }
