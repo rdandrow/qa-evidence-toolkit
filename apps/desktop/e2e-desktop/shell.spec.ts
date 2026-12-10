@@ -1,0 +1,100 @@
+import { readFile } from 'node:fs/promises'
+import { pair, trio } from '../e2e/data/samples'
+import { pngSize } from '../e2e/support/pixels'
+import { expect, test } from './fixtures'
+
+test('opens Compare in a window, and compares and annotates two images', async ({ shell, compare }) => {
+  await expect(shell.window).toHaveTitle('Compare - QA Evidence Toolkit')
+  await compare.loadPair(pair)
+  await compare.selectTool('Rectangle')
+  await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
+
+  await expect.poll(async () => (await compare.state()).annotations.map((a) => a.kind)).toEqual(['rect'])
+  // Fonts, styles and images all got past the security policy.
+  expect(shell.errors).toEqual([])
+})
+
+test('keeps the page to itself: no Node, no network, no other windows or sites', async ({ shell, compare }) => {
+  await compare.loadPair(pair)
+
+  expect(await shell.pageReach()).toEqual({
+    address: 'app://compare/',
+    secureContext: true,
+    node: false,
+    networkStoppedBy: 'connect-src',
+    clipboardRead: false,
+    popup: false,
+  })
+  expect(await shell.windowCount()).toBe(1)
+
+  expect(await shell.stopsLeaving()).toBe(true)
+  expect((await compare.state()).layout).not.toBeNull()
+})
+
+test('exports from the menu to where the Save dialog says', async ({ shell, compare }, testInfo) => {
+  const file = testInfo.outputPath('ticket-42.png')
+  await expect.poll(() => shell.menuItemEnabled('export')).toBe(false)
+  await compare.loadPair(pair)
+  await expect.poll(() => shell.menuItemEnabled('export')).toBe(true)
+  await shell.answerSaveDialog(file)
+
+  await shell.chooseMenuItem('export')
+
+  await expect(compare.exportStatus).toContainText('Saved ticket-42.png')
+  const { layout } = await compare.state()
+  expect(pngSize(await readFile(file))).toEqual(layout?.canvas)
+})
+
+test('says nothing when the Save dialog is cancelled', async ({ shell, compare }) => {
+  await compare.loadPair(pair)
+  await shell.answerSaveDialog(null)
+
+  await compare.exportButton.click()
+  // The next one is answered, so its message shows that the cancelled one is over.
+  await expect(compare.exportStatus).toHaveText('')
+  await shell.answerSaveDialog('/no/such/folder/a.png')
+  await compare.exportButton.click()
+
+  await expect(compare.exportStatus).toContainText("Couldn't export: The file could not be saved there (ENOENT)")
+})
+
+test('opens images from the menu, adding slots for them', async ({ shell, compare }) => {
+  await shell.answerOpenDialog(Object.values(trio).map((sample) => sample.path))
+
+  await shell.chooseMenuItem('open')
+
+  await expect
+    .poll(async () => Object.values((await compare.state()).slots).map((slot) => slot?.name))
+    .toEqual(Object.values(trio).map((sample) => sample.name))
+})
+
+test('undoes from the menu: the last shape, or the typing in a text field', async ({ shell, compare }) => {
+  await compare.loadPair(pair)
+  await compare.selectTool('Ellipse')
+  await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
+  await expect.poll(async () => (await compare.state()).undoSteps).toBe(1)
+
+  await compare.labelField('Actual').pressSequentially('X')
+  const typed = await compare.labelField('Actual').inputValue()
+  await shell.chooseMenuItem('undo')
+  await expect(compare.labelField('Actual')).not.toHaveValue(typed)
+  expect((await compare.state()).annotations).toHaveLength(1)
+
+  await compare.tool('Select').click()
+  await shell.chooseMenuItem('undo')
+  await expect.poll(async () => (await compare.state()).annotations).toEqual([])
+  await shell.chooseMenuItem('redo')
+  await expect.poll(async () => (await compare.state()).annotations.map((a) => a.kind)).toEqual(['ellipse'])
+})
+
+test('copies the comparison and pastes it back as an image', { tag: '@clipboard' }, async ({ shell, compare }) => {
+  await compare.loadPair(pair)
+  const { layout } = await compare.state()
+  await shell.chooseMenuItem('copy')
+  await expect(compare.exportStatus).toContainText('Copied the image')
+
+  await compare.clearSlot('Actual')
+  await shell.paste()
+
+  await expect.poll(async () => (await compare.state()).slots.B).toMatchObject({ ...layout!.canvas })
+})
