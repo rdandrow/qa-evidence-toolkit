@@ -135,7 +135,28 @@ export function finishGesture(gesture: Gesture, ctx: FinishContext): Annotation 
  * selecting it: the text tool on a rectangle or an ellipse. A drag still moves the shape.
  */
 export function typesInside(tool: Tool, over: AnnotationKind | null): boolean {
-  return tool === 'text' && (over === 'rect' || over === 'ellipse')
+  return tool === 'text' && over !== null && hasInside(over)
+}
+
+/** Shapes drawn as an outline, with room inside for text or for what they were drawn around. */
+function hasInside(kind: AnnotationKind): boolean {
+  return kind === 'rect' || kind === 'ellipse'
+}
+
+/**
+ * The text at a point, given the ids of every annotation there (in any order): the topmost
+ * one, looking through rectangles and ellipses, since text is often boxed after it's typed.
+ * Null when there's none, or when something else covers it.
+ */
+export function textUnder(ids: readonly string[], annotations: readonly Annotation[]): string | null {
+  // The last annotation is drawn on top.
+  const top = annotations.findLast((a) => ids.includes(a.id) && !hasInside(a.kind))
+  return top?.kind === 'text' ? top.id : null
+}
+
+/** The kind of the annotation with this id, or null when there's none. */
+export function kindOf(id: string | null, annotations: readonly Annotation[]): AnnotationKind | null {
+  return annotations.find((a) => a.id === id)?.kind ?? null
 }
 
 /**

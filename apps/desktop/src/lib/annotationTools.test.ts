@@ -6,6 +6,9 @@ import {
   DEFAULT_MARKER_RADIUS,
   type AnnotationKind,
   type AnnotationStyle,
+  createArrow,
+  createEllipse,
+  createText,
 } from './annotations'
 import {
   extendGesture,
@@ -20,6 +23,7 @@ import {
   nearestOption,
   previewGesture,
   startGesture,
+  textUnder,
   transformerOptions,
   typesInside,
   type Box,
@@ -188,6 +192,38 @@ describe('typesInside', () => {
 
   it.each<Tool>(['select', 'rect', 'ellipse', 'arrow', 'freehand', 'marker'])('is false with the %s tool', (tool) => {
     expect(typesInside(tool, 'rect')).toBe(false)
+  })
+})
+
+describe('textUnder', () => {
+  const at = { x: 0, y: 0 }
+  const to = { x: 50, y: 50 }
+  const label = createText('label', at, 'Note', style)
+  const box = createRect('box', at, to, style)
+  const ring = createEllipse('ring', at, to, style)
+  const arrow = createArrow('arrow', at, to, style)
+
+  it('is the text on top', () => {
+    expect(textUnder(['box', 'label'], [box, label])).toBe('label')
+  })
+
+  it('is the text that rectangles and ellipses were drawn around, whatever order the ids come in', () => {
+    expect(textUnder(['label', 'box', 'ring'], [label, box, ring])).toBe('label')
+    expect(textUnder(['ring', 'box', 'label'], [label, box, ring])).toBe('label')
+  })
+
+  it('is the topmost of two texts', () => {
+    const upper = createText('upper', at, 'Over', style)
+    expect(textUnder(['label', 'upper', 'box'], [label, upper, box])).toBe('upper')
+  })
+
+  it('is null when something without an inside covers the text', () => {
+    expect(textUnder(['label', 'arrow'], [label, arrow])).toBeNull()
+  })
+
+  it('is null when there is no text under the pointer', () => {
+    expect(textUnder(['box'], [label, box])).toBeNull()
+    expect(textUnder([], [label, box])).toBeNull()
   })
 })
 

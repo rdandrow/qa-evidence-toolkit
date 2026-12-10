@@ -91,8 +91,13 @@ Settled with the owner in step 7(a):
   where a press never draws.
 - One exception, asked for by the owner in the UI polish review: with the **text tool**, a
   *click* inside a rectangle or an ellipse starts text there (`typesInside`). The press
-  still selects the shape, so a *drag* moves it: Konva's `dragstart`, bubbling to the Stage,
-  cancels the click. The text is an annotation of its own; it doesn't move with the shape.
+  still selects the shape, so a *drag* moves it: Konva's `dragstart`, bubbling to the Stage
+  (`onMoveStart`), drops the click and selects what moves. A click there that ends a text
+  edit leaves the new text selected, as on empty canvas. The text is an annotation of its
+  own; it doesn't move with the shape. A click on the shape's outline types too.
+- Konva hits a rectangle or an ellipse anywhere inside it, so text boxed after it was typed
+  is covered. `textUnder` looks through those shapes: double-clicking such text, with any
+  tool, edits it, and a click with the text tool selects it instead of starting more over it.
 - Cursor (`cursorFor`): move over an annotation and while one is dragged, a text I-beam
   where a click with the text tool would start typing (inside those shapes too), a crosshair where another drawing tool would draw and throughout a
   drawing, and the default arrow otherwise.

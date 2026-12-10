@@ -101,6 +101,22 @@ test.describe('annotating the comparison', () => {
     expect(state.annotations[0]).toEqual(drawn)
   })
 
+  test('edits text that a box was drawn around, instead of adding more over it', async ({ compare }) => {
+    await compare.selectTool('Text')
+    await compare.clickCanvas({ x: 200, y: 200 })
+    await compare.typeText('Wrong total')
+    await compare.finishText()
+    await compare.selectTool('Rectangle')
+    await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })
+    await expect.poll(async () => (await compare.state()).annotations.map((a) => a.kind)).toEqual(['text', 'rect'])
+    const [text] = shapes(await compare.state(), 'text')
+    await compare.selectTool('Text')
+
+    await compare.doubleClickCanvas({ x: text.x + text.fontSize, y: text.y + text.fontSize / 2 })
+
+    await expect(compare.textEditor).toHaveValue('Wrong total')
+  })
+
   test('drags a shape with the text tool without starting text in it', async ({ compare }) => {
     await compare.selectTool('Ellipse')
     await compare.drag({ x: 100, y: 120 }, { x: 500, y: 360 })

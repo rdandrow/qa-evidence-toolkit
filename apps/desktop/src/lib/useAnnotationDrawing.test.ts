@@ -22,6 +22,7 @@ const press = (x: number, y: number, hitId: string | null = null, extra = {}) =>
   hitId,
   onHandle: false,
   button: 0,
+  idsUnder: () => (hitId ? [hitId] : []),
   ...extra,
 })
 
@@ -204,6 +205,8 @@ describe('useAnnotationDrawing', () => {
     it.each([
       ['the pointer is cancelled', () => fireEvent.pointerCancel(window)],
       ['the window loses focus', () => fireEvent.blur(window)],
+      // On macOS a Ctrl+click is a primary press, and the menu can swallow its release.
+      ['a context menu opens', () => fireEvent.contextMenu(window)],
     ])('drops the gesture when %s', (_, interrupt) => {
       const { result } = setup('rect')
 
@@ -319,10 +322,22 @@ describe('useAnnotationDrawing', () => {
       const { result } = setup('text')
 
       act(() => result.current.onPointerDown(press(5, 5, 'r1')))
-      act(() => result.current.cancel()) // what the canvas calls when Konva starts a drag
+      act(() => result.current.onMoveStart('r1'))
       act(() => result.current.onPointerUp())
 
       expect(selectedId()).toBe('r1')
+      expect(editing()).toBeNull()
+    })
+
+    it('selects the text a shape was drawn around, instead of starting more text over it', () => {
+      const note = createText('t1', { x: 2, y: 2 }, 'Note', DEFAULT_STYLE)
+      useAnnotationsStore.setState({ annotations: [note, rect] })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1', { idsUnder: () => ['t1', 'r1'] })))
+      act(() => result.current.onPointerUp())
+
+      expect(selectedId()).toBe('t1')
       expect(editing()).toBeNull()
     })
 
@@ -335,6 +350,60 @@ describe('useAnnotationDrawing', () => {
 
       expect(selectedId()).toBe('m1')
       expect(editing()).toBeNull()
+    })
+  })
+
+  describe('what is being dragged', () => {
+    it('is a drawing from the first move to the release', () => {
+      const { result } = setup('rect')
+      act(() => result.current.onPointerDown(press(50, 50)))
+      expect(result.current.dragging).toBeNull()
+
+      act(() => result.current.onPointerMove({ x: 90, y: 90 }))
+      expect(result.current.dragging).toBe('drawing')
+
+      act(() => result.current.onPointerUp())
+      expect(result.current.dragging).toBeNull()
+    })
+
+    it('is an annotation from when Konva starts moving it until it stops', () => {
+      const { result } = setup('select')
+      act(() => result.current.onMoveStart('r1'))
+      expect(result.current.dragging).toBe('moving')
+
+      act(() => result.current.onMoveEnd())
+      expect(result.current.dragging).toBeNull()
+    })
+
+    it("keeps the selection when the resize handles' own drag is reported, which names no annotation", () => {
+      useAnnotationsStore.setState({ selectedId: 'r1' })
+      const { result } = setup('select')
+
+      act(() => result.current.onMoveStart(null))
+
+      expect(selectedId()).toBe('r1')
+    })
+  })
+
+  describe('a double-click', () => {
+    const note = createText('t1', { x: 2, y: 2 }, 'Note', DEFAULT_STYLE)
+
+    it.each<Tool>(['select', 'text', 'rect'])('edits text, even inside a shape drawn around it (%s tool)', (tool) => {
+      useAnnotationsStore.setState({ annotations: [note, rect] })
+      const { result } = setup(tool)
+
+      act(() => result.current.onDoubleClick(['r1', 't1']))
+
+      expect(useTextEditorStore.getState()).toMatchObject({ editing: { id: 't1' }, draft: 'Note' })
+      expect(selectedId()).toBe('t1')
+    })
+
+    it('does nothing where there is no text', () => {
+      const { result } = setup('select')
+
+      act(() => result.current.onDoubleClick(['r1']))
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
     })
   })
 
@@ -356,13 +425,49 @@ describe('useAnnotationDrawing', () => {
       },
     )
 
-    it('commits the text and selects a pressed annotation, which Konva then drags', () => {
+    it('ends there on a click inside a shape, keeping the new text selected', () => {
       useTextEditorStore.getState().startNew({ x: 1, y: 1 })
       useTextEditorStore.getState().setDraft('Hi')
       const { result } = setup('text')
 
       act(() => result.current.onPointerDown(press(5, 5, 'r1')))
-      // A click away that landed in a shape: it doesn't start another text there.
+      act(() => result.current.onPointerUp())
+
+      expect(useTextEditorStore.getState().editing).toBeNull()
+      expect(annotations()).toEqual([rect, expect.objectContaining({ text: 'Hi' })])
+      // Not the shape: a Delete or a color picked next is meant for the text.
+      expect(selectedId()).toBe(annotations()[1].id)
+    })
+
+    it('selects that shape if the press turns into a drag', () => {
+      useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+      useTextEditorStore.getState().setDraft('Hi')
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.onMoveStart('r1'))
+      act(() => result.current.onPointerUp())
+
+      expect(selectedId()).toBe('r1')
+    })
+
+    it('moves a new, still-empty editor to a click inside a shape', () => {
+      useTextEditorStore.getState().startNew({ x: 4, y: 4 })
+      const { result } = setup('text')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
+      act(() => result.current.onPointerUp())
+
+      expect(useTextEditorStore.getState().editing).toEqual({ id: null, at: { x: 5, y: 5 } })
+      expect(selectedId()).toBeNull()
+    })
+
+    it('commits the text and selects a pressed annotation, which Konva then drags', () => {
+      useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+      useTextEditorStore.getState().setDraft('Hi')
+      const { result } = setup('select')
+
+      act(() => result.current.onPointerDown(press(5, 5, 'r1')))
       act(() => result.current.onPointerUp())
 
       expect(useTextEditorStore.getState().editing).toBeNull()

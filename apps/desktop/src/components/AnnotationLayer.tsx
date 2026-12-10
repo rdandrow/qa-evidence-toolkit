@@ -80,11 +80,6 @@ function onDragEnd(a: Annotation, event: KonvaEventObject<DragEvent>) {
   useAnnotationsStore.getState().moveTo(a.id, event.target.x(), event.target.y())
 }
 
-/** Double-clicking text, with any tool, edits it in place (as in Preview); other kinds are ignored. */
-function onDblClick(a: Annotation) {
-  useTextEditorStore.getState().startEdit(a.id)
-}
-
 function onTransformEnd(a: Annotation, event: KonvaEventObject<Event>) {
   const node = event.target
   const transform = { x: node.x(), y: node.y(), scaleX: node.scaleX(), scaleY: node.scaleY() }
@@ -123,8 +118,6 @@ export function AnnotationLayer({ draft }: { draft: Annotation | null }) {
           y={a.y}
           draggable
           visible={a.id !== editingId}
-          onDblClick={() => onDblClick(a)}
-          onDblTap={() => onDblClick(a)}
           onDragEnd={(event) => onDragEnd(a, event)}
           onTransformEnd={(event) => onTransformEnd(a, event)}
         >

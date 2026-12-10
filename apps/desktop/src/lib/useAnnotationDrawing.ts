@@ -4,7 +4,9 @@ import {
   extendGesture,
   finishGesture,
   previewGesture,
+  kindOf,
   startGesture,
+  textUnder,
   typesInside,
   type Gesture,
 } from './annotationTools'
@@ -21,6 +23,8 @@ export interface CanvasPress {
   at: Point
   /** The annotation under the pointer, if any. */
   hitId: string | null
+  /** Finds every annotation under the pointer, covered ones too. Slow, so called only when needed. */
+  idsUnder: () => string[]
   /** True when the press is on a resize handle (Konva's Transformer). */
   onHandle: boolean
   /** The mouse button (`PointerEvent.button`): 0 is the primary button. */
@@ -42,33 +46,38 @@ export interface CanvasPress {
  *   the press point. While it's open, a press commits the text first: on an annotation it
  *   then selects it; on empty canvas it ends there, unless nothing was typed yet.
  * - The text tool also types inside a rectangle or an ellipse: a click there opens the editor
- *   as on empty canvas. The press still selects the shape, so a drag moves it: the canvas
- *   calls `cancel` when Konva starts one.
+ *   as on empty canvas, unless it's on text the shape was drawn around, which it selects. A
+ *   drag still moves the shape: Konva starting one (`onMoveStart`) drops the click.
+ * - Double-clicking text, with any tool, edits it in place (as in Preview).
  * - Only primary-button presses count.
  */
 export function useAnnotationDrawing(newId: () => string = randomId) {
   // A ref, not state: a move and a release can arrive before React re-renders.
   const gesture = useRef<Gesture | null>(null)
   const [draft, setDraft] = useState<Annotation | null>(null)
+  const [moving, setMoving] = useState(false)
 
-  const onPointerDown = useCallback(({ at, hitId, onHandle, button }: CanvasPress) => {
+  const onPointerDown = useCallback(({ at, hitId, idsUnder, onHandle, button }: CanvasPress) => {
     if (button !== 0 || onHandle) return
     const { select, annotations } = useAnnotationsStore.getState()
     const { tool } = useAnnotationToolStore.getState()
-    // While text is being edited, a press commits it. A press on empty canvas then does
-    // nothing more (it was a click away), unless the editor was new and still empty: then
+    const inShape = typesInside(tool, kindOf(hitId, annotations))
+    // Text the shape was drawn around is pressed through it, so it can be edited.
+    const boxedText = inShape ? textUnder(idsUnder(), annotations) : null
+    // Where the press would start typing or drawing, if no text is being edited.
+    const open = !hitId || (inShape && !boxedText)
+    // While text is being edited, a press commits it. A press that would start something then
+    // does nothing more (it was a click away), unless the editor was new and still empty: then
     // the press acts as usual, so a second click (or a double-click) places it anew.
     const textEditor = useTextEditorStore.getState()
-    let typed = false
     if (textEditor.editing) {
-      typed = textEditor.editing.id !== null || textEditor.draft.trim() !== ''
+      const typed = textEditor.editing.id !== null || textEditor.draft.trim() !== ''
       textEditor.commit()
-      if (typed && !hitId) return
+      if (typed && open) return
     }
-    select(hitId)
+    select(boxedText ?? hitId)
     // A press alone draws nothing visible; the draft appears on the first move.
-    const hitKind = annotations.find((a) => a.id === hitId)?.kind ?? null
-    if (!hitId || (!typed && typesInside(tool, hitKind))) gesture.current = startGesture(tool, at)
+    if (open) gesture.current = startGesture(tool, at)
   }, [])
 
   const onPointerMove = useCallback((at: Point) => {
@@ -106,22 +115,50 @@ export function useAnnotationDrawing(newId: () => string = randomId) {
     setDraft(null)
   }, [])
 
+  /**
+   * Konva started moving the annotation `id`: the press was a drag, not a click. Null for the
+   * resize handles, which report a drag of their own when they follow their shape.
+   */
+  const onMoveStart = useCallback(
+    (id: string | null) => {
+      cancel()
+      setMoving(true)
+      // A press that ended a text edit selected the text, not the shape under the pointer.
+      if (id) useAnnotationsStore.getState().select(id)
+    },
+    [cancel],
+  )
+
+  const onMoveEnd = useCallback(() => setMoving(false), [])
+
+  /** A double-click, with the ids of every annotation under the pointer. */
+  const onDoubleClick = useCallback((ids: string[]) => {
+    const text = textUnder(ids, useAnnotationsStore.getState().annotations)
+    if (text) useTextEditorStore.getState().startEdit(text)
+  }, [])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') cancel()
     }
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('keydown', onKeyDown)
-    // No pointerup follows a cancelled pointer or a switch to another app.
+    // No pointerup follows a cancelled pointer or a switch to another app, and a context menu
+    // (on macOS, Ctrl+click is a primary press) can swallow it.
     window.addEventListener('pointercancel', cancel)
     window.addEventListener('blur', cancel)
+    window.addEventListener('contextmenu', cancel)
     return () => {
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('pointercancel', cancel)
       window.removeEventListener('blur', cancel)
+      window.removeEventListener('contextmenu', cancel)
     }
   }, [onPointerUp, cancel])
 
-  return { draft, onPointerDown, onPointerMove, onPointerUp, cancel }
+  /** The drag in progress, for the cursor. */
+  const dragging: 'drawing' | 'moving' | null = moving ? 'moving' : draft ? 'drawing' : null
+
+  return { draft, dragging, onPointerDown, onPointerMove, onPointerUp, cancel, onMoveStart, onMoveEnd, onDoubleClick }
 }

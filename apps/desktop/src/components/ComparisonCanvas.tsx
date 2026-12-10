@@ -5,7 +5,7 @@ import { displayScale, labelMetrics } from '../lib/layout'
 import { dropOnSlot } from '../lib/slotDrop'
 import { emptySlotAt, EMPTY_SLOT_PROMPT, everyImageDecoded, layoutSlots } from '../lib/slots'
 import { CANVAS_BACKGROUND } from '../lib/canvasExport'
-import { ANNOTATION_NAME, clampPoint, cursorFor } from '../lib/annotationTools'
+import { ANNOTATION_NAME, clampPoint, cursorFor, kindOf } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
 import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
 import { useAvailableSize } from '../lib/useAvailableSize'
@@ -43,7 +43,6 @@ export function ComparisonCanvas() {
   const drawing = useAnnotationDrawing()
   const tool = useAnnotationToolStore((state) => state.tool)
   const [over, setOver] = useState<AnnotationKind | null>(null)
-  const [moving, setMoving] = useState(false)
   const stageRef = useRef<Konva.Stage>(null)
   const [measureRef, available] = useAvailableSize()
   const setViewScale = useCanvasViewStore((state) => state.setScale)
@@ -93,8 +92,15 @@ export function ComparisonCanvas() {
 
   // Konva events -> canvas points. The relative position undoes the display scale, so
   // annotations are stored in native canvas coordinates.
-  const hitId = (event: KonvaEventObject<PointerEvent>) =>
-    event.target.findAncestor(`.${ANNOTATION_NAME}`, true)?.id() ?? null
+  const annotationId = (node: Konva.Node) => node.findAncestor(`.${ANNOTATION_NAME}`, true)?.id() ?? null
+  const hitId = (event: KonvaEventObject<unknown>) => annotationId(event.target)
+
+  function idsUnderPointer(): string[] {
+    const stage = stageRef.current
+    const at = stage?.getPointerPosition()
+    if (!stage || !at) return []
+    return stage.getAllIntersections(at).flatMap((node) => annotationId(node) ?? [])
+  }
 
   function onPointerDown(event: KonvaEventObject<PointerEvent>) {
     const at = event.target.getStage()?.getRelativePointerPosition()
@@ -102,6 +108,7 @@ export function ComparisonCanvas() {
     drawing.onPointerDown({
       at,
       hitId: hitId(event),
+      idsUnder: idsUnderPointer,
       onHandle: Boolean(event.target.findAncestor('Transformer')),
       button: event.evt.button,
     })
@@ -124,15 +131,7 @@ export function ComparisonCanvas() {
 
   // Over the canvas, moves only update the hover cursor; drawing moves come from the window.
   function onPointerMove(event: KonvaEventObject<PointerEvent>) {
-    const id = hitId(event)
-    setOver(useAnnotationsStore.getState().annotations.find((a) => a.id === id)?.kind ?? null)
-  }
-
-  // Konva starts moving a pressed annotation once the pointer has travelled a few pixels. The
-  // press was a drag then, not a click, so the text tool mustn't start typing on release.
-  function onDragStart() {
-    drawing.cancel()
-    setMoving(true)
+    setOver(kindOf(hitId(event), useAnnotationsStore.getState().annotations))
   }
 
   // Whole pixels: a fractional canvas size makes the browser resample (and blur) it.
@@ -154,11 +153,13 @@ export function ComparisonCanvas() {
           scaleX={scale}
           scaleY={scale}
           className="shadow-sm outline outline-1 outline-line"
-          style={{ cursor: cursorFor(tool, over, moving ? 'moving' : drawing.draft && 'drawing') }}
+          style={{ cursor: cursorFor(tool, over, drawing.dragging) }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onDragStart={onDragStart}
-          onDragEnd={() => setMoving(false)}
+          onDragStart={(event) => drawing.onMoveStart(hitId(event))}
+          onDragEnd={drawing.onMoveEnd}
+          onDblClick={() => drawing.onDoubleClick(idsUnderPointer())}
+          onDblTap={() => drawing.onDoubleClick(idsUnderPointer())}
         >
           <Layer>
             <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={CANVAS_BACKGROUND} />
