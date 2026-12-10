@@ -34,17 +34,18 @@ export class DesktopShell {
    * someone types a file name.
    */
   async openSaveDialog(save: () => Promise<void>) {
-    const opened = this.app.evaluate(
-      ({ dialog }) =>
-        new Promise<void>((resolve) => {
-          dialog.showSaveDialog = () => {
-            resolve()
-            return new Promise(() => {})
-          }
-        }),
-    )
+    // In place before `save` runs, or the real dialog would open.
+    await this.app.evaluate(({ dialog }) => {
+      const opened = new Promise<void>((resolve) => {
+        dialog.showSaveDialog = () => {
+          resolve()
+          return new Promise(() => {})
+        }
+      })
+      Object.assign(globalThis, { saveDialogOpened: opened })
+    })
     await save()
-    await opened
+    await this.app.evaluate(() => (globalThis as { saveDialogOpened?: Promise<void> }).saveDialogOpened)
   }
 
   async chooseMenuItem(id: MenuCommand) {

@@ -80,7 +80,10 @@ describe('saving an image', () => {
     dialogs.save.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
 
     const first = files.saveImage('a.png', png)
-    await expect(files.saveImage('b.png', png)).resolves.toEqual({ status: 'cancelled' })
+    await expect(files.saveImage('b.png', png)).resolves.toEqual({
+      status: 'failed',
+      reason: 'Another dialog is open',
+    })
     await expect(files.openImages(4)).resolves.toEqual({ files: [], leftOut: 0 })
     expect(files.isAsking()).toBe(true)
     finish(null)

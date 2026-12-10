@@ -68,6 +68,8 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
       if (typeof name !== 'string' || path.basename(name) !== name || !isPng(png)) {
         throw new Error('Not an image to save')
       }
+      // Said and not passed off as a cancel: this export is lost, and its dialog was never seen.
+      if (asking) return { status: 'failed', reason: 'Another dialog is open' }
       const file = await ask(() => dialogs.save(path.join(saveFolder, name)), null)
       if (file === null) return { status: 'cancelled' }
       try {

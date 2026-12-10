@@ -19,6 +19,7 @@ function setup(enabled = true, paused = false) {
 describe('useAnnotationKeyboard', () => {
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     document.body.innerHTML = ''
   })
 
@@ -281,7 +282,6 @@ describe('useAnnotationKeyboard', () => {
     fireEvent.keyDown(window, key)
 
     expect(all[handler]).toHaveBeenCalledTimes(1)
-    vi.restoreAllMocks()
   })
 
   it('leaves the keys the desktop app has in its menu to the menu, and keeps the rest', () => {

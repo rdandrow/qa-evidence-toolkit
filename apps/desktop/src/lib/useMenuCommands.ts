@@ -11,8 +11,6 @@ export interface MenuCommandHandlers {
   onShortcuts: () => void
   /** False while there's no canvas to act on. */
   hasImage: boolean
-  /** True while something over the canvas has the keyboard (the shortcuts panel), as in `useAnnotationKeyboard`. */
-  paused?: boolean
 }
 
 /**
@@ -32,7 +30,7 @@ export function useMenuCommands(handlers: MenuCommandHandlers) {
   useEffect(
     () =>
       desktopApp()?.onCommand((command) => {
-        const { onOpen, onExport, onCopy, onUndo, onRedo, onShortcuts, hasImage, paused } = latest.current
+        const { onOpen, onExport, onCopy, onUndo, onRedo, onShortcuts, hasImage } = latest.current
         if (command === 'open') return onOpen()
         if (command === 'shortcuts') return onShortcuts()
         // Undo is one menu item for two histories: a text field has its own. (execCommand is
@@ -41,7 +39,7 @@ export function useMenuCommands(handlers: MenuCommandHandlers) {
           document.execCommand(command)
           return
         }
-        if (!hasImage || paused) return
+        if (!hasImage) return
         ;({ export: onExport, copy: onCopy, undo: onUndo, redo: onRedo })[command]()
       }),
     [],

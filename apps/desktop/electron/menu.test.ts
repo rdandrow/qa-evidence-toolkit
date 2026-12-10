@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { MenuItemConstructorOptions } from 'electron'
-import { describe, expect, it, vi } from 'vitest'
-import { menuTemplate, routeCommand } from './menu'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { menuTemplate, routeCommand, withoutRepeats } from './menu'
 import type { MenuCommand } from '../src/lib/desktopApp'
 
 const items = (template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
@@ -10,10 +10,10 @@ const items = (template: MenuItemConstructorOptions[]): MenuItemConstructorOptio
 function setup(development = false) {
   const send = vi.fn<(command: MenuCommand) => void>()
   const all = items(menuTemplate({ send, development }))
-  const choose = (id: string) => {
-    const click = all.find((item) => item.id === id)?.click as (() => void) | undefined
+  const choose = (id: string, byKey = false) => {
+    const click = all.find((item) => item.id === id)?.click as ((...args: unknown[]) => void) | undefined
     if (!click) throw new Error(`No menu item ${id}`)
-    click()
+    click({}, undefined, { triggeredByAccelerator: byKey })
   }
   return { send, all, choose }
 }
@@ -89,4 +89,55 @@ describe('routeCommand', () => {
     expect(to.toPage).not.toHaveBeenCalled()
     expect(to.toNative).not.toHaveBeenCalled()
   })
+})
+
+describe('withoutRepeats', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('acts once while a key is held, and again on the next press', () => {
+    const act = vi.fn<() => void>()
+    const press = withoutRepeats(act)
+
+    press(true)
+    for (let i = 0; i < 40; i++) {
+      vi.advanceTimersByTime(90)
+      press(true)
+    }
+    expect(act).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(700)
+    press(true)
+    expect(act).toHaveBeenCalledTimes(2)
+  })
+
+  it('never ignores the mouse', () => {
+    const act = vi.fn<() => void>()
+    const press = withoutRepeats(act)
+    press(true)
+    press(false)
+    press(false)
+    expect(act).toHaveBeenCalledTimes(3)
+  })
+
+  it('counts a key pressed right after the mouse', () => {
+    const act = vi.fn<() => void>()
+    const press = withoutRepeats(act)
+    press(false)
+    press(true)
+    expect(act).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([['export', 1], ['copy', 1], ['undo', 3], ['redo', 3]] as const)(
+    'holding the key for %s tells the page %i time(s) for three repeats',
+    (command, times) => {
+      const { send, choose } = setup()
+      for (let i = 0; i < 3; i++) choose(command, true)
+      expect(send).toHaveBeenCalledTimes(times)
+    },
+  )
 })

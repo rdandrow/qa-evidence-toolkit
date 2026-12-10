@@ -1,5 +1,5 @@
 import Konva from 'konva'
-import { useState } from 'react'
+import { useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
@@ -43,12 +43,12 @@ function redo() {
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** Says in the header what an export or a copy did: nothing, when `done` gives null. */
-function report<T>(output: Promise<T>, done: (result: T) => string | null, failed: string): Promise<void> {
+function report<T>(output: Promise<T>, done: (result: T) => string | null, failed: string) {
   const { show, clear } = useNoticeStore.getState()
   clear()
   // Asked now and not when it's done: the image is already drawn, and markup can change.
   const leftOut = markupLeftOut() ? '. Markup on an empty panel was left out.' : ''
-  return output.then(
+  output.then(
     (result) => {
       const message = done(result)
       if (message !== null) show(`${message}${leftOut}`, 'info')
@@ -80,15 +80,13 @@ function openFromMenu() {
 const showShortcuts = () => useShortcutsHelpStore.getState().setOpen(true)
 
 /**
- * Ignores calls while one is still at work. A key held down in the desktop app's menu repeats,
- * and each export or copy draws the whole comparison.
+ * A canvas command from the menu bar, which can be reached while the shortcuts panel covers part
+ * of the canvas: the panel closes first, as it does for a press in the page.
  */
-function oneAtATime(work: () => Promise<void>): () => void {
-  let busy = false
+function fromMenu(act: () => void): () => void {
   return () => {
-    if (busy) return
-    busy = true
-    void work().finally(() => (busy = false))
+    useShortcutsHelpStore.getState().setOpen(false)
+    act()
   }
 }
 
@@ -98,14 +96,14 @@ export function ComparisonView() {
   const setMode = useLayoutModeStore((state) => state.setMode)
   const helpOpen = useShortcutsHelpStore((state) => state.open)
 
-  // Made once, so the keyboard listener isn't re-added on every render.
+  // Stable, so the keyboard listener isn't re-added on every render.
   // Each clears the last message first, so the same result twice is announced twice.
-  const [exportImage] = useState(() =>
-    oneAtATime(() => report(saveComparison(), (name) => name && `Saved ${name}`, "Couldn't export")),
-  )
-  const [copyImage] = useState(() =>
-    oneAtATime(() => report(copyComparison(), () => 'Copied the image', "Couldn't copy the image")),
-  )
+  const exportImage = useCallback(() => {
+    report(saveComparison(), (name) => name && `Saved ${name}`, "Couldn't export")
+  }, [])
+  const copyImage = useCallback(() => {
+    report(copyComparison(), () => 'Copied the image', "Couldn't copy the image")
+  }, [])
 
   useAnnotationKeyboard({
     onDelete: deleteSelected,
@@ -120,13 +118,12 @@ export function ComparisonView() {
 
   useMenuCommands({
     onOpen: openFromMenu,
-    onExport: exportImage,
-    onCopy: copyImage,
-    onUndo: undo,
-    onRedo: redo,
+    onExport: fromMenu(exportImage),
+    onCopy: fromMenu(copyImage),
+    onUndo: fromMenu(undo),
+    onRedo: fromMenu(redo),
     onShortcuts: showShortcuts,
     hasImage,
-    paused: helpOpen,
   })
 
   if (!hasImage) return <EmptyState />

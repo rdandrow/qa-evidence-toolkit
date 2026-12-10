@@ -74,30 +74,29 @@ describe('ComparisonView', () => {
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Couldn't open the images: too much"))
     })
 
-    it.each(['export', 'copy'] as const)('does one %s at a time, though a held key repeats', async (command) => {
+    it('copies again when asked again, though the first copy is still at work', () => {
       const app = fakeDesktopApp()
-      let finish = () => {}
-      const work = new Promise<void>((resolve) => (finish = resolve))
-      exportMocks.saveComparison.mockReturnValue(work.then(() => 'a.png'))
-      exportMocks.copyComparison.mockReturnValue(work)
-      const mock = command === 'export' ? exportMocks.saveComparison : exportMocks.copyComparison
+      exportMocks.copyComparison.mockReturnValue(new Promise(() => {}))
       showCanvas()
-
-      act(() => [1, 2, 3].forEach(() => app.choose(command)))
-      expect(mock).toHaveBeenCalledTimes(1)
-
-      finish()
-      await waitFor(() => expect(useNoticeStore.getState().notice).not.toBeNull())
-      act(() => app.choose(command))
-      expect(mock).toHaveBeenCalledTimes(2)
+      act(() => app.choose('copy'))
+      act(() => app.choose('copy'))
+      expect(exportMocks.copyComparison).toHaveBeenCalledTimes(2)
     })
 
-    it('leaves the canvas alone while the shortcuts panel is open', () => {
+    it.each(['export', 'copy', 'undo', 'redo'] as const)('closes the shortcuts panel to %s, so what happens shows', (command) => {
       const app = fakeDesktopApp()
+      exportMocks.saveComparison.mockResolvedValue(null)
+      exportMocks.copyComparison.mockReturnValue(new Promise(() => {}))
+      const history = { undo: vi.spyOn(useAnnotationHistoryStore.getState(), 'undo'), redo: vi.spyOn(useAnnotationHistoryStore.getState(), 'redo') }
       showCanvas()
       act(() => useShortcutsHelpStore.setState({ open: true }))
-      app.choose('export')
-      expect(exportMocks.saveComparison).not.toHaveBeenCalled()
+
+      act(() => app.choose(command))
+
+      expect(useShortcutsHelpStore.getState().open).toBe(false)
+      const done = { export: exportMocks.saveComparison, copy: exportMocks.copyComparison, ...history }[command]
+      expect(done).toHaveBeenCalledTimes(1)
+      vi.restoreAllMocks()
     })
 
     it('exports, and opens the shortcuts, from the menu', async () => {
