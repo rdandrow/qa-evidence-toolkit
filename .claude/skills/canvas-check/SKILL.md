@@ -40,7 +40,7 @@ async (page) => {
 }
 ```
 
-At 1440x900 that gives left 24, top ≈ 440, scale ≈ 0.772. A canvas point (x, y) is on
+At 1440x900 that gives left 24, top ≈ 230, scale ≈ 0.772. A canvas point (x, y) is on
 screen at (left + x * scale, top + y * scale).
 
 **If a locator times out, take a `browser_snapshot` before anything else.** The session

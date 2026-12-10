@@ -11,6 +11,13 @@ A suite of QA tools built around one workflow: **capture, document, diagnose**.
 | **Triage**: find flaky tests and cluster CI failures | Planned | `packages/triage` |
 | **Core**: the shared evidence model (`Finding`) the modules exchange | In progress | `packages/core` |
 
+## Known limits (Compare)
+
+- The canvas can't be drawn on from the keyboard. Everything around it can be used that way.
+- Nothing looks inside a screenshot: check for secrets before you share an export.
+- An exported image can be at most 65,535 pixels on a side and about 268 million in all, the
+  most a browser canvas holds. Very tall full-page captures can pass that in Fit or Stretch.
+
 ## Development
 
 Requires Node.js (version in `.nvmrc`) and npm (npm workspaces).

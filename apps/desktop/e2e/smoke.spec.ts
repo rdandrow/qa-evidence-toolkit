@@ -3,7 +3,7 @@ import { expect, test } from './fixtures'
 
 test.describe('opening Compare', () => {
   test('starts with two empty slots and no canvas', async ({ compare, page }) => {
-    await expect(page).toHaveTitle('Splitshot')
+    await expect(page).toHaveTitle('Compare - QA Evidence Toolkit')
     await expect(compare.slot('Expected')).toBeVisible()
     await expect(compare.slot('Actual')).toBeVisible()
     // Slots are found by test id; this is the check that each also has its accessible name.

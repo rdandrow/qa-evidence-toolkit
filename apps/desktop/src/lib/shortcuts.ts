@@ -61,6 +61,14 @@ export function shortcutGroups(apple: boolean): ShortcutGroup[] {
   ]
 }
 
+/** A listed action with its first shortcut, for the tooltip of the control that does the same. */
+export function withShortcut(action: string, apple: boolean): string {
+  const key = shortcutGroups(apple)
+    .flatMap((group) => group.shortcuts)
+    .find((shortcut) => shortcut.action === action)?.keys[0]
+  return key ? `${action} (${key})` : action
+}
+
 /** The reminder shown under the text editor while typing. */
 export function textEditingHint(apple: boolean): string {
   return `${returnKey(apple)} to finish · ${shiftReturn(apple)} for a new line`

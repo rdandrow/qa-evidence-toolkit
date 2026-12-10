@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type FocusEvent } from 'react'
+import { Button } from './Button'
 import { runningOnApple, shortcutGroups } from '../lib/shortcuts'
 import { isTyping } from '../lib/useAnnotationKeyboard'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
@@ -71,17 +72,17 @@ export function ShortcutsHelp() {
 
   return (
     <div ref={root} className="relative" onBlur={onBlur}>
-      <button
-        type="button"
+      <Button
+        variant="quiet"
+        icon
         aria-label="Keyboard shortcuts"
         title="Keyboard shortcuts (?)"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen(!open)}
-        className="h-7 w-7 rounded-full border border-neutral-300 text-sm aria-expanded:border-neutral-900 aria-expanded:bg-neutral-900 aria-expanded:text-white"
       >
         ?
-      </button>
+      </Button>
       {open && (
         <div
           ref={panel}
@@ -89,25 +90,25 @@ export function ShortcutsHelp() {
           tabIndex={-1}
           role="dialog"
           aria-labelledby={titleId}
-          className="absolute top-full right-0 z-10 mt-2 w-72 rounded-lg border border-neutral-200 bg-white p-3 text-left text-sm shadow-lg"
+          className="absolute top-full right-0 z-10 mt-2 max-h-[calc(100vh-4rem)] w-80 overflow-auto rounded-card border border-line bg-raised p-4 text-left text-ui shadow-lg"
         >
-          <h2 id={titleId} className="mb-2 font-semibold text-neutral-900">
+          <h2 id={titleId} className="mb-3 text-sm font-semibold">
             Keyboard shortcuts
           </h2>
           {shortcutGroups(runningOnApple()).map((group) => (
-            <section key={group.title} className="mt-2 first-of-type:mt-0">
-              <h3 className="mb-1 text-xs font-medium tracking-wide text-neutral-500 uppercase">
+            <section key={group.title} className="mt-3 first-of-type:mt-0">
+              <h3 className="mb-1 text-note font-medium text-ink-muted">
                 {group.title}
               </h3>
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                 {group.shortcuts.map((shortcut) => (
                   <div key={shortcut.action} className="contents">
-                    <dt className="text-neutral-700">{shortcut.action}</dt>
+                    <dt>{shortcut.action}</dt>
                     <dd className="flex justify-end gap-1">
                       {shortcut.keys.map((key) => (
                         <kbd
                           key={key}
-                          className="rounded border border-neutral-300 bg-neutral-50 px-1.5 font-sans text-xs text-neutral-800"
+                          className="rounded border border-line bg-surface px-1.5 font-sans text-note"
                         >
                           {key}
                         </kbd>

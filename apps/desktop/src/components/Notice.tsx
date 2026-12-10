@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { Button } from './Button'
+import { CloseIcon } from './icons'
 import { NOTICE_MS, useNoticeStore } from '../store/notice'
 
 /**
@@ -16,14 +18,18 @@ export function Notice() {
   }, [notice, clear])
 
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-center gap-1 text-sm">
-      <p role="status" title={notice?.message} className={`truncate ${notice?.tone === 'error' ? 'text-red-700' : 'text-neutral-700'}`}>
+    <div className="flex min-w-0 flex-1 items-center justify-center gap-1 text-ui">
+      <p
+        role="status"
+        title={notice?.message}
+        className={`truncate ${notice?.tone === 'error' ? 'font-medium text-danger' : 'text-ink-muted'}`}
+      >
         {notice?.message}
       </p>
       {notice?.tone === 'error' && (
-        <button type="button" aria-label="Dismiss message" onClick={clear} className="px-1">
-          ✕
-        </button>
+        <Button variant="quiet" icon aria-label="Dismiss message" onClick={clear}>
+          <CloseIcon />
+        </Button>
       )}
     </div>
   )

@@ -5,6 +5,8 @@ import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
 import { ComparisonCanvas } from './ComparisonCanvas'
 import { AnnotationToolbar } from './AnnotationToolbar'
+import { EmptyState } from './EmptyState'
+import { Select } from './Select'
 import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
@@ -79,28 +81,26 @@ export function ComparisonView() {
     paused: helpOpen,
   })
 
-  if (!hasImage) return null
+  if (!hasImage) return <EmptyState />
 
   return (
-    <section className="flex w-full flex-col items-center gap-3">
-      <label className="flex items-center gap-2 text-sm text-neutral-700">
-        Normalization
-        <select
-          value={mode}
-          onChange={(event) => setMode(event.target.value as NormalizationMode)}
-          className="rounded border border-neutral-300 bg-white px-2 py-1 text-sm"
-        >
-          {MODE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+    <section className="flex w-full flex-col">
       <AnnotationToolbar>
+        <label className="flex items-center gap-2">
+          Normalization
+          <Select value={mode} onChange={(event) => setMode(event.target.value as NormalizationMode)}>
+            {MODE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </label>
         <ExportControls onExport={exportImage} onCopy={copyImage} />
       </AnnotationToolbar>
-      <ComparisonCanvas />
+      <div className="px-6 py-4">
+        <ComparisonCanvas />
+      </div>
     </section>
   )
 }

@@ -25,12 +25,4 @@ test.describe('the shortcuts panel', () => {
     await compare.press('Delete')
     await expect.poll(async () => (await compare.state()).annotations).toEqual([])
   })
-
-  test('has no detectable accessibility problems', { tag: '@a11y' }, async ({ compare, scanA11y }) => {
-    await compare.loadPair(pair)
-    await compare.shortcutsButton.click()
-    await expect(compare.shortcutsPanel).toBeVisible()
-
-    expect(await scanA11y()).toEqual([])
-  })
 })

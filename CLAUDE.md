@@ -71,6 +71,9 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
   subscriber unless the returned value is identical, so even `{}` re-renders and would
   record a no-op in undo history. Test it with a `subscribe` spy, not by comparing state
   objects.
+- `src/index.css` — the design tokens, light and dark. Style with their names (`bg-surface`,
+  `text-ink-muted`, `h-control`), never a Tailwind palette color, and use `Button`, `Select`
+  and `icons.tsx` for controls. The canvas isn't themed: it's the exported image.
 - `src/components/` — React components. Keep Konva-rendering components thin (props in,
   primitives out); put any real logic in `src/lib` where it's unit-testable.
 

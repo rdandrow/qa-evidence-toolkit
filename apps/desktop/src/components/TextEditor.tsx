@@ -72,7 +72,7 @@ export function TextEditor({ stage }: { stage: { width: number; height: number }
         }}
         // Grows with its content (field-sizing), with no padding or border, so the text sits
         // exactly where the canvas will draw it.
-        className="absolute m-0 min-w-[1ch] resize-none overflow-hidden border-0 bg-transparent p-0 whitespace-pre outline-1 outline-offset-2 outline-neutral-500 outline-dashed [field-sizing:content]"
+        className="absolute m-0 min-w-[1ch] resize-none overflow-hidden border-0 bg-transparent p-0 whitespace-pre outline-1 outline-offset-2 outline-canvas-outline outline-dashed [field-sizing:content]"
         style={{
           left: placement.left,
           top: placement.top,
@@ -84,7 +84,7 @@ export function TextEditor({ stage }: { stage: { width: number; height: number }
       />
       <div
         id={hintId}
-        className="pointer-events-none absolute rounded bg-neutral-900/80 px-1.5 py-0.5 text-xs whitespace-nowrap text-white"
+        className="pointer-events-none absolute rounded bg-canvas-hint px-1.5 py-0.5 text-note whitespace-nowrap text-white"
         style={{ left: hint.left, top: hint.top }}
       >
         {textEditingHint(runningOnApple())}

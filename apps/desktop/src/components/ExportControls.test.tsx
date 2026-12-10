@@ -20,4 +20,11 @@ describe('ExportControls', () => {
     expect(onExport).toHaveBeenCalledTimes(1)
     expect(onCopy).toHaveBeenCalledTimes(1)
   })
+
+  it('names the shortcuts in the tooltips', () => {
+    render(<ExportControls onExport={vi.fn()} onCopy={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'Export PNG' })).toHaveAttribute('title', 'Export as PNG (Ctrl+S)')
+    expect(screen.getByRole('button', { name: 'Copy image' })).toHaveAttribute('title', 'Copy the image (Ctrl+Shift+C)')
+  })
 })

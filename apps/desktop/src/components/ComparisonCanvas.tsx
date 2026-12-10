@@ -142,7 +142,7 @@ export function ComparisonCanvas() {
           height={stageSize.height}
           scaleX={scale}
           scaleY={scale}
-          className="rounded outline outline-1 outline-neutral-300"
+          className="shadow-sm outline outline-1 outline-line"
           style={{ cursor: cursorFor(tool, overAnnotation, drawing.draft !== null) }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

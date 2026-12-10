@@ -1,6 +1,6 @@
 # QA Evidence Kit: Suite Scoping and Implementation Handoff
 
-**Scoping and handoff** | Suite name: **QA Evidence Toolkit** | Repo: `rdandrow/qa-evidence-toolkit` (public; renamed from `rdandrow/splitshot`) | Platform: macOS first | Audience: coding agents (Claude Code in VS Code or a terminal) and the project owner | Last updated: December 7, 2026
+**Scoping and handoff** | Suite name: **QA Evidence Toolkit** | Repo: `rdandrow/qa-evidence-toolkit` (public; renamed from `rdandrow/splitshot`) | Platform: macOS first | Audience: coding agents (Claude Code in VS Code or a terminal) and the project owner | Last updated: December 10, 2026
 
 ## Start here (for an agent with no prior context)
 
@@ -10,7 +10,7 @@
 2. **Report:** turn the annotated image plus logs and environment details into a clean, redacted, Jira-ready bug report.
 3. **Triage:** read CI test results, find flaky tests, cluster failures by cause, and feed a prefilled bug draft back into Report.
 
-**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, and undo and redo (Phase 1 steps 5 and 6). Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
+**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, undo and redo, labels, export, multi-image and UI polish (Phase 1 up to step 9, the Electron shell, which is next). Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
 
 **Working principles**
 
@@ -71,15 +71,15 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | Where the Electron shell lives | Inside `apps/desktop` (section 6 and that package's README). Section 5.4 and the Compare spec once said a separate package; settle it before step 9 |
 | When the AI layer (section 9) is built | After Phase 4, as its own step. No numbered step builds it today, so v1 ships without it unless the owner schedules one |
 | Secrets visible in screenshots | The redaction engine is text-only. Default: say so in the UI and docs, and leave a redact-box annotation tool for after the MVP |
-| The longest label | 60 characters for now (`LABEL_MAX_LENGTH`), kept on 2026-12-08 until the owner has tested more. The card's field shows about 40 without scrolling, and a label wider than its image is cut with an ellipsis. Revisit in the UI polish pass at the latest: a lower limit (40 was suggested), and whether to show a counter near it |
-| The app's look and feel | Decide before the UI polish pass in section 10: a reference app or two, light only or light and dark, and whether tools get icons. Until then the UI stays plain and functional |
+| The longest label | 60 characters (`LABEL_MAX_LENGTH`). Since the UI polish pass the card counts the characters from 45 on, and cuts a long label with an ellipsis while it isn't being edited (the field shows about 25). Lower the limit if testing shows long labels get in the way |
+| The app's look and feel | Decided 2026-12-10: macOS Preview as the reference, a compact toolbar of icon buttons with tooltips, light and dark following the system, and "QA Evidence Toolkit" with the module's name in the header |
 | Scheduled mutation testing | None: mutations are run by hand in review (`kit-testing:review-tests`). Option: a weekly job over `src/lib`, `src/store` and `packages/core`; check that the tool supports the installed Vitest first |
 | A coverage threshold in CI | None: coverage stays a guide. Option: a floor on `src/lib`, `src/store` and `packages/core` only, where the rule is already "fully unit tested" |
 | How Triage's cluster data fits `Finding` | Decide before step 12: a schema version 2 with an optional source block (signature, representative error, affected tests), or carry it in `notes` and attachments |
 
 ## 5. Current state of the repo
 
-Snapshot of `main` as of December 8, 2026, after Phase 1 step 7 (labels in #27; export, copy and the finding stub together after it), which followed step 8 (Playwright, #26), step 6 (#21) and the pre-step-7 hardening (#25). Check for newer commits before relying on it.
+Snapshot of `main` as of December 10, 2026, after Compare's UI polish and robustness pass, which followed multi-image (#31) and step 7 (#27, #28). Check for newer commits before relying on it.
 
 ### 5.1 What exists
 
@@ -94,6 +94,7 @@ Snapshot of `main` as of December 8, 2026, after Phase 1 step 7 (labels in #27; 
 - **Labels and whole pixels (Phase 1 step 7a):** each image has a label ("Expected" and "Actual" to start), edited in a text field in its slot card and drawn on the canvas in a band above the images, so an export will carry it. The band is there while any label has text, and its size follows the images, not the window. `computeLayout` returns whole canvas pixels everywhere. Annotations move with their images when the band appears or goes, without an undo step.
 - **Export, copy and the finding stub (Phase 1 steps 7b and 7c):** "Export PNG" (⌘S) downloads the comparison as `comparison-YYYY-MM-DD-HHMM.png` and "Copy image" (⇧⌘C) puts it on the clipboard, at the layout's native size, without resize handles or a shape still being drawn, with an open text edit committed first (`lib/canvasExport.ts`, `store/comparisonExport.ts`). The gap and letterbox areas are white, and the canvas draws in the bundled Inter font (`lib/canvasFont.ts`), loaded before the app renders. `buildFindingStub` (`lib/finding.ts`) makes a version-1 `Finding` from the comparison, which Report will call.
 - **Multi-image (Phase 1):** one to four images in a row. "+ Add image" adds "Image 3" and "Image 4", which can be removed again; Expected and Actual always stay. The canvas shows from the first image on, with an empty panel (the size of the first loaded image) for each missing one, and a file dropped on a panel goes to its slot. An export, a copy and the finding stub leave the panels out. `lib/slots.ts` has the slot list and `layoutSlots`, and `computeLayout` takes a list with null for a missing image.
+- **UI polish and robustness (Phase 1):** design tokens in `src/index.css` (light and dark, following the system), with shared `Button`, `Select` and icons; a header with the suite's and module's names and one message line (`store/notice.ts`); slots as compact cards with loading and error states; an empty state. A drop or paste that no slot takes is caught and explained (`useStrayIntake`), the shortcuts panel takes the focus and pauses the canvas shortcuts, and an export past the browser's canvas limits is refused with the modes that fit.
 - **Text tool (Phase 1 step 5c):** click to place text and type it in place (an HTML textarea laid over the Stage, matched to the display scale), double-click text to edit it, Enter to commit, Escape to cancel. The editing session is the `textEditor` store. A hint under the editor names the keys (step 6).
 - **Undo and redo (Phase 1 step 6):** the `annotationHistory` store records every change to the annotation list (selection isn't a step, 100 steps kept), through ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y elsewhere) and toolbar buttons. Layout changes aren't steps: saved steps are re-placed on the new layout. A "?" button (or the ? key) opens a panel listing every canvas shortcut.
 - **End-to-end tests (Phase 1 step 8):** Playwright in `apps/desktop/e2e`, run with `npm run e2e` against a production build served on its own port, and as a second CI job. Specs drive the canvas by coordinates through a page object and read the app through `store/testState.ts`, a plain-data reading of the stores that only the e2e build exposes. They cover what jsdom can't: drawing, moving, resizing, text editing, undo and redo, layout sync, a real clipboard paste, mixed-size and retina samples, and an accessibility scan. The label specs compare pixels within one run (`labelPixels`, after `canvasPainted`), and the export spec compares an exported PNG with a screenshot of the canvas, pixel for pixel, at a window wide enough for scale 1. The rules are in the local `canvas-e2e` skill, and the kit's `review-tests`, with `canvas-e2e`'s **Reviewing** checks, audits spec changes.
@@ -178,9 +179,9 @@ Functional scope carried over from the original Splitshot plan:
   - ✅ (7(b)) Export at exactly the layout's canvas size, not the on-screen size. Scaling the displayed Stage back up isn't enough: its size is floored for display, so the result can be a pixel short (the sample pair gives 1804×559 instead of 1804×560). Export from a Stage at scale 1 or pass the width and height, and assert the PNG's size equals the layout's canvas.
   - ✅ (7(b), Inter, bundled) One font, set explicitly, for everything drawn. Text sets Arial; marker numerals set nothing and get Konva's default, which is also Arial. The risk for pixel checks is the runner: a Linux CI image may not have Arial and will substitute another font, so bundle a font or run those checks where the font is known to exist.
 - **Robustness for v1 (from the audit):**
-  - Decide a size limit for intake, or prove large retina captures work. Images are held as base64 data URLs with no limit, and the data URL is compared as a string on each layout change.
-  - Guard drops outside a slot. The canvas does since multi-image (an empty panel takes the file, the rest ignores it). Nothing handles a file dropped elsewhere on the page, so the browser navigates to it and the work is lost.
-  - Accessibility basics: the shortcuts dialog never takes focus, canvas shortcuts stay live while it's open, and the canvas has no keyboard path. Fix the first two; record the last as a known limit. (Done on 2026-12-07: the drop zone is a named group and no longer a tab stop, and slot errors are announced.)
+  - ✅ Large captures: four 5K captures load, annotate and export at full size in an end-to-end test, so intake has no limit. An export larger than a browser canvas can be (65,535 px a side, 16,384² in all) is refused with a message.
+  - ✅ Drops outside a slot are caught, and so are links; the header says where the file goes.
+  - ✅ Accessibility basics: the shortcuts panel takes the focus and the canvas shortcuts pause while it's open. Known limit: the canvas has no keyboard path.
   - A version on the saved shape (annotations, labels, layout mode, gap) before project save and load, so files can be migrated.
   - Before Electron: `index.html` uses root-absolute URLs and Vite's `base` is unset, which breaks under `file://`. Set a relative `base` or serve from a custom protocol.
 - **Post-MVP:** pixel diff mode with `pixelmatch`, an overlay slider, metadata stamping, project save and load, and a global capture hotkey (macOS requires the user to grant Screen Recording permission on first use, so plan a first-run prompt).
@@ -284,7 +285,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
    - ✅ **5(c) done (#20):** the freehand tool, and the text tool: click to place, edit in place in an HTML textarea matched to the display scale, double-click to re-edit, Enter commits, Shift+Enter adds a line, Escape cancels.
 6. ✅ **Done.** **Undo and redo** on the serializable stores, plus a keyboard-shortcuts panel and a key hint for the text editor (owner-added). *Done when:* any annotation action can be undone and redone in tests.
 
-   **Order changed on 2026-12-07 (audit):** step 8 now comes before step 7, because step 7's "done when" is a Playwright check. The numbers stay as they were so earlier PR titles remain valid. The order from here is 8(a), 8(b), 7(a), 7(b), 7(c), multi-image, UI polish, 9.
+   **Order changed on 2026-12-07 (audit):** step 8 now comes before step 7, because step 7's "done when" is a Playwright check. The numbers stay as they were so earlier PR titles remain valid. The order from there was 8(a), 8(b), 7(a), 7(b), 7(c), multi-image, UI polish, 9.
 
 7. ✅ **Done (#27, and 7(b) and 7(c) together in one PR, owner's choice on 2026-12-08).** **Export to PNG and copy to clipboard, plus editable labels;** Compare also emits a finding stub through the core. Section 7.1 lists what export needs first. Three parts:
    - ✅ **7(a) Editable labels on the canvas (done).** Labels become data (a list, one per image), are drawn on the Stage with space reserved by `computeLayout`, and can be edited. The canvas is rounded to whole pixels. *Done when:* the layout tests cover label space and whole-pixel sizes, and a Playwright check sees an edited label on the canvas.
@@ -313,7 +314,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
   Both parts shipped in one PR (the owner's choice on 2026-12-09), so the list-shaped code was written once. Settled then: up to four images, with Expected and Actual always there; an empty panel has the size of the first loaded image and the slot's prompt; removing a slot drops the annotations on its image; exports, copies and the finding stub leave empty panels out.
 
   *Done when:* three images of mixed sizes can be compared, annotated and exported in every normalization mode, annotations stay on their image when a slot is added, removed or replaced, and the layout tests include extreme aspect ratios.
-- **UI polish for Compare (owner-added on 2026-12-07; scheduled after multi-image and before step 9).** A pass over how the app looks and feels, once its features and layout have stopped moving: restyling earlier means doing it twice, and it should land before the Electron shell and long before the screenshots and demo video in step 15. It's unnumbered for the same reason multi-image is; name its PRs "Phase 1, UI polish". The look is the owner's decision (section 4), so start from a reference and a short written direction, not from code. Scope:
+- ✅ **Done. UI polish for Compare (owner-added on 2026-12-07; scheduled after multi-image and before step 9).** A pass over how the app looks and feels, once its features and layout have stopped moving: restyling earlier means doing it twice, and it should land before the Electron shell and long before the screenshots and demo video in step 15. It's unnumbered for the same reason multi-image is; name its PRs "Phase 1, UI polish". The look is the owner's decision (section 4), so start from a reference and a short written direction, not from code. Scope:
   - one set of design tokens (color, spacing, type, radius) in Tailwind's theme, used everywhere, in place of one-off classes
   - the slots, toolbar and canvas frame: hierarchy, spacing, icons for the tools, hover, focus and disabled states, the empty state before any image is loaded
   - feedback: loading and error states, and what happens when a paste has nowhere to go
@@ -324,7 +325,9 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
   - the app's name, page title and icon
 
   Exported images must not change: the export pixel check from step 7(b) guards that. *Done when:* the owner approves it by eye at the supported window sizes, the accessibility scan passes, and no end-to-end spec had to change its assertions (only its handles, if any moved).
-- **Before Compare counts as complete:** the robustness items in section 7.1 (a size limit or proof for large captures, the drop guard, the accessibility basics) are each done or recorded as a known limit in the README.
+
+  Settled on 2026-12-10: the look in section 4; an export says when it left out markup drawn on an empty panel; a paste with nowhere to go says what to do. The one assertion that changed is the page title, with the app's name. Shipped with the robustness items below, in one PR (the owner's choice).
+- ✅ **Done, with UI polish. Before Compare counts as complete:** the robustness items in section 7.1 (a size limit or proof for large captures, the drop guard, the accessibility basics) are each done or recorded as a known limit in the README.
 
 **Phase 2: Report**
 
@@ -393,7 +396,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 - **Canvas testing gap:** jsdom cannot render Konva, so Playwright image-based checks are essential; keep them stable (fixed viewport, fixed fonts, tolerance for anti-aliasing).
 - **Electron on macOS:** clipboard image handling, Screen Recording permission for capture hotkeys, and signing and notarization all need early verification.
 - **Tooling drift:** the repo is on very recent major versions (for example Vite 8 and TypeScript 7); confirm library compatibility before adding dependencies.
-- **Large images:** captures are held as base64 data URLs in memory with no size limit, decoded more than once, and carried by every saved project. Test with a large retina capture before export and before save and load.
+- **Large images:** captures are held as base64 data URLs in memory with no size limit, decoded more than once, and carried by every saved project. Export is tested with four 5K captures; test again before save and load.
 - **Screenshots can show secrets:** text redaction doesn't see inside an image. Say so wherever redaction is described.
 - **A plan that drifts from the code:** an audit found this document's own status sections stale. Update sections 5 and 10 in the PR that changes what they describe, and audit the docs against the code at the end of each phase.
 - **Data confidentiality:** never use real company screenshots, logs, or test results in fixtures, demos, or screenshots.

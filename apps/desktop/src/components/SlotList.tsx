@@ -47,7 +47,7 @@ export function SlotList() {
   }
 
   return (
-    <div className="mx-auto flex flex-wrap justify-center gap-6">
+    <div className="flex shrink-0 flex-wrap justify-center gap-3 border-b border-line bg-surface px-6 py-3">
       {ids.map((id) => (
         <ImageSlot key={id} slot={id} focusLabel={id === added} onRemove={() => remove(id)} />
       ))}
@@ -58,7 +58,7 @@ export function SlotList() {
           onClick={add}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
-          className="h-64 w-32 rounded border-2 border-dashed border-neutral-300 text-sm text-neutral-600 hover:bg-white"
+          className="min-h-24 w-28 rounded-card border border-dashed border-control-line text-ui text-ink-muted hover:bg-hover hover:text-ink"
         >
           + Add image
         </button>
