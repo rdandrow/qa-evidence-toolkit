@@ -3,15 +3,12 @@ import { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Text, Transformer } f
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import type { Annotation } from '../lib/annotations'
-import { hitStrokeWidth, limitResize, transformerOptions } from '../lib/annotationTools'
+import { ANNOTATION_NAME, hitStrokeWidth, limitResize, transformerOptions } from '../lib/annotationTools'
 import { useAnnotationsStore } from '../store/annotations'
 import { useCanvasViewStore } from '../store/canvasView'
 import { useTextEditorStore } from '../store/textEditor'
 import { TEXT_FONT_FAMILY, TEXT_LINE_HEIGHT } from '../lib/textEditing'
 import { NOT_EXPORTED_NAME } from '../lib/canvasExport'
-
-/** Konva name on each annotation's Group, used to find which annotation a press hit. */
-export const ANNOTATION_NAME = 'annotation'
 
 /**
  * The drawn part of one annotation, at its Group's origin (geometry in the model is

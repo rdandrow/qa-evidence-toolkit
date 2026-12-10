@@ -21,6 +21,9 @@ import {
   type Point,
 } from './annotations'
 
+/** The Konva name of every annotation's node, to find them by. */
+export const ANNOTATION_NAME = 'annotation'
+
 export type Tool = 'select' | AnnotationKind
 
 export interface Gesture {

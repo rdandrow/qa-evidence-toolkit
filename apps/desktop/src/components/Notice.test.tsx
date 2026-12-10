@@ -53,5 +53,17 @@ describe('Notice', () => {
 
     expect(status()).toBeEmptyDOMElement()
     expect(screen.queryByRole('button', { name: 'Dismiss message' })).not.toBeInTheDocument()
+    // The button is gone: the focus stays in the same place on the page, not back at its top.
+    expect(status()).toHaveFocus()
+  })
+
+  it('puts a repeated message on the page anew, so it is announced again', () => {
+    render(<Notice />)
+    act(() => useNoticeStore.getState().show('Every slot is full', 'error'))
+    const first = screen.getByText('Every slot is full')
+
+    act(() => useNoticeStore.getState().show('Every slot is full', 'error'))
+
+    expect(screen.getByText('Every slot is full')).not.toBe(first)
   })
 })

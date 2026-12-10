@@ -36,11 +36,22 @@ test.describe('large captures', () => {
 
     await compare.exportButton.click()
 
-    await expect(compare.exportStatus).toContainText(`${width} × ${height} pixels is too large an image`)
+    await expect(compare.exportStatus).toContainText(`${width} × ${height} pixels is too large an image. Try Match height or Match width.`)
     await compare.chooseMode('Match width')
     await compare.canvasSettled()
     const { png } = await compare.exportPng()
     expect(pngSize(png)).toEqual((await compare.state()).layout!.canvas)
+  })
+
+  test('exports one capture that fits, however large its empty neighbour makes the canvas', async ({ compare }) => {
+    await compare.chooseFile('Expected', svg(5000, 30_000))
+    await compare.canvasSettled()
+
+    const { png } = await compare.exportPng()
+
+    const { layout } = await compare.state()
+    expect(layout!.canvas.width * layout!.canvas.height).toBeGreaterThan(16_384 * 16_384)
+    expect(pngSize(png)).toEqual({ width: 5000, height: layout!.canvas.height })
   })
 })
 

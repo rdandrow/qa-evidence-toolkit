@@ -1,7 +1,7 @@
 import { validateFinding } from '@qa-evidence-toolkit/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawStrips, type ExportableStage } from '../lib/canvasExport'
-import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+import { ANNOTATION_NAME } from '../lib/annotationTools'
 import { computeLayout } from '../lib/layout'
 import { useAnnotationsStore } from './annotations'
 import {
@@ -22,7 +22,9 @@ import { useTextEditorStore } from './textEditor'
 // covers it, and the pixels are checked end to end.
 vi.mock('../lib/canvasExport', async (original) => ({
   ...(await original<typeof import('../lib/canvasExport')>()),
-  drawStrips: vi.fn((source: HTMLCanvasElement) => source),
+  drawStrips: vi.fn((draw: (x: number, width: number) => HTMLCanvasElement, strips: { from: number; width: number }[]) =>
+    strips.map(({ from, width }) => draw(from, width))[0],
+  ),
 }))
 
 const expected = { name: 'expected.png', dataUrl: 'data:image/png;base64,aaa', width: 900, height: 560 }
@@ -30,7 +32,7 @@ const actual = { name: 'actual.png', dataUrl: 'data:image/png;base64,bbb', width
 const PNG_DATA_URL = 'data:image/png;base64,cG5n'
 
 /** A stand-in Stage whose render records what the app looked like at that moment. */
-function fakeStage() {
+function fakeStage(drawn: { x: number; width: number }[] = []) {
   const png = new Blob(['png'], { type: 'image/png' })
   const canvas = {
     toBlob: (done: BlobCallback) => done(png),
@@ -38,7 +40,8 @@ function fakeStage() {
   } as unknown as HTMLCanvasElement
   const seen: { size: unknown; editorOpen: boolean; annotations: number }[] = []
   const stage = {
-    find: () => [],
+    find: (selector: string) =>
+      selector === `.${ANNOTATION_NAME}` ? drawn.map((extent) => ({ getClientRect: () => extent, getStage: () => null })) : [],
     scale: (value?: unknown) => (value === undefined ? { x: 0.5, y: 0.5 } : undefined),
     toCanvas: (config: { width: number; height: number }) => {
       seen.push({
@@ -103,15 +106,13 @@ describe('comparison export', () => {
       expect(seen).toEqual([])
     })
 
-    it('draws what is on screen, then cuts out the panels of missing images', () => {
+    it('draws only the images, leaving out the panels of missing ones', () => {
       const { stage, seen } = fakeStage()
       setExportStage(stage)
       useImageSlotsStore.setState({ slots: { A: expected, B: null, C: actual } })
-      const labels = ['Expected', 'Actual', 'Image 3']
 
       const exported = renderComparison()
 
-      expect(seen[0].size).toEqual(computeLayout([expected, null, actual], 'match-height', { labels }).canvas)
       const without = computeLayout([expected, actual], 'match-height', { labels: ['Expected', 'Image 3'] })
       expect(exported?.size).toEqual(without.canvas)
       expect(vi.mocked(drawStrips).mock.calls[0].slice(1)).toEqual([
@@ -121,6 +122,43 @@ describe('comparison export', () => {
         ],
         without.canvas,
       ])
+      expect(seen.map(({ size }) => size)).toEqual([
+        { width: 900, height: without.canvas.height },
+        { width: 450, height: without.canvas.height },
+      ])
+    })
+
+    describe('an image larger than a browser can draw', () => {
+      const capture = (name: string, width: number, height: number) => ({
+        name,
+        dataUrl: `data:image/png;base64,${name}`,
+        width,
+        height,
+      })
+
+      it('is refused, naming the modes that fit', () => {
+        const { stage, seen } = fakeStage()
+        setExportStage(stage)
+        useLayoutModeStore.setState({ mode: 'stretch' })
+        useImageSlotsStore.setState({ slots: { A: capture('tall', 2000, 30_000), B: capture('wide', 6000, 1000) } })
+
+        expect(() => renderComparison()).toThrow(/^12004 × \d+ pixels is too large an image\. Try Match height or Match width\.$/)
+        expect(seen).toEqual([])
+      })
+
+      it('is refused without naming a mode when none fits', () => {
+        setExportStage(fakeStage().stage)
+        useImageSlotsStore.setState({ slots: { A: capture('a', 2560, 60_000), B: capture('b', 2560, 60_000) } })
+
+        expect(() => renderComparison()).toThrow(/too large an image\. Try fewer or smaller images\.$/)
+      })
+
+      it('does not count the panels of missing images', () => {
+        setExportStage(fakeStage().stage)
+        useImageSlotsStore.setState({ slots: { A: capture('a', 2560, 60_000), B: null } })
+
+        expect(renderComparison()?.size.width).toBe(2560)
+      })
     })
 
     it('exports the stage as drawn when no image is missing', () => {
@@ -168,23 +206,25 @@ describe('comparison export', () => {
   })
 
   describe('markupLeftOut', () => {
-    const onActual = createRect('r', { x: 950, y: 100 }, { x: 1000, y: 200 }, DEFAULT_STYLE)
+    // Where Konva drew it: text has no width anywhere else.
+    const runsOntoActual = { x: 800, width: 200 }
 
-    it('is true only for markup on an empty panel', () => {
-      useAnnotationsStore.setState({ annotations: [onActual] })
+    it('is true only for markup drawn over an empty panel', () => {
+      setExportStage(fakeStage([runsOntoActual]).stage)
       expect(markupLeftOut()).toBe(false)
 
       useImageSlotsStore.setState({ slots: { A: expected, B: null } })
       expect(markupLeftOut()).toBe(true)
 
-      useAnnotationsStore.setState({ annotations: [] })
+      setExportStage(fakeStage([{ x: 10, width: 200 }]).stage)
       expect(markupLeftOut()).toBe(false)
     })
 
     it('is false while there is no canvas', () => {
-      useImageSlotsStore.setState({ slots: { A: null, B: null } })
-      useAnnotationsStore.setState({ annotations: [onActual] })
+      expect(markupLeftOut()).toBe(false)
 
+      setExportStage(fakeStage([runsOntoActual]).stage)
+      useImageSlotsStore.setState({ slots: { A: null, B: null } })
       expect(markupLeftOut()).toBe(false)
     })
   })

@@ -25,4 +25,19 @@ test.describe('the shortcuts panel', () => {
     await compare.press('Delete')
     await expect.poll(async () => (await compare.state()).annotations).toEqual([])
   })
+
+  test('leaves the slot that was pressed as the paste target', async ({ compare }) => {
+    await compare.chooseFile('Expected', pair.expected.path)
+    await expect(compare.slotPreview('Expected')).toBeVisible()
+    await compare.pressSlot('Expected')
+    await compare.copyToClipboard(pair.actual)
+
+    await compare.press('?')
+    await expect(compare.shortcutsPanel).toBeFocused()
+    await compare.press('Escape')
+    await compare.paste()
+
+    await expect.poll(async () => (await compare.state()).slots.A?.name).not.toBe(pair.expected.name)
+    expect((await compare.state()).slots.B).toBeNull()
+  })
 })

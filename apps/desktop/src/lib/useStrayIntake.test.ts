@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEvent, fireEvent, renderHook } from '@testing-library/react'
 import { useActiveSlotStore } from '../store/activeSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
+import { useLayoutModeStore } from '../store/layoutMode'
 import { useNoticeStore } from '../store/notice'
 import { NO_IMAGE_TO_PASTE, NO_SLOT_FOR_DROP, NO_SLOT_FOR_PASTE, useStrayIntake } from './useStrayIntake'
 
@@ -48,7 +49,7 @@ describe('useStrayIntake', () => {
         expect(drag('dragOver', types).defaultPrevented).toBe(true)
         expect(drag('drop', types).defaultPrevented).toBe(true)
 
-        expect(notice()).toEqual({ message: NO_SLOT_FOR_DROP, tone: 'error' })
+        expect(notice()).toMatchObject({ message: NO_SLOT_FOR_DROP, tone: 'error' })
       },
     )
 
@@ -86,7 +87,7 @@ describe('useStrayIntake', () => {
 
       paste([imageItem])
 
-      expect(notice()).toEqual({ message: NO_SLOT_FOR_PASTE, tone: 'error' })
+      expect(notice()).toMatchObject({ message: NO_SLOT_FOR_PASTE, tone: 'error' })
     })
 
     it.each([
@@ -107,7 +108,7 @@ describe('useStrayIntake', () => {
 
       paste([textItem])
 
-      expect(notice()).toEqual({ message: NO_IMAGE_TO_PASTE, tone: 'error' })
+      expect(notice()).toMatchObject({ message: NO_IMAGE_TO_PASTE, tone: 'error' })
     })
 
     it.each([['text', [textItem]], ['text with an image', [textItem, imageItem]]])(
@@ -123,9 +124,38 @@ describe('useStrayIntake', () => {
     )
   })
 
+  describe('a problem in the header', () => {
+    it.each([
+      ['an image changes', () => useImageSlotsStore.getState().clearSlot('A')],
+      ['an image starts or finishes loading', () => useActiveSlotStore.getState().setLoading('A', true)],
+      ['the normalization mode changes', () => useLayoutModeStore.getState().setMode('fit')],
+    ])('goes when %s: it may no longer be true', (_, change) => {
+      useLayoutModeStore.setState({ mode: 'match-height' })
+      renderHook(() => useStrayIntake())
+      useNoticeStore.getState().show(NO_SLOT_FOR_PASTE, 'error')
+
+      change()
+
+      expect(notice()).toBeNull()
+    })
+
+    it('stays when a slot is only pressed, to be read while doing what it says', () => {
+      renderHook(() => useStrayIntake())
+      useNoticeStore.getState().show(NO_SLOT_FOR_PASTE, 'error')
+
+      useActiveSlotStore.getState().setActive('A')
+
+      expect(notice()).not.toBeNull()
+    })
+  })
+
   it('stops listening when it goes', () => {
     const { unmount } = renderHook(() => useStrayIntake())
     unmount()
+    useNoticeStore.getState().show(NO_SLOT_FOR_PASTE, 'error')
+    useImageSlotsStore.getState().clearSlot('A')
+    expect(notice()).not.toBeNull()
+    useNoticeStore.getState().clear()
     const show = vi.spyOn(useNoticeStore.getState(), 'show')
 
     expect(drag('drop', ['Files']).defaultPrevented).toBe(false)

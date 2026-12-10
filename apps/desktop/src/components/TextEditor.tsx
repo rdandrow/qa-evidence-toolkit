@@ -84,7 +84,7 @@ export function TextEditor({ stage }: { stage: { width: number; height: number }
       />
       <div
         id={hintId}
-        className="pointer-events-none absolute rounded bg-canvas-hint px-1.5 py-0.5 text-note whitespace-nowrap text-white"
+        className="pointer-events-none absolute rounded bg-canvas-hint px-1.5 py-0.5 text-note whitespace-nowrap text-canvas-hint-ink"
         style={{ left: hint.left, top: hint.top }}
       >
         {textEditingHint(runningOnApple())}

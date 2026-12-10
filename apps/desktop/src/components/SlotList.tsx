@@ -4,6 +4,7 @@ import { dropOnSlot } from '../lib/slotDrop'
 import { SLOT_IDS, slotIds, type SlotId } from '../lib/slots'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { DEFAULT_LABELS, useSlotLabelsStore } from '../store/slotLabels'
+import { Button } from './Button'
 import { ImageSlot } from './ImageSlot'
 
 /** The image cards, and the button that adds one (up to four). */
@@ -52,16 +53,9 @@ export function SlotList() {
         <ImageSlot key={id} slot={id} focusLabel={id === added} onRemove={() => remove(id)} />
       ))}
       {ids.length < SLOT_IDS.length && (
-        <button
-          ref={addRef}
-          type="button"
-          onClick={add}
-          onDragOver={handleDragOver}
-          onDrop={handleDrop}
-          className="min-h-24 w-28 rounded-card border border-dashed border-control-line text-ui text-ink-muted hover:bg-hover hover:text-ink"
-        >
+        <Button ref={addRef} variant="tile" onClick={add} onDragOver={handleDragOver} onDrop={handleDrop} className="w-28">
           + Add image
-        </button>
+        </Button>
       )}
     </div>
   )

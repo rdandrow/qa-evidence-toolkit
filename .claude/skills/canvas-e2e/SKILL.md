@@ -133,7 +133,9 @@ mutation takes a few seconds. Mutations that worked:
 | the stub's image is the canvas | `width: 1, height: 1` for `...rendered.size` | the finding stub validates |
 | a stray drop is caught | delete `useStrayIntake()` in `App.tsx` | keeps the work when a file is dropped beside the slots |
 | shortcuts pause behind the panel | delete `paused: helpOpen` in `ComparisonView` | takes the focus, keeps the canvas shortcuts out |
-| an oversized export is refused | delete `assertDrawable(size)` | says why when the image would be too large |
+| an oversized export is refused | delete the `fitsOneCanvas` check in `renderComparison` | says why when the image would be too large |
+| an export looks the same in both themes | a `matchMedia` color on the canvas background | exports the same image in the dark theme |
+| text cut at a panel is reported | `skipStroke: true` → a width of 0 in `markupLeftOut` | says when text that runs onto an empty panel |
 
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
 CI a test that passes only on a retry fails the run (`failOnFlakyTests`).

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Button } from './Button'
 import { CloseIcon } from './icons'
 import { NOTICE_MS, useNoticeStore } from '../store/notice'
@@ -10,6 +10,7 @@ import { NOTICE_MS, useNoticeStore } from '../store/notice'
 export function Notice() {
   const notice = useNoticeStore((state) => state.notice)
   const clear = useNoticeStore((state) => state.clear)
+  const status = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
     if (notice?.tone !== 'info') return
@@ -17,17 +18,26 @@ export function Notice() {
     return () => clearTimeout(timer)
   }, [notice, clear])
 
+  // The button goes with the message, so the focus moves beside it and not to the page's top.
+  function dismiss() {
+    clear()
+    status.current?.focus()
+  }
+
   return (
     <div className="flex min-w-0 flex-1 items-center justify-center gap-1 text-ui">
       <p
+        ref={status}
         role="status"
+        tabIndex={-1}
         title={notice?.message}
-        className={`truncate ${notice?.tone === 'error' ? 'font-medium text-danger' : 'text-ink-muted'}`}
+        className={`line-clamp-2 outline-none ${notice?.tone === 'error' ? 'font-medium text-danger' : 'text-ink-muted'}`}
       >
-        {notice?.message}
+        {/* Keyed, so a repeated message is new text in the live region. */}
+        {notice && <span key={notice.id}>{notice.message}</span>}
       </p>
       {notice?.tone === 'error' && (
-        <Button variant="quiet" icon aria-label="Dismiss message" onClick={clear}>
+        <Button variant="quiet" icon aria-label="Dismiss message" onClick={dismiss}>
           <CloseIcon />
         </Button>
       )}

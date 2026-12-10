@@ -174,6 +174,21 @@ test.describe('more or fewer than two images', () => {
     expect(difference).toEqual({ different: 0, largest: 0 })
   })
 
+  test('says when text that runs onto an empty panel is cut from the export', async ({ compare }) => {
+    await compare.chooseFile('Expected', pair.expected.path)
+    await compare.canvasSettled()
+    const image = (await compare.state()).layout!.images[0]!
+    await compare.selectTool('Text')
+    await compare.clickCanvas({ x: image.x + image.width - 60, y: image.y + 100 })
+    await compare.typeText('This runs over the edge')
+    await compare.finishText()
+    await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)
+
+    await compare.exportPng()
+
+    await expect(compare.exportStatus).toContainText('Markup on an empty panel was left out.')
+  })
+
   test('four slots, some empty, have no detectable accessibility problems', { tag: '@a11y' }, async ({ compare, scanA11y }) => {
     await compare.chooseFile('Expected', pair.expected.path)
     await compare.addImageButton.click()

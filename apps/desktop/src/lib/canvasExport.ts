@@ -25,10 +25,8 @@ export interface CanvasSize {
 const MAX_CANVAS_SIDE = 65_535
 const MAX_CANVAS_AREA = 16_384 * 16_384
 
-function assertDrawable({ width, height }: CanvasSize) {
-  if (width <= MAX_CANVAS_SIDE && height <= MAX_CANVAS_SIDE && width * height <= MAX_CANVAS_AREA) return
-  // Those two modes scale every image down to the smallest one.
-  throw new Error(`${width} × ${height} pixels is too large an image. Try Match height or Match width`)
+export function fitsOneCanvas({ width, height }: CanvasSize): boolean {
+  return width <= MAX_CANVAS_SIDE && height <= MAX_CANVAS_SIDE && width * height <= MAX_CANVAS_AREA
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -40,16 +38,15 @@ export function exportFileName(date: Date): string {
 }
 
 /**
- * Draws the stage at scale 1 into a canvas of exactly `size`, leaving out the resize
+ * Draws the stage at scale 1, from canvas column `x`, into a canvas of exactly `size`, leaving out the resize
  * handles and anything named `NOT_EXPORTED_NAME`, then puts the stage back as it was.
  *
  * Scaling the displayed Stage back up isn't enough: its size is floored for display, so
  * the result could be a pixel short. Konva draws on the next animation frame, and all of
  * this runs in one task, so the screen never shows the stage at scale 1 or without its
- * handles. Throws when the image is larger than a browser can draw.
+ * handles.
  */
-export function renderAtNativeSize(stage: ExportableStage, size: CanvasSize): HTMLCanvasElement {
-  assertDrawable(size)
+export function renderAtNativeSize(stage: ExportableStage, size: CanvasSize, x = 0): HTMLCanvasElement {
   const hidden = [...stage.find('Transformer'), ...stage.find(`.${NOT_EXPORTED_NAME}`)].filter((node) =>
     node.visible(),
   )
@@ -57,7 +54,7 @@ export function renderAtNativeSize(stage: ExportableStage, size: CanvasSize): HT
   hidden.forEach((node) => node.visible(false))
   try {
     stage.scale({ x: 1, y: 1 })
-    return stage.toCanvas({ x: 0, y: 0, width: size.width, height: size.height, pixelRatio: 1 })
+    return stage.toCanvas({ x, y: 0, width: size.width, height: size.height, pixelRatio: 1 })
   } finally {
     stage.scale(scale)
     hidden.forEach((node) => node.visible(true))
@@ -95,8 +92,16 @@ export function exportStrips(shown: LayoutResult, exported: LayoutResult): Expor
   return columns
 }
 
-/** A canvas of exactly `size` with those strips of `source` side by side. */
-export function drawStrips(source: HTMLCanvasElement, strips: ExportStrip[], size: CanvasSize): HTMLCanvasElement {
+/**
+ * A canvas of exactly `size` with those strips side by side. `draw` gives each one, `width`
+ * columns from `x`: drawn one at a time, so the empty panels between them never need canvas
+ * space, which a browser has only so much of.
+ */
+export function drawStrips(
+  draw: (x: number, width: number) => HTMLCanvasElement,
+  strips: ExportStrip[],
+  size: CanvasSize,
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
@@ -105,7 +110,7 @@ export function drawStrips(source: HTMLCanvasElement, strips: ExportStrip[], siz
   context.fillStyle = CANVAS_BACKGROUND
   context.fillRect(0, 0, size.width, size.height)
   for (const { from, to, width } of strips) {
-    context.drawImage(source, from, 0, width, size.height, to, 0, width, size.height)
+    context.drawImage(draw(from, width), to, 0)
   }
   return canvas
 }

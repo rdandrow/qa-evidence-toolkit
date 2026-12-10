@@ -7,35 +7,20 @@ import {
   drawStrips,
   exportFileName,
   exportStrips,
+  fitsOneCanvas,
   renderAtNativeSize,
   type ExportableStage,
 } from './canvasExport'
 import { computeLayout } from './layout'
 
-describe('the largest image a browser can draw', () => {
+describe('fitsOneCanvas: the largest image a browser can draw', () => {
   it.each([
-    { width: 16384, height: 16384 },
-    { width: 65535, height: 1000 },
-  ])('renders $width × $height', (size) => {
-    const { stage, toCanvas } = fakeStage()
-
-    renderAtNativeSize(stage, size)
-
-    expect(toCanvas).toHaveBeenCalledTimes(1)
-  })
-
-  it.each([
-    { width: 16385, height: 16384 },
-    { width: 65536, height: 1000 },
-    { width: 1000, height: 65536 },
-  ])('refuses $width × $height, saying what to do, instead of exporting a blank image', (size) => {
-    const { stage, toCanvas } = fakeStage()
-
-    expect(() => renderAtNativeSize(stage, size)).toThrow(
-      `${size.width} × ${size.height} pixels is too large an image. Try Match height or Match width`,
-    )
-    expect(toCanvas).not.toHaveBeenCalled()
-  })
+    [{ width: 16384, height: 16384 }, true],
+    [{ width: 16385, height: 16384 }, false],
+    [{ width: 65535, height: 1000 }, true],
+    [{ width: 65536, height: 1000 }, false],
+    [{ width: 1000, height: 65536 }, false],
+  ])('%o: %s', (size, fits) => expect(fitsOneCanvas(size)).toBe(fits))
 })
 
 describe('exportFileName', () => {
@@ -163,19 +148,22 @@ describe('drawStrips', () => {
       drawImage: (...args: unknown[]) => calls.push(['draw', ...args]),
     }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never)
-    const source = {} as HTMLCanvasElement
     const columns = [
       { from: 0, to: 0, width: 100 },
       { from: 220, to: 110, width: 100 },
     ]
 
-    const result = drawStrips(source, columns, { width: 210, height: 50 })
+    // Each column is drawn by itself, so the parts between them never need canvas space.
+    const result = drawStrips((x, width) => `${width} from ${x}` as unknown as HTMLCanvasElement, columns, {
+      width: 210,
+      height: 50,
+    })
 
     expect([result.width, result.height]).toEqual([210, 50])
     expect(calls).toEqual([
       ['fill', '#ffffff', 0, 0, 210, 50],
-      ['draw', source, 0, 0, 100, 50, 0, 0, 100, 50],
-      ['draw', source, 220, 0, 100, 50, 110, 0, 100, 50],
+      ['draw', '100 from 0', 0, 0],
+      ['draw', '100 from 220', 110, 0],
     ])
   })
 })

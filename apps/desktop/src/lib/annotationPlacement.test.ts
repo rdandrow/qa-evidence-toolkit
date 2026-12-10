@@ -101,20 +101,17 @@ describe('reconcileAnnotations: staying on the canvas', () => {
   })
 })
 
-describe('onEmptyPanel: whether an export cuts an annotation', () => {
+describe('onEmptyPanel: whether an export cuts something drawn', () => {
   const withPanel = { A: drawnOn.A, B: { ...drawnOn.B, image: null } } satisfies Placements
 
   it.each([
-    ['on the panel', onB, true],
-    ['partly on it', acrossDivider, true],
-    ['in the label band above it', createMarker('m', { x: 150, y: -10 }, 1, style), true],
-    ['on an image', onA, false],
-  ])('%s', (_, annotation, cut) => {
-    expect(onEmptyPanel(annotation, withPanel)).toBe(cut)
-  })
-
-  it('is never so when every slot has its image', () => {
-    expect([onA, onB, acrossDivider].some((a) => onEmptyPanel(a, drawnOn))).toBe(false)
+    ['on the panel', { x: 120, width: 30 }, true],
+    ['partly on it', { x: 90, width: 40 }, true],
+    ['a vertical line on it', { x: 150, width: 0 }, true],
+    ['on an image', { x: 10, width: 20 }, false],
+  ])('%s', (_, extent, cut) => {
+    expect(onEmptyPanel(extent, withPanel)).toBe(cut)
+    expect(onEmptyPanel(extent, drawnOn)).toBe(false)
   })
 })
 

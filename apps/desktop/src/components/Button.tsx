@@ -3,13 +3,15 @@ import type { ComponentProps } from 'react'
 const VARIANTS = {
   /** A toolbar control: no frame until it's pointed at, filled while it's on. */
   quiet:
-    'text-ink hover:bg-hover aria-pressed:bg-accent aria-pressed:text-white aria-expanded:bg-accent aria-expanded:text-white',
+    'h-control rounded-control text-ui text-ink not-disabled:not-aria-disabled:hover:bg-hover aria-pressed:bg-accent aria-pressed:text-on-accent aria-expanded:bg-accent aria-expanded:text-on-accent',
   /** An action beside others. */
-  plain: 'border border-control-line bg-raised text-ink hover:bg-surface',
+  plain: 'h-control rounded-control border border-control-line bg-raised text-ui text-ink hover:bg-surface',
   /** The one action a group leads to. */
-  primary: 'bg-accent text-white hover:brightness-110',
+  primary: 'h-control rounded-control bg-accent text-ui text-on-accent hover:brightness-110',
   /** An action inside text or a card. */
-  link: 'text-accent-ink underline-offset-2 hover:underline',
+  link: 'rounded-control text-note text-accent-ink underline-offset-2 hover:underline',
+  /** A place for something to go: as tall as a slot's card, beside them. */
+  tile: 'min-h-24 rounded-card border border-dashed border-control-line text-ui text-ink-muted hover:bg-hover hover:text-ink',
 }
 
 interface ButtonProps extends ComponentProps<'button'> {
@@ -19,13 +21,13 @@ interface ButtonProps extends ComponentProps<'button'> {
 }
 
 export function Button({ variant = 'plain', icon = false, className = '', ...props }: ButtonProps) {
-  const size = variant === 'link' ? 'text-note' : `h-control text-ui ${icon ? 'w-control' : 'px-2.5'}`
+  const width = icon ? 'w-control' : variant === 'link' ? '' : 'px-2.5'
   return (
     <button
       type="button"
       title={icon ? props['aria-label'] : undefined}
       {...props}
-      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control disabled:pointer-events-none disabled:opacity-40 aria-disabled:opacity-40 aria-disabled:hover:bg-transparent ${size} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 disabled:opacity-40 aria-disabled:opacity-40 ${width} ${VARIANTS[variant]} ${className}`}
     />
   )
 }

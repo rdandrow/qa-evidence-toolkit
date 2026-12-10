@@ -48,12 +48,14 @@
   --color-ink-muted: var(--ink-muted);
   --color-hover: var(--hover);
   --color-accent: var(--accent);
+  --color-on-accent: #ffffff;
   --color-accent-ink: var(--accent-ink);
   --color-danger: var(--danger);
 
   /* Over the canvas, which is white in both themes. */
   --color-canvas-outline: #6b6b70;
   --color-canvas-hint: #1d1d1fd9;
+  --color-canvas-hint-ink: #ffffff;
 
   --text-ui: 0.8125rem;
   --text-ui--line-height: 1.125rem;

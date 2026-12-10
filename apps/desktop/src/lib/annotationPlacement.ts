@@ -98,11 +98,10 @@ function centerDistance(rect: PlacedImage, b: Bounds): number {
 }
 
 /**
- * Whether some of an annotation is drawn over an empty panel, or above or below it: an export
- * cuts those whole columns out. (Text counts by where it starts, as its size is unknown.)
+ * Whether something drawn from `x`, `width` wide, is over an empty panel, or above or below
+ * it: an export cuts those whole columns out.
  */
-export function onEmptyPanel(a: Annotation, placements: Placements): boolean {
-  const { x, width } = annotationBounds(a)
+export function onEmptyPanel({ x, width }: Pick<Bounds, 'x' | 'width'>, placements: Placements): boolean {
   return Object.values(placements).some(
     ({ image, rect }) => image === null && axisOverlap(x, x + width, rect.x, rect.x + rect.width) > 0,
   )

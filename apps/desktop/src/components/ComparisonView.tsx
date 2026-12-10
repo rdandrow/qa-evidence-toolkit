@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
+import { NORMALIZATION_MODES } from '../lib/normalizationModes'
 import { ComparisonCanvas } from './ComparisonCanvas'
 import { AnnotationToolbar } from './AnnotationToolbar'
 import { EmptyState } from './EmptyState'
@@ -48,13 +49,6 @@ function report<T>(output: Promise<T>, done: (result: T) => string, failed: stri
   )
 }
 
-const MODE_OPTIONS: { value: NormalizationMode; label: string }[] = [
-  { value: 'match-height', label: 'Match height' },
-  { value: 'match-width', label: 'Match width' },
-  { value: 'fit', label: 'Fit (letterbox)' },
-  { value: 'stretch', label: 'Stretch' },
-]
-
 export function ComparisonView() {
   const hasImage = useImageSlotsStore((state) => Object.values(state.slots).some(Boolean))
   const mode = useLayoutModeStore((state) => state.mode)
@@ -89,7 +83,7 @@ export function ComparisonView() {
         <label className="flex items-center gap-2">
           Normalization
           <Select value={mode} onChange={(event) => setMode(event.target.value as NormalizationMode)}>
-            {MODE_OPTIONS.map((option) => (
+            {NORMALIZATION_MODES.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>

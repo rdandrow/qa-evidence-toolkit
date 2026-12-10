@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useActiveSlotStore } from '../store/activeSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
+import { useLayoutModeStore } from '../store/layoutMode'
 import { useNoticeStore } from '../store/notice'
 import { clipboardHasText, getImageFileFromClipboard } from './clipboard'
 import { pasteTarget } from './pasteTarget'
@@ -22,11 +23,12 @@ function wouldReplacePage(event: DragEvent): boolean {
  * Catches a drop or a paste that no slot takes. Left alone, a file or link dropped outside a
  * slot is opened by the browser in place of the app, and the work is lost; a paste with
  * nowhere to go does nothing, without a word. A drop or paste that a slot does take clears the
- * last message. Mount it once, at the top of the app.
+ * last message, and so does a change that may have put a problem right. Mount it once, at the
+ * top of the app.
  */
 export function useStrayIntake(): void {
   useEffect(() => {
-    const { show, clear } = useNoticeStore.getState()
+    const { show, clear, clearProblem } = useNoticeStore.getState()
 
     function onDragOver(event: DragEvent) {
       if (!event.defaultPrevented && wouldReplacePage(event)) event.preventDefault()
@@ -55,10 +57,21 @@ export function useStrayIntake(): void {
       else clear()
     }
 
+    // A problem is about the images as they were ("every slot is full", "still loading", "too
+    // large in this mode").
+    const stops = [
+      useImageSlotsStore.subscribe(clearProblem),
+      useLayoutModeStore.subscribe(clearProblem),
+      useActiveSlotStore.subscribe((now, before) => {
+        if (now.loading !== before.loading) clearProblem()
+      }),
+    ]
+
     window.addEventListener('dragover', onDragOver)
     window.addEventListener('drop', onDrop)
     window.addEventListener('paste', onPaste)
     return () => {
+      stops.forEach((stop) => stop())
       window.removeEventListener('dragover', onDragOver)
       window.removeEventListener('drop', onDrop)
       window.removeEventListener('paste', onPaste)

@@ -242,14 +242,15 @@ Settled with the owner in the UI polish pass (reference: macOS Preview):
 
 How it's built:
 - **Messages** go through `store/notice.ts` and show in the header (`Notice`), where they
-  can't move or cover the canvas. A confirmation goes by itself, a problem stays until it's
-  dismissed or the next action. An error about one slot's file stays in its card.
+  can't move or cover the canvas. A confirmation goes by itself; a problem stays until it's
+  dismissed, or the images or the mode change. An error about one slot's file stays in its card.
 - **A drop or paste no slot takes** is caught by `useStrayIntake` (mounted in `App`), which
   says where it should go. A handler that takes a drop must call `preventDefault` on it, and
   one that doesn't must not: that's how the guard tells. Left alone, the browser opens the
   file in place of the app.
 - **The shortcuts panel** takes the focus and gives it back, and the canvas shortcuts are
-  `paused` while it's open (`store/shortcutsHelp.ts`).
+  `paused` while it's open (`store/shortcutsHelp.ts`). It doesn't end a pressed slot's turn:
+  the panel says to click a slot and then paste.
 
 ## Export, copy and the font
 
@@ -269,10 +270,10 @@ How it's built:
   a module variable, never store state, once every image is decoded. Export, copy and the
   finding stub all go through `renderComparison()`.
 - A browser canvas has a largest size (65,535 px a side, 16,384² in all, measured in
-  Chromium), past which it comes out blank. `renderAtNativeSize` refuses those and names the
-  modes that fit. Intake has no limit of its own: four 5K captures work.
+  Chromium), past which it comes out blank. `renderComparison` refuses those and names the
+  modes that fit (`tooLarge`). Empty panels don't count: the kept strips are drawn one by one. Intake has no limit of its own: four 5K captures work.
 - `markupLeftOut()` says whether an export drops markup drawn on an empty panel, for the
-  message.
+  message. It reads the Konva nodes, because only they know how wide text is.
 - `renderAtNativeSize` (`lib/canvasExport.ts`) hides every `Transformer` and every node
   named `NOT_EXPORTED_NAME`, sets the Stage's scale to 1, draws `layout.canvas`'s exact
   size, and restores everything in the same task (Konva draws on the next frame, so the
