@@ -123,6 +123,11 @@ mutation takes a few seconds. Mutations that worked:
 | white background | `BACKGROUND_COLOR = '#d4d4d4'` | the export matches the screen |
 | bold face bundled | drop `import '@fontsource/inter/700.css'` | loads the bundled canvas font |
 | copy writes a PNG | `'text/plain'` for `'image/png'` in the `ClipboardItem` | copies the image |
+| the canvas shows from the first image | `.every(Boolean)` for `.some(Boolean)` in `ComparisonView` | shows the canvas from the first image |
+| a panel takes a dropped file | drop the `dropOnSlot` call in `ComparisonCanvas` | takes a file dropped on an empty panel |
+| markup stays on a filled panel | drop `before.image === null \|\|` in `keepsItsMarkup` | keeps what is drawn on an empty panel |
+| empty panels left out | return before `drawStrips` in `renderComparison` | leaves the empty panel out |
+| the fourth image is drawn | `D: null` in `ComparisonCanvas`' `decoded` | exports all four images |
 | the stub's image is the canvas | `width: 1, height: 1` for `...rendered.size` | the finding stub validates |
 
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In

@@ -321,6 +321,11 @@ describe('computeLayout: missing images', () => {
     expect(result.images).toEqual([null, { x: 390, y: 0, width: 390, height: 844 }])
     expect(result.cells[0]).toEqual({ x: 0, y: 0, width: 390, height: 844 })
     expect(result.canvas).toEqual({ width: 780, height: 844 })
+
+    // With more than one loaded, it's the first that counts: the phone, not the desktop.
+    const { cells } = computeLayout([null, phone, desktop], 'match-height')
+    expect(cells[0]).toMatchObject({ width: cells[1].width, height: cells[1].height })
+    expect(cells[0].width).not.toBe(cells[2].width)
   })
 
   it.each(MODES)('never lets a missing image change the size of the loaded ones in %s', (mode) => {

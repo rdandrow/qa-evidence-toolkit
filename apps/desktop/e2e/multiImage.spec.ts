@@ -108,6 +108,25 @@ test.describe('more or fewer than two images', () => {
     }
   })
 
+  test('exports all four images', async ({ compare }) => {
+    await loadTrio(compare)
+    await compare.addImageButton.click()
+    await compare.chooseFile('Image 4', pair.actual.path)
+    await expect.poll(async () => (await compare.state()).layout?.images.filter(Boolean)).toHaveLength(4)
+    await compare.canvasSettled()
+    await expect(compare.slotPreview('Image 4')).toBeVisible()
+
+    const { png } = await compare.exportPng()
+
+    const { layout } = await compare.state()
+    expect(pngSize(png)).toEqual(layout!.canvas)
+    // The fourth image is in it, not only its space: the sample's dark header bar.
+    const fourth = layout!.images[3]!
+    const exported = await compare.pixels(png)
+    const at = ((fourth.y + 2) * exported.width + fourth.x + Math.round(fourth.width / 2)) * 4
+    expect([...exported.data.subarray(at, at + 3)]).not.toEqual([255, 255, 255])
+  })
+
   test('keeps markup on its image when another slot is added or removed, and drops it with its own', async ({ compare }) => {
     await loadTrio(compare)
     await drawOnImage(compare, 1)
