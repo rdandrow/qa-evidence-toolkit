@@ -1,12 +1,15 @@
 ---
 name: canvas-e2e
-description: Write or change Playwright end-to-end tests for the Compare app in apps/desktop/e2e - driving the Konva canvas by coordinates, reading the app through the test-only state, real clipboard and drop, sample images, the accessibility scan, and (from step 7) pixel checks. Use before adding or editing any spec, the ComparePage page object, e2e support or data files, store/testState.ts, or a test id or accessible name a spec relies on, and when a canvas, annotation, intake or toolbar change needs e2e coverage.
+description: Write, change, or review Playwright end-to-end tests for the Compare app in apps/desktop/e2e - this repo's test state, ComparePage helpers, samples, mutation table, pixel checks, and the traps met so far. Use before adding or editing any spec, the ComparePage page object, e2e support or data files, store/testState.ts, or a test id or accessible name a spec relies on; when a canvas, annotation, intake or toolbar change needs e2e coverage; and with kit-testing:review-tests on any branch that touches them.
 ---
 
-Load `kit-testing:playwright-e2e` first: it has the general rules (page objects, locator
-priority, web-first assertions, no hard waits). This skill adds what a canvas app needs
-and this repo's facts. Commands and paths are in `.claude/project-profile.md` → **Test →
-E2E**. After writing specs, run the local `e2e-review` skill.
+The general rules are the kit's: load `kit-testing:playwright-e2e` first (page objects,
+locators, web-first assertions, no hard waits), and read its `non-dom-surfaces.md` for
+the pattern this suite follows on the canvas (a test-only state reader, driving by
+canvas coordinates, settling, one-pixel tolerances). This skill holds what's specific to
+this repo. Commands and paths are in `.claude/project-profile.md` → **Test → E2E**. To
+review e2e changes, run `kit-testing:review-tests`, which reads its `e2e-review.md` for
+Playwright specs, and add the checks in **Reviewing** below.
 
 Written at Phase 1 step 8 against Playwright 1.65. Where a line below says "documented",
 it was read on playwright.dev for that version; check the docs again after a major bump.
@@ -27,101 +30,82 @@ it was read on playwright.dev for that version; check the docs again after a maj
 - `e2e/` is type-checked by `tsconfig.e2e.json` against the app's own types, and linted
   with the rest of the repo. Vitest skips it.
 
-## Reading the app: the test state, never Konva
+## The test state: `compare.state()`
 
-Konva shapes aren't in the accessibility tree, so there's nothing to locate. A spec reads
-`compare.state()`, which returns `TestState` (`src/store/testState.ts`): slots, layout,
-display scale, annotations in native canvas pixels, selection, tool, text draft, undo
-and redo counts.
+`compare.state()` returns `TestState` (`src/store/testState.ts`): slots, layout, display
+scale, annotations in native canvas pixels, selection, tool, text draft, undo and redo
+counts.
 
-- **Don't read Konva** (`window.Konva`, node attributes) in a spec or the page object. The
-  manual `canvas-check` skill does, for looking; specs don't, because a Konva upgrade or
-  a bundling change breaks them for no product reason.
-- **Need to see something new?** Add a field to `TestState` and `readTestState`, with a
-  unit test in `testState.test.ts` first. Adding is free. **Renaming or removing a field
-  breaks specs**: change `e2e/` in the same commit.
+- **No Konva in specs or the page object** (`window.Konva`, node attributes). The manual
+  `canvas-check` skill reads Konva, for looking; specs don't.
+- **A new field** goes into `TestState` and `readTestState` with a unit test in
+  `testState.test.ts` first. **Renaming or removing one** changes `e2e/` in the same commit.
 - **Import the app's types** (`import type { TestState } from '../../src/store/testState'`).
   At step 8 the first specs asserted `kind: 'rectangle'`; the type-check failed, because
-  the model says `'rect'`. A hand-written copy of the type would have let that through.
-- **Load images with `compare.loadPair`**, or call `compare.canvasSettled()` after
-  getting them in another way (a paste). The app publishes the display scale just after
-  the canvas first renders; until then `state().scale` is stale, and every coordinate
-  computed from it is off. `canvasSettled` waits until the canvas is on screen at the
-  size the state says it has. The first `e2e-review` of this suite found specs that read
-  the scale straight after the canvas appeared.
-- State is plain data, read at one instant. **Poll it** after any action:
-  `await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)`,
-  then read once more for the details. A bare `expect(await compare.state())` right
-  after an action is a non-retrying assertion: documented as a cause of flaky tests.
+  the model says `'rect'`.
+- **Load images with `compare.loadPair`**, or call `compare.canvasSettled()` after getting
+  them another way (a paste): until the app publishes the display scale, `state().scale`
+  is stale. The first review of this suite found specs that read the scale straight after
+  the canvas appeared.
+- Poll after any action, then read once more for details:
+  `await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)`.
 
 ## Driving the canvas
 
-Give helpers **native canvas coordinates** (the ones annotations are stored in). The page
-object converts: screen = canvas element's top-left + point × `state.scale`.
+Helpers take **native canvas coordinates**; `ComparePage` converts (screen = the canvas
+element's top-left + point × `state.scale`).
 
-- `compare.drag(from, to)` draws, moves and resizes. It reaches `from` with
-  `canvas.hover({ position })`, a locator action, so Playwright waits until the canvas
-  is visible, has stopped moving and would receive the press. Then it uses
-  `page.mouse.down/move/up`. Raw mouse calls **wait for nothing** (they aren't in
-  Playwright's actionability table; they only dispatch events), so never start a
-  gesture with `page.mouse.move` to a computed point: on a page still laying out, the
-  press lands on whatever is there.
-- `compare.clickCanvas` and `doubleClickCanvas` are `canvas.click/dblclick({ position })`.
-- Keep `steps` on the drag's move. Konva starts a drag only after the pointer has
-  travelled a few pixels, and the drawing code ignores a drag under `MIN_DRAG`: one
-  jump from press to release can be read as a click. (Playwright documents `steps`;
-  that Konva needs it is this repo's observation.)
-- **Compute positions from state, not constants**, when they depend on the layout:
-  a resize handle is at the selected shape's corner (`x + width`, `y + height`), text
-  is double-clicked at `x + fontSize, y + fontSize / 2`, "on the Actual image" is
-  `layout.b.x + ...`.
-- **Allow for whole screen pixels.** A requested canvas point lands within one screen
-  pixel, which is `1 / scale` canvas pixels: assert with
-  `screenPixels(state, n)` from `support/annotations.ts`, never `toBe` on a coordinate
-  that came through the mouse. Counts, ids, kinds and text are exact.
-- Narrow a kind with `shapes(state, 'rect')`, so the test body has no `if`.
+- `compare.drag(from, to)` draws, moves and resizes: `canvas.hover({ position })` first,
+  then `page.mouse.down/move/up`. `compare.clickCanvas` and `doubleClickCanvas` are
+  `canvas.click/dblclick({ position })`.
+- Keep `steps` on the drag's move: Konva starts a drag only after the pointer has
+  travelled a few pixels, and the drawing code ignores a drag under `MIN_DRAG`. (That
+  Konva needs it is this repo's observation.)
+- Positions from state: a resize handle at `x + width`, `y + height`; text double-clicked
+  at `x + fontSize, y + fontSize / 2`; "on the Actual image" is `layout.b.x + ...`.
+- Coordinates that came through the mouse: `screenPixels(state, n)` from
+  `support/annotations.ts`. Narrow a kind with `shapes(state, 'rect')`, so the test body
+  has no `if`.
 
 ## Keyboard, clipboard, files
 
 - **Window shortcuts** (undo, redo, Delete, Escape, paste) go through
-  `compare.press / undo / redo / paste`, which use the page's keyboard: the app hears
-  them on `window`, so there's no element to send them to. That's the one place
-  `page.keyboard` is right; Playwright's docs otherwise prefer `locator.press`.
+  `compare.press / undo / redo / paste`, on the page's keyboard: the app hears them on
+  `window`, so there's no element to send them to. That's the one place `page.keyboard`
+  is right.
 - **Typing** goes to a locator: `compare.typeText` (`pressSequentially`, which appends)
   and `finishText` (`press('Enter')` on the editor).
 - **Paste is real.** `compare.copyToClipboard(sample)` writes a PNG with
   `navigator.clipboard.write`, and `paste()` presses ⌘V / Ctrl+V. The config grants
-  `clipboard-read` and `clipboard-write`. Since Playwright 1.62 the headless clipboard
-  is isolated from the machine's (documented). Which browsers support these
-  permissions isn't documented; this suite is Chromium only. Don't replace this with a
-  synthetic `paste` event: that tests the handler, not the browser.
-- **Drop** uses `locator.drop({ files })` (Playwright 1.60+), an external drag-and-drop.
+  `clipboard-read` and `clipboard-write`. Since Playwright 1.62 the headless clipboard is
+  isolated from the machine's (documented). This suite is Chromium only. Don't replace
+  it with a synthetic `paste` event: that tests the handler, not the browser.
+- **Drop** uses `locator.drop({ files })` (Playwright 1.60+).
 - **File inputs:** `compare.chooseFile(label, path | { name, mimeType, buffer })`. A
-  **filled slot has no file input** (it shows Clear instead), so replace an image there
-  by paste or drop.
+  **filled slot has no file input** (it shows Clear instead): replace an image there by
+  paste or drop.
 
 ## Samples
 
-- Use `pair`, `mixed` (a phone beside a desktop capture), `tall` (two phone captures) or `retina` from
-  `data/samples.ts`. Sizes come from the PNG headers, so expectations are derived, not
-  typed in.
-- **Pick the sample that can show the change.** `pair` is two images of the same size:
-  every normalization mode lays them out the same way. A spec about layout, modes or
-  annotations following an image must use `mixed`. At step 8 the first "shape stays on
-  its image when the mode changes" spec used `pair` and still passed with the layout
-  sync removed from `main.tsx`.
+- `pair`, `mixed` (a phone beside a desktop capture), `tall` (two phone captures) or
+  `retina`, from `data/samples.ts`. Sizes come from the PNG headers.
+- **`pair` can't show layout:** it's two images of the same size, so every normalization
+  mode lays them out the same way. A spec about layout, modes or annotations following
+  an image uses `mixed`. At step 8 a "shape stays on its image when the mode changes"
+  spec used `pair` and passed with the layout sync removed from `main.tsx`.
+- `pair`, `mixed` and `retina` are all limited by the window's **width** at 1440x900;
+  only `tall` is limited by its height. A "no taller than 75% of the window" assertion
+  held with the limit removed until a `tall` case was added.
 - New samples are drawn by `apps/desktop/fixtures/generate.mjs` (no dependencies,
   deterministic). Add to it and rerun it; never add a real screenshot. The repo is public.
 
 ## Prove the spec can fail
 
-A green e2e run proves the page didn't crash. For each new spec, break the behavior it
-names and watch it fail, then restore. **Commit everything first** (`git status` must be
-clean), then mutate, run, and `git checkout -- <file>`; or use
-`kit-testing:review-tests`'s `mutate.sh`, which backs the file up. At step 7(a) a
-mutation was restored with `git checkout` while the same file held an uncommitted edit,
-and the edit went with it. The suite rebuilds on every run, so a
-mutation takes a few seconds. Mutations that worked at step 8:
+For each new spec, break the behavior it names and watch it fail. Use
+`kit-testing:review-tests`' `mutate.sh`, or copy the file first and restore it from the
+copy: **never `git checkout -- <file>`**. At step 7(a) a mutation restored that way took
+an uncommitted edit to the same file with it. The suite rebuilds on every run, so a
+mutation takes a few seconds. Mutations that worked:
 
 | Behavior | Break | Spec that must fail |
 |---|---|---|
@@ -140,63 +124,70 @@ mutation takes a few seconds. Mutations that worked at step 8:
 | copy writes a PNG | `'text/plain'` for `'image/png'` in the `ClipboardItem` | copies the image |
 | the stub's image is the canvas | `...layout.a` for `...layout.canvas` | the finding stub validates |
 
-Then `npm run e2e -- --repeat-each 10`. In CI a test that passes only on a retry fails
-the run (`failOnFlakyTests`).
+Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
+CI a test that passes only on a retry fails the run (`failOnFlakyTests`).
 
 ## Accessibility scan
 
 `scanA11y()` (fixture) runs axe with the WCAG 2.0/2.1 A and AA tags and returns trimmed
-problems; assert `toEqual([])`.
-- Put the page in the state you mean **before** scanning (a web-first assertion on
-  something that state shows). Documented: scan results describe the page at that instant.
-- The `<canvas>` is excluded: its content is pixels. Automated scans find common
-  problems only; the plan records "the canvas has no keyboard path" as a known limit.
-- Don't add `exclude()` or `disableRules()` to get green. Fix the markup, or ask.
+problems; assert `toEqual([])`. The `<canvas>` is excluded on purpose (its content is
+pixels); the plan records "the canvas has no keyboard path" as a known limit. Put the
+page in the state you mean before scanning.
 
 ## Pixel checks
 
-The label specs (step 7(a)) are the first to read pixels: `compare.labelPixels(slot)`
-screenshots the area above an image, and a spec compares two of those with
-`Buffer.equals` ("the label changed", "the other one didn't"). Both come from the same
-run, so no baseline is stored and the platform doesn't matter.
-- **The canvas repaints on the next animation frame** after a change (Konva batches
-  draws). Pixels read straight after an action can be the old picture, which makes a
-  "changed" check flaky and an "unchanged" check blind. `labelPixels` calls
-  `compare.canvasPainted()` first (two animation frames, not a timeout); do the same
-  before any other screenshot of the canvas.
-- Poll for a change (`expect.poll(async () => (await labelPixels()).equals(before)).toBe(false)`);
-  read once for "unchanged", after the state it depends on has been polled.
-
-Export against the screen (`export.spec.ts`, step 7(b)):
-- No stored baselines: Playwright names them per platform and CI is Linux. The spec
-  compares two images from **the same run**, the downloaded PNG (`compare.exportPng` /
-  `exportWithShortcut`, through the `download` event) and `compare.canvasScreenshot()`.
-- They're only comparable at **scale 1**: the spec sets a viewport wide enough for the
-  sample pair (`test.use({ viewport: { width: 1920, height: 1200 } })`) and asserts
-  `state.scale` is 1 first. At smaller windows, check the PNG's size against
-  `layout.canvas` (`pngSize`) instead.
-- Decode in the browser (`compare.pixels`, `createImageBitmap` and `getImageData`), so
-  no image library is needed, and compare with `pixelDifference` (`support/pixels.ts`).
-  The measured difference was zero, so the spec allows none.
-- Put the screen in the state the export should match before the screenshot: the export
-  leaves out the selection's handles, so deselect (Escape, then poll `selectedId`).
-- **A font check must read the faces.** `document.fonts.check('700 16px Inter')` and
-  `fonts.load()` succeed with only the 400 face bundled: the browser uses the nearest
-  weight. `compare.loadedFontWeights` lists the loaded faces themselves. A mutation
-  check found this.
+- **The canvas repaints on the next animation frame** (Konva batches draws), so call
+  `compare.canvasPainted()` (two animation frames, not a timeout) before any screenshot
+  of it. `compare.labelPixels(slot)` does this already.
+- Label specs (step 7(a)) compare two `labelPixels` from the same run with
+  `Buffer.equals`: poll for "changed"; read once for "unchanged", after the state it
+  depends on has been polled.
+- **Export against the screen** (`export.spec.ts`, step 7(b)): the downloaded PNG
+  (`compare.exportPng` / `exportWithShortcut`) against `compare.canvasScreenshot()`, at
+  **scale 1** only: the spec sets a 1920x1200 viewport and asserts `state.scale` is 1
+  first. At smaller windows, check the PNG's size against `layout.canvas` (`pngSize`).
+  Decode in the browser (`compare.pixels`) and compare with `pixelDifference`
+  (`support/pixels.ts`); the measured difference was zero, so the spec allows none.
+  Deselect first (Escape, then poll `selectedId`): the export leaves out the handles.
+- **A font check must read the faces.** `document.fonts.check('700 16px Inter')`
+  succeeds with only the 400 face bundled; `compare.loadedFontWeights` lists the loaded
+  faces. A mutation check found this.
 - An export during a drag: `compare.startDrag(from, to)`, export with the shortcut, then
   `releaseMouse()`.
 
-## Locators: role and name first, a test id where the name isn't stable
+## Locators
 
-- Default to role and accessible name. Such a locator is also a check: it only matches a
-  real button, group or textbox with that name, so losing the role or the name fails a
-  spec, which is an accessibility regression worth hearing about.
-- Use a test id when the name is **user data, generated, or absent**: the slots (their
-  labels are editable, and multi-image adds and removes them) and the canvas container.
-- When a test id replaces a name, keep **one** spec that finds the element by role and
-  name (`slotByName`), so that protection isn't lost.
-- Every locator lives in `ComparePage`, so a renamed control is a one-line change.
+- Role and accessible name by default. A test id where the name is **user data,
+  generated, or absent**: the slots (their labels are editable, and multi-image adds and
+  removes them) and the canvas container. Keep **one** spec that finds a slot by role and
+  name (`slotByName`).
+- Every locator lives in `ComparePage`.
+
+## Reviewing
+
+Run `kit-testing:review-tests` (its `e2e-review.md` has the general checklist, runs and
+flow map, with `<e2e>` = `apps/desktop/e2e`), and add these:
+
+```sh
+cd apps/desktop
+grep -rnE "window\.Konva|Konva\.stages" e2e        # read the test state instead
+grep -rnE "from '@playwright/test'" e2e/*.spec.ts  # specs import ./fixtures
+```
+
+- A coordinate through the mouse compared with `toBe`, not `screenPixels`.
+- Screen coordinates typed into a spec, or a handle, text or image position hard-coded
+  instead of computed from the state.
+- A drag with its `steps` removed, or one that never releases.
+- A screenshot of the canvas taken before `compare.canvasPainted()`.
+- `pair` in a spec about layout, modes, or annotations following an image.
+- Literals copied from the app instead of derived from `data/samples.ts`, the state, or
+  the app's types.
+- A `TestState` field renamed or removed without the specs changing in the same commit,
+  or added with no unit test in `testState.test.ts`.
+- The `__compareTest` switch still compared with `=== 'true'`, and still absent from the
+  normal build (the grep in **The setup**).
+
+If a review turns up a rule that isn't here, add it in the same PR, with what happened.
 
 ## Traps met so far
 
@@ -208,16 +199,10 @@ Export against the screen (`export.spec.ts`, step 7(b)):
 - Parameter properties (`constructor(private page: Page)`) don't compile here
   (`erasableSyntaxOnly`), and since Playwright 1.65 field initialisers that use one
   break at runtime: assign fields in the constructor body.
-- **Keys that move the caret differ by platform.** `End` and `Home` don't move the caret in
-  a text field on macOS, and focusing a field leaves the caret at the start, so
+- **Keys that move the caret differ by platform.** `End` and `Home` don't move the caret
+  in a text field on macOS, and focusing a field leaves the caret at the start, so
   `press('End')` then `press('Backspace')` deletes nothing locally and a character on
-  Linux CI. Put the caret at the end with `selectText()` then `ArrowRight`
-  (`compare.pressAtEndOfLabel`), or replace the whole value with `fill`.
-- A "nothing happens" assertion has nothing to wait for, so find the signal that would be
-  there at once if something had happened. For a paste, a slot that took it is in
-  `state.loadingSlots` in the same tick, before its image arrives: assert that's empty,
-  then the names. Reading only the names can be too early to see a wrong paste.
-- Each sample can show some changes and not others. `pair`, `mixed` and `retina` are all
-  limited by the window's **width** at 1440x900; only `tall` is limited by its height.
-  The first smoke spec's "no taller than 75% of the window" assertion held with the
-  limit removed, until a `tall` case was added.
+  Linux CI. Use `selectText()` then `ArrowRight` (`compare.pressAtEndOfLabel`), or `fill`.
+- A "nothing happens" assertion for a paste: a slot that took it is in
+  `state.loadingSlots` in the same tick, before its image arrives. Assert that's empty,
+  then the names.
