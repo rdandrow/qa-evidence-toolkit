@@ -17,6 +17,7 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+import { hasUnexportedWork, markExported } from './unexportedWork'
 import { fakeDesktopApp } from '../test/fakeDesktopApp'
 
 // Cutting out the empty panels draws on a real canvas, which jsdom lacks: canvasExport.test.ts
@@ -230,6 +231,32 @@ describe('comparison export', () => {
     await expect(copyComparison()).rejects.toThrow('An image is still loading')
     expect(comparisonFindingStub()).toBeNull()
     expect(seen).toEqual([])
+  })
+
+  describe('what counts as exported', () => {
+    it('is the comparison as it was drawn, once it is saved or copied', async () => {
+      setExportStage(fakeStage().stage)
+      const app = fakeDesktopApp()
+      markExported(null)
+
+      await saveComparison() // cancelled
+      expect(hasUnexportedWork()).toBe(true)
+
+      app.saveImage.mockResolvedValue({ status: 'failed', reason: 'The disk is full' })
+      await expect(saveComparison()).rejects.toThrow('The disk is full')
+      expect(hasUnexportedWork()).toBe(true)
+
+      app.saveImage.mockResolvedValue({ status: 'saved', name: 'a.png' })
+      await saveComparison()
+      expect(hasUnexportedWork()).toBe(false)
+
+      useLayoutModeStore.getState().setMode('fit')
+      const write = vi.fn<(items: ClipboardItem[]) => Promise<void>>(() => Promise.resolve())
+      vi.stubGlobal('ClipboardItem', vi.fn())
+      await copyComparison({ write } as unknown as Clipboard)
+      expect(hasUnexportedWork()).toBe(false)
+      vi.unstubAllGlobals()
+    })
   })
 
   describe('markupLeftOut', () => {

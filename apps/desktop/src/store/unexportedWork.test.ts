@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRect, createText, DEFAULT_STYLE } from '../lib/annotations'
+import { useAnnotationsStore } from './annotations'
+import { useImageSlotsStore } from './imageSlots'
+import { useLayoutModeStore } from './layoutMode'
+import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
+import { useTextEditorStore } from './textEditor'
+import { currentWork, hasUnexportedWork, markExported, watchUnexportedWork } from './unexportedWork'
+
+const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
+const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
+const note = createText('t1', { x: 0, y: 0 }, 'Note', DEFAULT_STYLE)
+
+describe('unexported work', () => {
+  beforeEach(() => {
+    useImageSlotsStore.setState({ slots: { A: image, B: null } })
+    useLayoutModeStore.setState({ mode: 'match-height' })
+    useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS } })
+    useAnnotationsStore.setState({ annotations: [note], selectedId: null })
+    useTextEditorStore.setState({ editing: null, draft: '' })
+    markExported(null)
+  })
+
+  it('is none without an image, whatever else was set', () => {
+    useImageSlotsStore.setState({ slots: { A: null, B: null } })
+    expect(hasUnexportedWork()).toBe(false)
+  })
+
+  it('is there from the first image on, until it is exported', () => {
+    expect(hasUnexportedWork()).toBe(true)
+    markExported(currentWork())
+    expect(hasUnexportedWork()).toBe(false)
+  })
+
+  it.each<[string, () => void]>([
+    ['an image', () => useImageSlotsStore.getState().setSlotImage('B', image)],
+    ['a replaced image', () => useImageSlotsStore.getState().setSlotImage('A', { ...image, name: 'new.png' })],
+    ['markup', () => useAnnotationsStore.getState().add(rect)],
+    ['the layout', () => useLayoutModeStore.getState().setMode('fit')],
+    ['a label', () => useSlotLabelsStore.getState().setLabel('A', 'Build 12')],
+    [
+      'text still being typed',
+      () => {
+        useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+        useTextEditorStore.getState().setDraft('Hi')
+      },
+    ],
+    [
+      'existing text being changed',
+      () => {
+        useTextEditorStore.getState().startEdit('t1')
+        useTextEditorStore.getState().setDraft('Notes')
+      },
+    ],
+  ])('is there again after changing %s', (_, change) => {
+    markExported(currentWork())
+    change()
+    expect(hasUnexportedWork()).toBe(true)
+  })
+
+  it.each<[string, () => void]>([
+    ['selecting a shape', () => useAnnotationsStore.getState().select('t1')],
+    ['adding an empty slot', () => useImageSlotsStore.getState().addSlot()],
+    ['the label of a slot with no image', () => useSlotLabelsStore.getState().setLabel('B', 'Later')],
+    ['opening text and changing nothing', () => useTextEditorStore.getState().startEdit('t1')],
+    ['opening the text editor and typing nothing', () => useTextEditorStore.getState().startNew({ x: 1, y: 1 })],
+  ])('is not made by %s', (_, change) => {
+    markExported(currentWork())
+    change()
+    expect(hasUnexportedWork()).toBe(false)
+  })
+
+  it('is there when something changed while the export was being made', () => {
+    const drawn = currentWork()
+    useAnnotationsStore.getState().add(rect)
+    markExported(drawn)
+    expect(hasUnexportedWork()).toBe(true)
+  })
+
+  describe('watching it', () => {
+    let stop = () => {}
+    afterEach(() => stop())
+
+    it('tells what it is at the start, and then only when it changes', () => {
+      const told = vi.fn<(unexported: boolean) => void>()
+      useImageSlotsStore.setState({ slots: { A: null, B: null } })
+      stop = watchUnexportedWork(told)
+
+      useImageSlotsStore.getState().setSlotImage('A', image)
+      useAnnotationsStore.getState().add(rect)
+      markExported(currentWork())
+      useTextEditorStore.getState().startNew({ x: 1, y: 1 })
+      useTextEditorStore.getState().setDraft('Hi')
+
+      expect(told.mock.calls).toEqual([[false], [true], [false], [true]])
+    })
+
+    it('stops when told to', () => {
+      const told = vi.fn<(unexported: boolean) => void>()
+      watchUnexportedWork(told)()
+      markExported(currentWork())
+      expect(told).toHaveBeenCalledTimes(1)
+    })
+  })
+})

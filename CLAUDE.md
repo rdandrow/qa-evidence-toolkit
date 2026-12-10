@@ -95,6 +95,8 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
   isn't documented, so in the desktop app the page ignores the keys the menu lists, and the menu
   sends a command instead (`useMenuCommands`). A new shortcut with a menu item goes in `menu.ts`,
   in `useAnnotationKeyboard` for browsers, and in `lib/shortcuts.ts`.
+- Closing asks first while there's work that wasn't exported or copied (`store/unexportedWork.ts`).
+  Anything new that an export shows belongs in its `currentWork()`.
 - Electron carries its own Node (24 in Electron 45), older than `.nvmrc`'s: `electron/` code
   must run on that one.
 

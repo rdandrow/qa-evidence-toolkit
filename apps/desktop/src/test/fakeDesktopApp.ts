@@ -8,6 +8,7 @@ export function fakeDesktopApp() {
     saveImage: vi.fn<DesktopApp['saveImage']>(() => Promise.resolve({ status: 'cancelled' })),
     openImages: vi.fn<DesktopApp['openImages']>(() => Promise.resolve({ files: [], leftOut: 0 })),
     setHasImage: vi.fn<DesktopApp['setHasImage']>(),
+    setUnexportedWork: vi.fn<DesktopApp['setUnexportedWork']>(),
     onCommand: vi.fn<DesktopApp['onCommand']>((handler) => {
       handlers.add(handler)
       return () => void handlers.delete(handler)

@@ -13,10 +13,11 @@ afterEach(() => rm(folder, { recursive: true }))
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
 
-function setup({ save = null, open = [] }: { save?: string | null; open?: string[] } = {}) {
+function setup({ save = null, open = [], close = false }: { save?: string | null; open?: string[]; close?: boolean } = {}) {
   const dialogs = {
     save: vi.fn<Dialogs['save']>(() => Promise.resolve(save)),
     open: vi.fn<Dialogs['open']>(() => Promise.resolve(open)),
+    confirmClose: vi.fn<Dialogs['confirmClose']>(() => Promise.resolve(close)),
   }
   return { dialogs, files: createFiles(dialogs, folder) }
 }
@@ -142,5 +143,20 @@ describe('opening images', () => {
 
     await files.saveImage('a.png', png)
     expect(dialogs.save).toHaveBeenLastCalledWith(path.join(folder, 'a.png'))
+  })
+})
+
+describe('asking before the window closes', () => {
+  it.each([true, false])('gives the answer: %s', async (close) => {
+    await expect(setup({ close }).files.confirmClose()).resolves.toBe(close)
+  })
+
+  it('stays open, without asking twice, while a dialog is up', async () => {
+    const { files, dialogs } = setup({ close: true })
+    dialogs.save.mockReturnValueOnce(new Promise(() => {}))
+    void files.saveImage('a.png', png)
+
+    await expect(files.confirmClose()).resolves.toBe(false)
+    expect(dialogs.confirmClose).not.toHaveBeenCalled()
   })
 })

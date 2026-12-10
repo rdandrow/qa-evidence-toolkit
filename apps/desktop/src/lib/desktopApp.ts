@@ -33,6 +33,8 @@ export interface DesktopApp {
   openImages: (most: number) => Promise<OpenedFiles>
   /** Tells the menu whether there's an image, so it can offer Export and Copy. */
   setHasImage: (hasImage: boolean) => void
+  /** Tells the app whether closing would lose work, so it can ask first. */
+  setUnexportedWork: (unexported: boolean) => void
   /** Calls `handler` for each menu item chosen. Returns a function that stops it. */
   onCommand: (handler: (command: MenuCommand) => void) => () => void
 }

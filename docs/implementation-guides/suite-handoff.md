@@ -69,7 +69,7 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | When to start the Electron shell | After annotations and export work in the browser |
 | Publishing to npm | No |
 | Where the Electron shell lives | Decided 2026-12-10: inside `apps/desktop`, in its own `electron/` folder. Projects that ship only a desktop app do this; those that also ship the same interface on the web split it. Revisit if a hosted version is ever wanted |
-| When the desktop window closes | The app quits, and work that wasn't exported is lost without a question. Decide whether it should ask first, or wait for project save and load |
+| When the desktop window closes | Decided 2026-12-10: the app quits, and asks first when the comparison has changed since it was last exported or copied. Revisit with project save and load |
 | When the AI layer (section 9) is built | After Phase 4, as its own step. No numbered step builds it today, so v1 ships without it unless the owner schedules one |
 | Secrets visible in screenshots | The redaction engine is text-only. Default: say so in the UI and docs, and leave a redact-box annotation tool for after the MVP |
 | The longest label | 60 characters (`LABEL_MAX_LENGTH`). Since the UI polish pass the card counts the characters from 45 on, and cuts a long label with an ellipsis while it isn't being edited (the field shows about 25). Lower the limit if testing shows long labels get in the way |

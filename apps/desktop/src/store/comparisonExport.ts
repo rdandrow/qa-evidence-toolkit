@@ -25,6 +25,7 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+import { currentWork, markExported } from './unexportedWork'
 
 /**
  * Export, copy and the finding stub: each one draws the comparison as it is now, from the
@@ -110,21 +111,29 @@ export function markupLeftOut(): boolean {
  */
 export async function saveComparison(now = new Date()): Promise<string | null> {
   const canvas = renderOrFail()
+  // Taken once the drawing has committed an open text edit, and before anything can change.
+  const work = currentWork()
   const name = exportFileName(now)
   const png = await canvasToPng(canvas)
   const app = desktopApp()
   if (!app) {
     downloadBlob(png, name)
+    markExported(work)
     return name
   }
   const result = await app.saveImage(name, new Uint8Array(await png.arrayBuffer()))
   if (result.status === 'failed') throw new Error(result.reason)
-  return result.status === 'saved' ? result.name : null
+  if (result.status === 'cancelled') return null
+  markExported(work)
+  return result.name
 }
 
 /** Copies the comparison to the clipboard as a PNG. */
 export async function copyComparison(clipboard?: Clipboard) {
-  await copyPngToClipboard(canvasToPng(renderOrFail()), clipboard)
+  const canvas = renderOrFail()
+  const work = currentWork()
+  await copyPngToClipboard(canvasToPng(canvas), clipboard)
+  markExported(work)
 }
 
 /**

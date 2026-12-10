@@ -69,6 +69,39 @@ export class DesktopShell {
     }, filePaths)
   }
 
+  /** Answers the question about closing, and says later how often it was asked. */
+  async answerCloseQuestion(answer: 'cancel' | 'close') {
+    await this.app.evaluate(({ dialog }, choice) => {
+      const asked = { times: 0 }
+      Object.assign(globalThis, { closeQuestion: asked })
+      dialog.showMessageBox = (...args: unknown[]) => {
+        asked.times += 1
+        const { buttons = [] } = args.at(-1) as Electron.MessageBoxOptions
+        const response = buttons.findIndex((label) => label.startsWith(choice === 'close' ? 'Close' : 'Cancel'))
+        return Promise.resolve({ response, checkboxChecked: false })
+      }
+    }, answer)
+  }
+
+  async timesAskedToClose(): Promise<number> {
+    return this.app.evaluate(
+      () => (globalThis as { closeQuestion?: { times: number } }).closeQuestion?.times ?? 0,
+    )
+  }
+
+  /** Closes the window (⌘W, the red button) or quits (⌘Q). Returns before it's done. */
+  async leave(how: 'close' | 'quit') {
+    await this.app.evaluate(({ app, BrowserWindow }, way) => {
+      // After this call has returned: the app may be gone right away.
+      setTimeout(() => (way === 'quit' ? app.quit() : BrowserWindow.getAllWindows()[0].close()), 50)
+    }, how)
+  }
+
+  /** Resolves when the app has ended. */
+  async ended() {
+    if (this.app.process().exitCode === null) await this.app.waitForEvent('close')
+  }
+
   /** What Edit > Paste does, with whatever is on the Mac's clipboard. */
   async paste() {
     await this.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.paste())

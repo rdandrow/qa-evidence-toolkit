@@ -109,6 +109,36 @@ test('undoes from the menu: the last shape, or the typing in a text field', asyn
   await expect.poll(async () => (await compare.state()).annotations.map((a) => a.kind)).toEqual(['ellipse'])
 })
 
+for (const how of ['close', 'quit'] as const) {
+  test(`asks before a ${how} loses work that was not exported`, async ({ shell, compare }) => {
+    await compare.loadPair(pair)
+    await shell.answerCloseQuestion('cancel')
+
+    await shell.leave(how)
+    await expect.poll(() => shell.timesAskedToClose()).toBe(1)
+    expect(await shell.windowCount()).toBe(1)
+    expect((await compare.state()).layout).not.toBeNull()
+
+    await shell.answerCloseQuestion('close')
+    const ended = shell.ended()
+    await shell.leave(how)
+    await ended
+  })
+
+  test(`does not ask on a ${how} once the work is exported`, async ({ shell, compare }, testInfo) => {
+    await compare.loadPair(pair)
+    await shell.answerSaveDialog(testInfo.outputPath('a.png'))
+    await compare.exportButton.click()
+    await expect(compare.exportStatus).toContainText('Saved a.png')
+    // Were it asked, this answer would keep the app open.
+    await shell.answerCloseQuestion('cancel')
+
+    const ended = shell.ended()
+    await shell.leave(how)
+    await ended
+  })
+}
+
 test('copies the comparison and pastes it back as an image', { tag: '@clipboard' }, async ({ shell, compare }) => {
   await compare.loadPair(pair)
   const { layout } = await compare.state()

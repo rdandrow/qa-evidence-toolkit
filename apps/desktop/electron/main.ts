@@ -32,6 +32,7 @@ const testPage = app.isPackaged ? undefined : process.env.COMPARE_PAGE_DIR
 const pageFolder = path.resolve(here, '..', testPage ?? 'dist')
 
 app.setName('QA Evidence Toolkit')
+if (testPage) app.setActivationPolicy('accessory')
 
 // Must happen before the app is ready. `secure` gives the page the clipboard.
 protocol.registerSchemesAsPrivileged([
@@ -39,6 +40,8 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let mainWindow: BrowserWindow | null = null
+/** Whether closing would lose work, as the page last said. */
+let unexportedWork = false
 let files: ReturnType<typeof createFiles>
 
 async function servePage(request: Request): Promise<Response> {
@@ -71,7 +74,16 @@ function createWindow() {
     },
   })
   mainWindow = window
-  window.once('ready-to-show', () => window.show())
+  // Tests run beside someone's work: their windows don't take the keyboard.
+  window.once('ready-to-show', () => (testPage ? window.showInactive() : window.show()))
+  // Quitting closes the window too, so this covers both. Closing the window then ends the app.
+  window.on('close', (event) => {
+    if (!unexportedWork) return
+    event.preventDefault()
+    void files.confirmClose().then((close) => {
+      if (close) window.destroy()
+    })
+  })
   window.on('closed', () => {
     mainWindow = null
   })
@@ -111,6 +123,20 @@ function connectPage() {
           : dialog.showOpenDialog(options))
         return canceled ? [] : filePaths
       },
+      async confirmClose() {
+        const options: Electron.MessageBoxOptions = {
+          type: 'warning',
+          message: 'Close without exporting?',
+          detail: 'The comparison has changed since it was last exported or copied. Closing will lose it.',
+          buttons: ['Cancel', 'Close Without Exporting'],
+          defaultId: 0,
+          cancelId: 0,
+        }
+        const { response } = await (mainWindow
+          ? dialog.showMessageBox(mainWindow, options)
+          : dialog.showMessageBox(options))
+        return response === 1
+      },
     },
     app.getPath('downloads'),
   )
@@ -122,6 +148,10 @@ function connectPage() {
   ipcMain.handle(CHANNELS.openImages, (event, most: unknown) => {
     requireAppPage(event)
     return files.openImages(most)
+  })
+  ipcMain.on(CHANNELS.unexportedWork, (event, unexported: unknown) => {
+    requireAppPage(event)
+    unexportedWork = unexported === true
   })
   ipcMain.on(CHANNELS.hasImage, (event, hasImage: unknown) => {
     requireAppPage(event)

@@ -26,6 +26,9 @@ export const test = base.extend<Fixtures>({
         // As users run it. Playwright turns the sandbox off otherwise.
         chromiumSandbox: true,
       })
+      // Some tests end the app themselves. There's no trace to take from it then.
+      let ended = false
+      app.on('close', () => (ended = true))
       try {
         // The `trace` option covers only browsers Playwright starts itself.
         const { tracing } = app.context()
@@ -33,9 +36,13 @@ export const test = base.extend<Fixtures>({
         await provide(new DesktopShell(app, await app.firstWindow()))
         const failed = testInfo.status !== testInfo.expectedStatus
         const trace = testInfo.outputPath('trace.zip')
-        await tracing.stop(failed ? { path: trace } : undefined)
-        if (failed) await testInfo.attach('trace', { path: trace, contentType: 'application/zip' })
+        if (!ended) {
+          await tracing.stop(failed ? { path: trace } : undefined)
+          if (failed) await testInfo.attach('trace', { path: trace, contentType: 'application/zip' })
+        }
       } finally {
+        // Past the question about unexported work, and any dialog a test left open.
+        await app.evaluate(({ app: running }) => running.exit()).catch(() => {})
         await app.close()
       }
     } finally {

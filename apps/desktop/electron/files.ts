@@ -8,6 +8,8 @@ export interface Dialogs {
   save: (defaultPath: string) => Promise<string | null>
   /** The files to open, starting from `defaultPath`: none when it's cancelled. */
   open: (defaultPath: string) => Promise<string[]>
+  /** Whether to close and lose what wasn't exported. */
+  confirmClose: () => Promise<boolean>
 }
 
 /** The image types the page can draw, by file extension. */
@@ -43,7 +45,8 @@ async function read(file: string): Promise<OpenedFile> {
 }
 
 /**
- * Saving and opening for the page. The page never names a path: it suggests a file name, and
+ * Everything the app asks through a dialog: where to save, what to open, and whether to close
+ * with work that wasn't exported. The page never names a path: it suggests a file name, and
  * the person picks the place in a dialog, one dialog at a time.
  */
 export function createFiles(dialogs: Dialogs, startFolder: string) {
@@ -91,6 +94,9 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
       const files = await Promise.all(chosen.slice(0, most).map(read))
       return { files, leftOut: chosen.length - files.length }
     },
+
+    /** False while another dialog is up: that one is answered first. */
+    confirmClose: () => ask(dialogs.confirmClose, false),
 
     /** Whether a dialog is open, and the keyboard is its own. */
     isAsking: () => asking,
