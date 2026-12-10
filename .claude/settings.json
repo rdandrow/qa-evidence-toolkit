@@ -23,6 +23,16 @@
       "mcp__playwright__browser_network_request",
       "mcp__playwright__browser_find",
       "mcp__playwright__browser_wait_for"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git -C * push)",
+      "Bash(git -C * push *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr edit *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr close *)",
+      "Bash(gh workflow run *)"
     ]
   }
 }
