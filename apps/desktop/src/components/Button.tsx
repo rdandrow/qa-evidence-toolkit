@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 const VARIANTS = {
   /** A toolbar control: no frame until it's pointed at, filled while it's on. */
   quiet:
-    'h-control rounded-control text-ui text-ink not-disabled:not-aria-disabled:hover:bg-hover aria-pressed:bg-accent aria-pressed:text-on-accent aria-expanded:bg-accent aria-expanded:text-on-accent',
+    'h-control rounded-control text-ui text-ink not-disabled:not-aria-disabled:not-aria-pressed:not-aria-expanded:hover:bg-hover aria-pressed:bg-accent aria-pressed:text-on-accent aria-expanded:bg-accent aria-expanded:text-on-accent',
   /** An action beside others. */
   plain: 'h-control rounded-control border border-control-line bg-raised text-ui text-ink hover:bg-surface',
   /** The one action a group leads to. */

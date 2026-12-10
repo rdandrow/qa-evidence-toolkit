@@ -259,6 +259,11 @@ export class ComparePage {
     return this.tools.getByRole('button', { name, exact: true })
   }
 
+  /** A control's computed background color, to compare with another state's. */
+  async backgroundColor(control: Locator): Promise<string> {
+    return control.evaluate((element) => getComputedStyle(element).backgroundColor)
+  }
+
   async selectTool(name: ToolName) {
     await this.tool(name).click()
   }

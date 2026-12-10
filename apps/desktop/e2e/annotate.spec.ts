@@ -109,6 +109,18 @@ test.describe('annotating the comparison', () => {
 
     await expect.poll(async () => (await compare.state()).annotations).toEqual([])
   })
+
+  test('keeps the selected tool filled while it is pointed at', async ({ compare }) => {
+    await compare.selectTool('Rectangle')
+    // Moved away from, then back: its icon is white, so without the fill it can't be seen.
+    await compare.tool('Text').hover()
+    const filled = await compare.backgroundColor(compare.tool('Rectangle'))
+    expect(filled).not.toBe(await compare.backgroundColor(compare.tool('Ellipse')))
+
+    await compare.tool('Rectangle').hover()
+
+    await expect(compare.tool('Rectangle')).toHaveCSS('background-color', filled)
+  })
 })
 
 test.describe('annotations and the layout', () => {

@@ -243,14 +243,15 @@ Settled with the owner in the UI polish pass (reference: macOS Preview):
 How it's built:
 - **Messages** go through `store/notice.ts` and show in the header (`Notice`), where they
   can't move or cover the canvas. A confirmation goes by itself; a problem stays until it's
-  dismissed, or the images or the mode change. An error about one slot's file stays in its card.
+  dismissed, or the user changes the images or the mode. An error about one slot's file stays in its card.
 - **A drop or paste no slot takes** is caught by `useStrayIntake` (mounted in `App`), which
   says where it should go. A handler that takes a drop must call `preventDefault` on it, and
   one that doesn't must not: that's how the guard tells. Left alone, the browser opens the
   file in place of the app.
 - **The shortcuts panel** takes the focus and gives it back, and the canvas shortcuts are
-  `paused` while it's open (`store/shortcutsHelp.ts`). It doesn't end a pressed slot's turn:
-  the panel says to click a slot and then paste.
+  `paused` while it's open (`store/shortcutsHelp.ts`). A press or focus inside
+  `data-keeps-paste-target` doesn't end a pressed slot's turn: the panel says to click a slot
+  and then paste.
 
 ## Export, copy and the font
 

@@ -71,7 +71,7 @@ export function ShortcutsHelp() {
   }
 
   return (
-    <div ref={root} className="relative" onBlur={onBlur}>
+    <div ref={root} data-keeps-paste-target className="relative" onBlur={onBlur}>
       <Button
         variant="quiet"
         icon

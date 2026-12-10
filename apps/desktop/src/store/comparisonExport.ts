@@ -17,7 +17,7 @@ import { ANNOTATION_NAME } from '../lib/annotationTools'
 import { buildFindingStub } from '../lib/finding'
 import { NORMALIZATION_MODES } from '../lib/normalizationModes'
 import { layoutSlots, loadedSlots, slotIds } from '../lib/slots'
-import { useActiveSlotStore } from './activeSlot'
+import { STILL_LOADING, useActiveSlotStore } from './activeSlot'
 import { currentPlacements } from './annotationLayoutSync'
 import { currentLayout } from './currentLayout'
 import { useImageSlotsStore } from './imageSlots'
@@ -83,7 +83,7 @@ function imageOnTheWay(): boolean {
 }
 
 function renderOrFail(): HTMLCanvasElement {
-  if (imageOnTheWay()) throw new Error('An image is still loading')
+  if (imageOnTheWay()) throw new Error(STILL_LOADING)
   const rendered = renderComparison()
   if (!rendered) throw new Error('There is no comparison to export yet')
   return rendered.canvas

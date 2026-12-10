@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useSlotPaste } from './useSlotPaste'
 import { useActiveSlotStore } from '../store/activeSlot'
-import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 
 const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
@@ -186,21 +185,19 @@ describe('useSlotPaste', () => {
     expect(onFile).not.toHaveBeenCalled()
   })
 
-  it('stays the target while the shortcuts panel has the focus, and after it closes', () => {
+  it('stays the target when the shortcuts panel is pressed or focused', () => {
     mount('A')
     useActiveSlotStore.getState().setActive('A')
-    const elsewhere = document.body.appendChild(document.createElement('button'))
+    const help = document.body.appendChild(document.createElement('div'))
+    help.setAttribute('data-keeps-paste-target', '')
+    const button = help.appendChild(document.createElement('button'))
 
-    useShortcutsHelpStore.setState({ open: true })
-    elsewhere.focus()
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    button.focus()
     expect(useActiveSlotStore.getState().active).toBe('A')
 
-    elsewhere.blur()
-    useShortcutsHelpStore.setState({ open: false })
-    expect(useActiveSlotStore.getState().active).toBe('A')
-
-    elsewhere.focus()
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     expect(useActiveSlotStore.getState().active).toBeNull()
-    elsewhere.remove()
+    help.remove()
   })
 })

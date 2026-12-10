@@ -1,5 +1,6 @@
 import { pair } from './data/samples'
 import { expect, test } from './fixtures'
+import type { ComparePage } from './pages/ComparePage'
 import { shapes } from './support/annotations'
 
 test.describe('the shortcuts panel', () => {
@@ -26,18 +27,24 @@ test.describe('the shortcuts panel', () => {
     await expect.poll(async () => (await compare.state()).annotations).toEqual([])
   })
 
-  test('leaves the slot that was pressed as the paste target', async ({ compare }) => {
-    await compare.chooseFile('Expected', pair.expected.path)
-    await expect(compare.slotPreview('Expected')).toBeVisible()
-    await compare.pressSlot('Expected')
-    await compare.copyToClipboard(pair.actual)
+  for (const [how, open] of Object.entries({
+    'the ? key': (compare: ComparePage) => compare.press('?'),
+    'its button': (compare: ComparePage) => compare.shortcutsButton.click(),
+  })) {
+    test(`leaves the slot that was pressed as the paste target, opened with ${how}`, async ({ compare }) => {
+      await compare.chooseFile('Expected', pair.expected.path)
+      await expect(compare.slotPreview('Expected')).toBeVisible()
+      await compare.pressSlot('Expected')
+      await compare.copyToClipboard(pair.actual)
 
-    await compare.press('?')
-    await expect(compare.shortcutsPanel).toBeFocused()
-    await compare.press('Escape')
-    await compare.paste()
+      await open(compare)
+      await expect(compare.shortcutsPanel).toBeFocused()
+      await compare.press('Escape')
+      await expect(compare.shortcutsPanel).toBeHidden()
+      await compare.paste()
 
-    await expect.poll(async () => (await compare.state()).slots.A?.name).not.toBe(pair.expected.name)
-    expect((await compare.state()).slots.B).toBeNull()
-  })
+      await expect.poll(async () => (await compare.state()).slots.A?.name).not.toBe(pair.expected.name)
+      expect((await compare.state()).slots.B).toBeNull()
+    })
+  }
 })

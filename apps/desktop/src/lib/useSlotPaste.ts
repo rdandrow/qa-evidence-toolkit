@@ -1,7 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useActiveSlotStore } from '../store/activeSlot'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
-import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { clipboardHasText, getImageFileFromClipboard } from './clipboard'
 import { pasteTarget } from './pasteTarget'
 import { isTyping } from './useAnnotationKeyboard'
@@ -44,11 +43,11 @@ export function useSlotPaste(
       if (active === slot) setActive(null)
     }
 
-    // A press, or the keyboard focus, landing outside the zone. Not the shortcuts panel taking
-    // the focus: it says to click a slot and then paste, so reading it mustn't undo the click.
+    // A press, or the keyboard focus, landing outside the zone. Not in the shortcuts panel or
+    // its button: it says to click a slot and then paste, so reading it mustn't undo the click.
     function onLeave(event: Event) {
-      if (event.type === 'focusin' && useShortcutsHelpStore.getState().open) return
       if (event.target instanceof Node && zone.current?.contains(event.target)) return
+      if (event.target instanceof Element && event.target.closest('[data-keeps-paste-target]')) return
       endTurn()
     }
 

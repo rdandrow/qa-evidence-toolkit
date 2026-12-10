@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEvent, fireEvent, renderHook } from '@testing-library/react'
-import { useActiveSlotStore } from '../store/activeSlot'
+import { STILL_LOADING, useActiveSlotStore } from '../store/activeSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { useNoticeStore } from '../store/notice'
@@ -126,16 +126,41 @@ describe('useStrayIntake', () => {
 
   describe('a problem in the header', () => {
     it.each([
-      ['an image changes', () => useImageSlotsStore.getState().clearSlot('A')],
-      ['an image starts or finishes loading', () => useActiveSlotStore.getState().setLoading('A', true)],
+      ['an image is cleared', () => useImageSlotsStore.getState().clearSlot('A')],
+      ['a slot is added', () => useImageSlotsStore.getState().addSlot()],
+      ['an image starts loading', () => useActiveSlotStore.getState().setLoading('A', true)],
       ['the normalization mode changes', () => useLayoutModeStore.getState().setMode('fit')],
-    ])('goes when %s: it may no longer be true', (_, change) => {
+    ])('goes when %s: the user has moved on, and it may no longer be true', (_, change) => {
       useLayoutModeStore.setState({ mode: 'match-height' })
       renderHook(() => useStrayIntake())
       useNoticeStore.getState().show(NO_SLOT_FOR_PASTE, 'error')
 
       change()
 
+      expect(notice()).toBeNull()
+    })
+
+    it('stays when an image that was on the way arrives, or it would go before it is read', () => {
+      useImageSlotsStore.setState({ slots: { A: image, B: null } })
+      useActiveSlotStore.setState({ loading: ['B'] })
+      renderHook(() => useStrayIntake())
+      useNoticeStore.getState().show(NO_SLOT_FOR_DROP, 'error')
+
+      useImageSlotsStore.getState().setSlotImage('B', image)
+      useActiveSlotStore.getState().setLoading('B', false)
+
+      expect(notice()).not.toBeNull()
+    })
+
+    it('goes when it was about images still loading, once the last one is in', () => {
+      useActiveSlotStore.setState({ loading: ['A', 'B'] })
+      renderHook(() => useStrayIntake())
+      useNoticeStore.getState().show(`Couldn't export: ${STILL_LOADING}`, 'error')
+
+      useActiveSlotStore.getState().setLoading('A', false)
+      expect(notice()).not.toBeNull()
+
+      useActiveSlotStore.getState().setLoading('B', false)
       expect(notice()).toBeNull()
     })
 

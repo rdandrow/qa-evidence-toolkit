@@ -49,12 +49,28 @@ describe('Notice', () => {
     act(() => vi.advanceTimersByTime(NOTICE_MS * 10))
     expect(status()).toHaveTextContent('Every slot is full')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }))
+    const dismiss = screen.getByRole('button', { name: 'Dismiss message' })
+    dismiss.focus()
+    fireEvent.click(dismiss)
 
     expect(status()).toBeEmptyDOMElement()
     expect(screen.queryByRole('button', { name: 'Dismiss message' })).not.toBeInTheDocument()
     // The button is gone: the focus stays in the same place on the page, not back at its top.
     expect(status()).toHaveFocus()
+  })
+
+  it('keeps the place of a focused Dismiss button that goes by itself, and takes no other focus', () => {
+    render(<Notice />)
+    act(() => useNoticeStore.getState().show('An image is still loading', 'error'))
+    screen.getByRole('button', { name: 'Dismiss message' }).focus()
+
+    act(() => useNoticeStore.getState().clear())
+    expect(status()).toHaveFocus()
+
+    status().blur()
+    act(() => useNoticeStore.getState().show('Every slot is full', 'error'))
+    act(() => useNoticeStore.getState().clear())
+    expect(status()).not.toHaveFocus()
   })
 
   it('puts a repeated message on the page anew, so it is announced again', () => {

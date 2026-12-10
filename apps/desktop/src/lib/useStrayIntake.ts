@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
-import { useActiveSlotStore } from '../store/activeSlot'
+import { STILL_LOADING, useActiveSlotStore } from '../store/activeSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { useNoticeStore } from '../store/notice'
 import { clipboardHasText, getImageFileFromClipboard } from './clipboard'
 import { pasteTarget } from './pasteTarget'
+import { SLOT_IDS } from './slots'
 import { isTyping } from './useAnnotationKeyboard'
 
 export const NO_SLOT_FOR_DROP = 'Drop a screenshot file on one of the image slots.'
@@ -57,13 +58,20 @@ export function useStrayIntake(): void {
       else clear()
     }
 
-    // A problem is about the images as they were ("every slot is full", "still loading", "too
-    // large in this mode").
+    // A problem is about the images as they were ("every slot is full", "too large in this
+    // mode"), so it goes when the user changes them. An image that was already on the way
+    // arriving isn't that: it would take away a message nobody has read yet.
     const stops = [
-      useImageSlotsStore.subscribe(clearProblem),
       useLayoutModeStore.subscribe(clearProblem),
+      useImageSlotsStore.subscribe((now, before) => {
+        const emptied = SLOT_IDS.some((id) => now.slots[id] !== before.slots[id] && !now.slots[id])
+        if (emptied) clearProblem()
+      }),
       useActiveSlotStore.subscribe((now, before) => {
-        if (now.loading !== before.loading) clearProblem()
+        const started = now.loading.length > before.loading.length
+        const allIn = now.loading.length === 0 && before.loading.length > 0
+        const waiting = useNoticeStore.getState().notice?.message.includes(STILL_LOADING)
+        if (started || (allIn && waiting)) clearProblem()
       }),
     ]
 

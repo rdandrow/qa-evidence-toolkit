@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { NOTICE_MS, useNoticeStore } from '../store/notice'
 import { Button } from './Button'
 import { CloseIcon } from './icons'
-import { NOTICE_MS, useNoticeStore } from '../store/notice'
 
 /**
  * The app's one message line. It sits in the header, so a message never moves or covers the
@@ -18,12 +18,6 @@ export function Notice() {
     return () => clearTimeout(timer)
   }, [notice, clear])
 
-  // The button goes with the message, so the focus moves beside it and not to the page's top.
-  function dismiss() {
-    clear()
-    status.current?.focus()
-  }
-
   return (
     <div className="flex min-w-0 flex-1 items-center justify-center gap-1 text-ui">
       <p
@@ -36,11 +30,30 @@ export function Notice() {
         {/* Keyed, so a repeated message is new text in the live region. */}
         {notice && <span key={notice.id}>{notice.message}</span>}
       </p>
-      {notice?.tone === 'error' && (
-        <Button variant="quiet" icon aria-label="Dismiss message" onClick={dismiss}>
-          <CloseIcon />
-        </Button>
-      )}
+      {notice?.tone === 'error' && <DismissButton onDismiss={clear} focusAfter={status} />}
     </div>
+  )
+}
+
+/**
+ * Goes with its message, whether it was pressed or the message went by itself. If it had the
+ * focus, that moves to `focusAfter`, beside it, and not to the top of the page.
+ */
+function DismissButton({ onDismiss, focusAfter }: { onDismiss: () => void; focusAfter: RefObject<HTMLElement | null> }) {
+  const ref = useRef<HTMLButtonElement>(null)
+
+  // A layout effect's cleanup runs while the button is still on the page, focus and all.
+  useLayoutEffect(() => {
+    const button = ref.current
+    const next = focusAfter.current
+    return () => {
+      if (document.activeElement === button) next?.focus()
+    }
+  }, [focusAfter])
+
+  return (
+    <Button ref={ref} variant="quiet" icon aria-label="Dismiss message" onClick={onDismiss}>
+      <CloseIcon />
+    </Button>
   )
 }
