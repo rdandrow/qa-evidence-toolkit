@@ -55,6 +55,17 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
   let saveFolder = startFolder
   let openFolder = startFolder
   let asking = false
+  const writing = new Set<Promise<void>>()
+
+  async function write(file: string, bytes: Uint8Array) {
+    const written = writeFile(file, bytes)
+    writing.add(written)
+    try {
+      await written
+    } finally {
+      writing.delete(written)
+    }
+  }
 
   async function ask<T>(dialog: () => Promise<T>, busy: T): Promise<T> {
     if (asking) return busy
@@ -76,7 +87,7 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
       const file = await ask(() => dialogs.save(path.join(saveFolder, name)), null)
       if (file === null) return { status: 'cancelled' }
       try {
-        await writeFile(file, png)
+        await write(file, png)
       } catch (error) {
         const code = error instanceof Error && 'code' in error ? ` (${String(error.code)})` : ''
         return { status: 'failed', reason: `The file could not be saved there${code}` }
@@ -97,6 +108,14 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
 
     /** False while another dialog is up: that one is answered first. */
     confirmClose: () => ask(dialogs.confirmClose, false),
+
+    /** Whether a file is being written: ending the app now would cut it short. */
+    isSaving: () => writing.size > 0,
+
+    /** Resolves when nothing is being written any more, whether or not it went well. */
+    async finishSaving() {
+      await Promise.allSettled(writing)
+    },
 
     /** Whether a dialog is open, and the keyboard is its own. */
     isAsking: () => asking,

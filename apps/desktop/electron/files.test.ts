@@ -98,6 +98,31 @@ describe('saving an image', () => {
   })
 })
 
+describe('a save under way', () => {
+  it('is waited for, until the file is whole', async () => {
+    const target = path.join(folder, 'a.png')
+    const { files } = setup({ save: target })
+    const large = new Uint8Array(20_000_000)
+    large.set(png)
+    expect(files.isSaving()).toBe(false)
+
+    const saving = files.saveImage('a.png', large)
+    await vi.waitFor(() => expect(files.isSaving()).toBe(true), { interval: 0 })
+    await files.finishSaving()
+
+    expect((await readFile(target)).byteLength).toBe(large.byteLength)
+    expect(files.isSaving()).toBe(false)
+    await saving
+  })
+
+  it('is over when it fails, too', async () => {
+    const { files } = setup({ save: path.join(folder, 'missing', 'a.png') })
+    await files.saveImage('a.png', png)
+    await files.finishSaving()
+    expect(files.isSaving()).toBe(false)
+  })
+})
+
 describe('opening images', () => {
   it('reads each chosen file, with its name and type', async () => {
     const paths = ['b.png', 'a.JPG'].map((name) => path.join(folder, name))

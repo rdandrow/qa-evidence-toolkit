@@ -259,6 +259,17 @@ describe('comparison export', () => {
     })
   })
 
+  it('does not count as exported while it left markup out', async () => {
+    useImageSlotsStore.setState({ slots: { A: expected, B: null } })
+    setExportStage(fakeStage([{ x: 800, width: 200 }]).stage)
+    fakeDesktopApp().saveImage.mockResolvedValue({ status: 'saved', name: 'a.png' })
+    markExported(null)
+
+    await saveComparison()
+
+    expect(hasUnexportedWork()).toBe(true)
+  })
+
   describe('markupLeftOut', () => {
     // Where Konva drew it: text has no width anywhere else.
     const runsOntoActual = { x: 800, width: 200 }

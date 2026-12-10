@@ -106,13 +106,19 @@ export function markupLeftOut(): boolean {
 }
 
 /**
+ * The work an export just drew, to record once it's out: ask after drawing, which commits an
+ * open text edit, and before anything can change. Null when the image doesn't show all of it,
+ * because markup left out of it would still be lost with the app.
+ */
+const drawnWork = () => (markupLeftOut() ? null : currentWork())
+
+/**
  * Saves the comparison as a PNG and returns the file's name: in a browser as a download, in
  * the desktop app where the Save dialog says (null when that's cancelled).
  */
 export async function saveComparison(now = new Date()): Promise<string | null> {
   const canvas = renderOrFail()
-  // Taken once the drawing has committed an open text edit, and before anything can change.
-  const work = currentWork()
+  const work = drawnWork()
   const name = exportFileName(now)
   const png = await canvasToPng(canvas)
   const app = desktopApp()
@@ -131,7 +137,7 @@ export async function saveComparison(now = new Date()): Promise<string | null> {
 /** Copies the comparison to the clipboard as a PNG. */
 export async function copyComparison(clipboard?: Clipboard) {
   const canvas = renderOrFail()
-  const work = currentWork()
+  const work = drawnWork()
   await copyPngToClipboard(canvasToPng(canvas), clipboard)
   markExported(work)
 }

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { syncAnnotationsWithLayout } from './annotationLayoutSync'
 import { createRect, createText, DEFAULT_STYLE } from '../lib/annotations'
 import { useAnnotationsStore } from './annotations'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
-import { currentWork, hasUnexportedWork, markExported, watchUnexportedWork } from './unexportedWork'
+import { currentWork, hasUnexportedWork, markExported, useExportedStore, watchUnexportedWork } from './unexportedWork'
 
 const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
 const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
@@ -75,6 +76,34 @@ describe('unexported work', () => {
     useAnnotationsStore.getState().add(rect)
     markExported(drawn)
     expect(hasUnexportedWork()).toBe(true)
+  })
+
+  it('is not made by a layout change that leaves the same image', () => {
+    const stop = syncAnnotationsWithLayout()
+    useImageSlotsStore.setState({ slots: { A: image, B: image, C: null } })
+    markExported(currentWork())
+
+    useImageSlotsStore.getState().removeSlot('C')
+
+    // The markup was placed again, as a new list that holds the same.
+    expect(useAnnotationsStore.getState().annotations).toEqual([note])
+    expect(hasUnexportedWork()).toBe(false)
+    stop()
+  })
+
+  it('changes nothing when the same work is exported again', () => {
+    markExported(currentWork())
+    const heard = vi.fn<() => void>()
+    const stop = useExportedStore.subscribe(heard)
+    markExported(currentWork())
+    markExported([...currentWork()!])
+    expect(heard).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('does not hold on to the images that were exported', () => {
+    markExported(currentWork())
+    expect(JSON.stringify(currentWork())).not.toContain(image.dataUrl)
   })
 
   describe('watching it', () => {

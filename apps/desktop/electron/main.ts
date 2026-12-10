@@ -32,7 +32,7 @@ const testPage = app.isPackaged ? undefined : process.env.COMPARE_PAGE_DIR
 const pageFolder = path.resolve(here, '..', testPage ?? 'dist')
 
 app.setName('QA Evidence Toolkit')
-if (testPage) app.setActivationPolicy('accessory')
+if (testPage && process.platform === 'darwin') app.setActivationPolicy('accessory')
 
 // Must happen before the app is ready. `secure` gives the page the clipboard.
 protocol.registerSchemesAsPrivileged([
@@ -57,6 +57,31 @@ async function servePage(request: Request): Promise<Response> {
   }
 }
 
+let closing = false
+
+/** Closes the window once nothing would be lost by it, or the person says to. */
+async function closeSafely(window: BrowserWindow) {
+  if (closing) return
+  closing = true
+  try {
+    if (files.isSaving()) {
+      await files.finishSaving()
+      // The page hears that the file is saved, and answers whether anything is left unexported.
+      // Its answer is here once it has also answered this.
+      await window.webContents.executeJavaScript('undefined')
+    }
+    if (unexportedWork) {
+      // The question is a sheet on the window, so the window has to be there to see.
+      if (window.isMinimized()) window.restore()
+      if (process.platform === 'darwin' && app.isHidden()) app.show()
+      if (!(await files.confirmClose())) return
+    }
+    window.destroy()
+  } finally {
+    closing = false
+  }
+}
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1440,
@@ -78,11 +103,9 @@ function createWindow() {
   window.once('ready-to-show', () => (testPage ? window.showInactive() : window.show()))
   // Quitting closes the window too, so this covers both. Closing the window then ends the app.
   window.on('close', (event) => {
-    if (!unexportedWork) return
+    if (!unexportedWork && !files.isSaving()) return
     event.preventDefault()
-    void files.confirmClose().then((close) => {
-      if (close) window.destroy()
-    })
+    void closeSafely(window)
   })
   window.on('closed', () => {
     mainWindow = null
@@ -127,7 +150,7 @@ function connectPage() {
         const options: Electron.MessageBoxOptions = {
           type: 'warning',
           message: 'Close without exporting?',
-          detail: 'The comparison has changed since it was last exported or copied. Closing will lose it.',
+          detail: 'Some of this comparison hasn’t been exported or copied. Closing will lose it.',
           buttons: ['Cancel', 'Close Without Exporting'],
           defaultId: 0,
           cancelId: 0,

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { pair, trio } from '../e2e/data/samples'
 import { pngSize } from '../e2e/support/pixels'
@@ -136,6 +137,47 @@ for (const how of ['close', 'quit'] as const) {
     const ended = shell.ended()
     await shell.leave(how)
     await ended
+  })
+}
+
+test('brings a minimized window back to ask about closing', async ({ shell, compare }) => {
+  await compare.loadPair(pair)
+  await shell.answerCloseQuestion('cancel')
+  await shell.minimize()
+
+  await shell.leave('quit')
+
+  await expect.poll(() => shell.timesAskedToClose()).toBe(1)
+  await expect.poll(() => shell.minimized()).toBe(false)
+})
+
+for (const before of ['never exported', 'already exported once'] as const) {
+  test(`finishes writing an export before it quits, and then has nothing to ask: ${before}`, async ({
+    shell,
+    compare,
+  }, testInfo) => {
+    await compare.loadPair(pair)
+    const { layout } = await compare.state()
+    if (before === 'already exported once') {
+      await shell.answerSaveDialog(testInfo.outputPath('first.png'))
+      await compare.exportButton.click()
+      await expect(compare.exportStatus).toContainText('Saved first.png')
+    }
+    // Writing to a pipe waits until someone reads it: a save as slow as the test likes.
+    const pipe = testInfo.outputPath('slow.png')
+    execFileSync('mkfifo', [pipe])
+    await shell.answerCloseQuestion('cancel')
+    await shell.openSaveDialog(() => compare.exportButton.click(), pipe)
+
+    const ended = shell.ended()
+    await shell.leave('quit')
+    await expect.poll(() => shell.stayedOpen()).toBe(true)
+    const png = await readFile(pipe)
+    await ended
+
+    expect(pngSize(png)).toEqual(layout?.canvas)
+    // The last bytes of every PNG: the file is whole.
+    expect(png.subarray(-8, -4).toString('latin1')).toBe('IEND')
   })
 }
 

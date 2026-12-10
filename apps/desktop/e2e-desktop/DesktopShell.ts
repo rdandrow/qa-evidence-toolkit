@@ -30,20 +30,20 @@ export class DesktopShell {
   }
 
   /**
-   * Runs `save` and waits for the Save dialog it brings up, which then stays open, as while
-   * someone types a file name.
+   * Runs `save` and waits for the Save dialog it brings up. With no `answer` the dialog stays
+   * open, as while someone types a file name.
    */
-  async openSaveDialog(save: () => Promise<void>) {
+  async openSaveDialog(save: () => Promise<void>, answer?: string) {
     // In place before `save` runs, or the real dialog would open.
-    await this.app.evaluate(({ dialog }) => {
+    await this.app.evaluate(({ dialog }, filePath) => {
       const opened = new Promise<void>((resolve) => {
         dialog.showSaveDialog = () => {
           resolve()
-          return new Promise(() => {})
+          return filePath ? Promise.resolve({ canceled: false, filePath }) : new Promise(() => {})
         }
       })
       Object.assign(globalThis, { saveDialogOpened: opened })
-    })
+    }, answer)
     await save()
     await this.app.evaluate(() => (globalThis as { saveDialogOpened?: Promise<void> }).saveDialogOpened)
   }
@@ -93,8 +93,32 @@ export class DesktopShell {
   async leave(how: 'close' | 'quit') {
     await this.app.evaluate(({ app, BrowserWindow }, way) => {
       // After this call has returned: the app may be gone right away.
-      setTimeout(() => (way === 'quit' ? app.quit() : BrowserWindow.getAllWindows()[0].close()), 50)
+      setTimeout(() => {
+        if (way === 'quit') app.quit()
+        else BrowserWindow.getAllWindows()[0].close()
+        Object.assign(globalThis, { triedToLeave: true })
+      }, 50)
     }, how)
+  }
+
+  /** Whether a `leave` has happened and the app is still there. Throws once it has ended. */
+  async stayedOpen(): Promise<boolean> {
+    return this.app.evaluate(() => 'triedToLeave' in globalThis)
+  }
+
+  async minimize() {
+    await this.app.evaluate(
+      ({ BrowserWindow }) =>
+        new Promise<void>((resolve) => {
+          const [window] = BrowserWindow.getAllWindows()
+          window.once('minimize', () => resolve())
+          window.minimize()
+        }),
+    )
+  }
+
+  async minimized(): Promise<boolean> {
+    return this.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized())
   }
 
   /** Resolves when the app has ended. */
