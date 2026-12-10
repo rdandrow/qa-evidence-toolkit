@@ -64,6 +64,42 @@ describe('ComparisonView', () => {
       expect(useNoticeStore.getState().notice).toBeNull()
     })
 
+    it('says when the images could not be opened', async () => {
+      const app = fakeDesktopApp()
+      app.openImages.mockRejectedValue(new Error('too much'))
+      showCanvas()
+
+      act(() => app.choose('open'))
+
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Couldn't open the images: too much"))
+    })
+
+    it.each(['export', 'copy'] as const)('does one %s at a time, though a held key repeats', async (command) => {
+      const app = fakeDesktopApp()
+      let finish = () => {}
+      const work = new Promise<void>((resolve) => (finish = resolve))
+      exportMocks.saveComparison.mockReturnValue(work.then(() => 'a.png'))
+      exportMocks.copyComparison.mockReturnValue(work)
+      const mock = command === 'export' ? exportMocks.saveComparison : exportMocks.copyComparison
+      showCanvas()
+
+      act(() => [1, 2, 3].forEach(() => app.choose(command)))
+      expect(mock).toHaveBeenCalledTimes(1)
+
+      finish()
+      await waitFor(() => expect(useNoticeStore.getState().notice).not.toBeNull())
+      act(() => app.choose(command))
+      expect(mock).toHaveBeenCalledTimes(2)
+    })
+
+    it('leaves the canvas alone while the shortcuts panel is open', () => {
+      const app = fakeDesktopApp()
+      showCanvas()
+      act(() => useShortcutsHelpStore.setState({ open: true }))
+      app.choose('export')
+      expect(exportMocks.saveComparison).not.toHaveBeenCalled()
+    })
+
     it('exports, and opens the shortcuts, from the menu', async () => {
       const app = fakeDesktopApp()
       exportMocks.saveComparison.mockResolvedValue('a.png')
@@ -79,7 +115,7 @@ describe('ComparisonView', () => {
     it('says when more images were chosen than there are slots for', async () => {
       const app = fakeDesktopApp()
       const file = { name: 'x.png', type: 'image/png', bytes: new Uint8Array([1]) }
-      app.openImages.mockResolvedValue([file, file])
+      app.openImages.mockResolvedValue({ files: [file, file], leftOut: 3 })
       showCanvas()
       useImageSlotsStore.setState({ slots: { A: sampleImage, B: sampleImage, C: sampleImage, D: sampleImage } })
 
@@ -87,7 +123,7 @@ describe('ComparisonView', () => {
 
       await waitFor(() =>
         expect(useNoticeStore.getState().notice).toMatchObject({
-          message: 'A comparison holds 4 images, so 2 of the files were left out.',
+          message: 'A comparison holds 4 images, so 5 of the files were left out.',
           tone: 'error',
         }),
       )

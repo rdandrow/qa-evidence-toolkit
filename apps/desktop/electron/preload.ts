@@ -5,7 +5,7 @@ import { CHANNELS } from './channels'
 /** Everything the page gets from the desktop app: these four calls, and nothing of Electron's. */
 const desktopApp: DesktopApp = {
   saveImage: (name, png) => ipcRenderer.invoke(CHANNELS.saveImage, name, png),
-  openImages: () => ipcRenderer.invoke(CHANNELS.openImages),
+  openImages: (most) => ipcRenderer.invoke(CHANNELS.openImages, most),
   setHasImage: (hasImage) => ipcRenderer.send(CHANNELS.hasImage, hasImage),
   onCommand: (handler) => {
     const listener = (_event: unknown, command: MenuCommand) => handler(command)

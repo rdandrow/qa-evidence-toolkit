@@ -6,7 +6,7 @@ export function fakeDesktopApp() {
   const handlers = new Set<(command: MenuCommand) => void>()
   const app = {
     saveImage: vi.fn<DesktopApp['saveImage']>(() => Promise.resolve({ status: 'cancelled' })),
-    openImages: vi.fn<DesktopApp['openImages']>(() => Promise.resolve([])),
+    openImages: vi.fn<DesktopApp['openImages']>(() => Promise.resolve({ files: [], leftOut: 0 })),
     setHasImage: vi.fn<DesktopApp['setHasImage']>(),
     onCommand: vi.fn<DesktopApp['onCommand']>((handler) => {
       handlers.add(handler)

@@ -65,3 +65,18 @@ export function menuTemplate({ send, development }: MenuOptions): MenuItemConstr
     { role: 'help', submenu: [command('shortcuts', 'Keyboard Shortcuts')] },
   ]
 }
+
+interface Routes {
+  toPage: (command: MenuCommand) => void
+  /** Sends a standard macOS action to whatever native control has the keyboard. */
+  toNative: (action: string) => void
+}
+
+/**
+ * Where a chosen command goes. While a Save or Open dialog is up the keyboard is the dialog's:
+ * undo and redo are for the file name being typed there, and nothing is for the page behind it.
+ */
+export function routeCommand(command: MenuCommand, dialogOpen: boolean, { toPage, toNative }: Routes) {
+  if (!dialogOpen) toPage(command)
+  else if (command === 'undo' || command === 'redo') toNative(`${command}:`)
+}

@@ -10,8 +10,30 @@ test('opens Compare in a window, and compares and annotates two images', async (
   await compare.drag({ x: 100, y: 120 }, { x: 300, y: 260 })
 
   await expect.poll(async () => (await compare.state()).annotations.map((a) => a.kind)).toEqual(['rect'])
-  // Fonts, styles and images all got past the security policy.
-  expect(shell.errors).toEqual([])
+})
+
+test('loads its scripts, styles, fonts and images past its own security policy', async ({ shell, compare }) => {
+  const errors = await shell.errorsWhileLoading()
+  await compare.loadPair(pair)
+
+  expect(errors).toEqual([])
+  expect((await compare.fontFaces('Inter')).filter((face) => face.status !== 'loaded')).toEqual([])
+})
+
+test('leaves the comparison alone while a dialog has the keyboard', async ({ shell, compare }) => {
+  await compare.loadPair(pair)
+  await compare.selectTool('Marker')
+  await compare.clickCanvas({ x: 400, y: 300 })
+  await expect.poll(async () => (await compare.state()).undoSteps).toBe(1)
+  await shell.openSaveDialog(() => compare.exportButton.click())
+
+  await shell.chooseMenuItem('undo')
+  await shell.chooseMenuItem('shortcuts')
+  // Time for either to have reached the page, if it had been sent.
+  await compare.canvasPainted()
+
+  await expect(compare.shortcutsPanel).toBeHidden()
+  expect((await compare.state()).annotations).toHaveLength(1)
 })
 
 test('keeps the page to itself: no Node, no network, no other windows or sites', async ({ shell, compare }) => {

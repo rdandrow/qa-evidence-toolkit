@@ -8,16 +8,43 @@ import type { MenuCommand } from '../src/lib/desktopApp'
 export class DesktopShell {
   readonly app: ElectronApplication
   readonly window: Page
-  /** Everything the page logged as an error, such as something its security policy blocked. */
-  readonly errors: string[] = []
 
   constructor(app: ElectronApplication, window: Page) {
     this.app = app
     this.window = window
-    window.on('console', (message) => {
-      if (message.type() === 'error') this.errors.push(message.text())
+  }
+
+  /**
+   * Everything that went wrong in the page, such as something its security policy blocked.
+   * Loads the page again first: its first load may be over before anything could listen.
+   */
+  async errorsWhileLoading(): Promise<string[]> {
+    const errors: string[] = []
+    this.window.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
     })
-    window.on('pageerror', (error) => this.errors.push(error.message))
+    this.window.on('pageerror', (error) => errors.push(error.message))
+    await this.window.reload()
+    await this.window.getByRole('main').waitFor()
+    return errors
+  }
+
+  /**
+   * Runs `save` and waits for the Save dialog it brings up, which then stays open, as while
+   * someone types a file name.
+   */
+  async openSaveDialog(save: () => Promise<void>) {
+    const opened = this.app.evaluate(
+      ({ dialog }) =>
+        new Promise<void>((resolve) => {
+          dialog.showSaveDialog = () => {
+            resolve()
+            return new Promise(() => {})
+          }
+        }),
+    )
+    await save()
+    await opened
   }
 
   async chooseMenuItem(id: MenuCommand) {

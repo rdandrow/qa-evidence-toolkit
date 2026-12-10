@@ -81,13 +81,15 @@ describe('saving an image', () => {
 
     const first = files.saveImage('a.png', png)
     await expect(files.saveImage('b.png', png)).resolves.toEqual({ status: 'cancelled' })
-    await expect(files.openImages()).resolves.toEqual([])
+    await expect(files.openImages(4)).resolves.toEqual({ files: [], leftOut: 0 })
+    expect(files.isAsking()).toBe(true)
     finish(null)
     await first
 
     expect(dialogs.save).toHaveBeenCalledTimes(1)
+    expect(files.isAsking()).toBe(false)
     expect(dialogs.open).not.toHaveBeenCalled()
-    await files.openImages()
+    await files.openImages(4)
     expect(dialogs.open).toHaveBeenCalledTimes(1)
   })
 })
@@ -97,16 +99,45 @@ describe('opening images', () => {
     const paths = ['b.png', 'a.JPG'].map((name) => path.join(folder, name))
     await Promise.all(paths.map((file) => writeFile(file, png)))
 
-    const opened = await setup({ open: paths }).files.openImages()
-
-    expect(opened).toEqual([
-      { name: 'b.png', type: 'image/png', bytes: png },
-      { name: 'a.JPG', type: 'image/jpeg', bytes: png },
-    ])
+    await expect(setup({ open: paths }).files.openImages(4)).resolves.toEqual({
+      files: [
+        { name: 'b.png', type: 'image/png', bytes: png },
+        { name: 'a.JPG', type: 'image/jpeg', bytes: png },
+      ],
+      leftOut: 0,
+    })
   })
 
   it('hands on a file that cannot be read as empty, so its slot says so', async () => {
-    const opened = await setup({ open: [path.join(folder, 'gone.png')] }).files.openImages()
-    expect(opened).toEqual([{ name: 'gone.png', type: 'image/png', bytes: new Uint8Array() }])
+    const opened = await setup({ open: [path.join(folder, 'gone.png')] }).files.openImages(4)
+    expect(opened.files).toEqual([{ name: 'gone.png', type: 'image/png', bytes: new Uint8Array() }])
+  })
+
+  it('reads no more than the page has room for, and says how many it left', async () => {
+    const paths = ['1.png', '2.png', '3.png', '4.png', '5.png'].map((name) => path.join(folder, name))
+
+    const opened = await setup({ open: paths }).files.openImages(2)
+
+    expect(opened.files.map((file) => file.name)).toEqual(['1.png', '2.png'])
+    expect(opened.leftOut).toBe(3)
+  })
+
+  it.each([0, -1, 2.5, 1000, '4', undefined])('refuses to open %s files', async (most) => {
+    const { files, dialogs } = setup()
+    await expect(files.openImages(most)).rejects.toThrow('Not a number of images')
+    expect(dialogs.open).not.toHaveBeenCalled()
+  })
+
+  it('starts in the folder opened from last, apart from the one saved to', async () => {
+    const { files, dialogs } = setup({ open: [path.join(folder, 'shots', 'a.png')] })
+    await files.openImages(4)
+    expect(dialogs.open).toHaveBeenLastCalledWith(folder)
+    dialogs.open.mockResolvedValueOnce([])
+    await files.openImages(4)
+    await files.openImages(4)
+    expect(dialogs.open).toHaveBeenLastCalledWith(path.join(folder, 'shots'))
+
+    await files.saveImage('a.png', png)
+    expect(dialogs.save).toHaveBeenLastCalledWith(path.join(folder, 'a.png'))
   })
 })

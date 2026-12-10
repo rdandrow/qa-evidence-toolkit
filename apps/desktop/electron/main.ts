@@ -16,7 +16,7 @@ import {
 import { APP_SCHEME, APP_URL, appFile } from './appFiles'
 import { CHANNELS } from './channels'
 import { createFiles, IMAGE_EXTENSIONS } from './files'
-import { menuTemplate, NEEDS_IMAGE } from './menu'
+import { menuTemplate, NEEDS_IMAGE, routeCommand } from './menu'
 import { allowsPermission, CONTENT_SECURITY_POLICY, isAppPage } from './security'
 
 /**
@@ -39,6 +39,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let mainWindow: BrowserWindow | null = null
+let files: ReturnType<typeof createFiles>
 
 async function servePage(request: Request): Promise<Response> {
   const file = appFile(pageFolder, request.url)
@@ -90,7 +91,7 @@ function requireAppPage(event: IpcMainEvent | IpcMainInvokeEvent) {
 }
 
 function connectPage() {
-  const files = createFiles(
+  files = createFiles(
     {
       async save(defaultPath) {
         const options = { defaultPath, filters: [{ name: 'PNG image', extensions: ['png'] }] }
@@ -99,8 +100,9 @@ function connectPage() {
           : dialog.showSaveDialog(options))
         return canceled || !filePath ? null : filePath
       },
-      async open() {
+      async open(defaultPath) {
         const options: Electron.OpenDialogOptions = {
+          defaultPath,
           properties: ['openFile', 'multiSelections'],
           filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS }],
         }
@@ -117,9 +119,9 @@ function connectPage() {
     requireAppPage(event)
     return files.saveImage(name, png)
   })
-  ipcMain.handle(CHANNELS.openImages, (event) => {
+  ipcMain.handle(CHANNELS.openImages, (event, most: unknown) => {
     requireAppPage(event)
-    return files.openImages()
+    return files.openImages(most)
   })
   ipcMain.on(CHANNELS.hasImage, (event, hasImage: unknown) => {
     requireAppPage(event)
@@ -141,14 +143,18 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) =>
     allowsPermission(permission, origin),
   )
+  connectPage()
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate({
-        send: (command) => mainWindow?.webContents.send(CHANNELS.command, command),
+        send: (command) =>
+          routeCommand(command, files.isAsking(), {
+            toPage: (chosen) => mainWindow?.webContents.send(CHANNELS.command, chosen),
+            toNative: (action) => Menu.sendActionToFirstResponder(action),
+          }),
         development: !app.isPackaged,
       }),
     ),
   )
-  connectPage()
   createWindow()
 })

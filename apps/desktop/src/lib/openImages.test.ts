@@ -8,6 +8,8 @@ import { useImageSlotsStore } from '../store/imageSlots'
 const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
 const file = (name: string) => new File(['x'], name, { type: 'image/png' })
 
+const now = (change: () => void) => change()
+
 describe('openIntoSlots', () => {
   let taken: [SlotId, string][]
   let stops: (() => void)[]
@@ -27,14 +29,14 @@ describe('openIntoSlots', () => {
   afterEach(() => stops.forEach((stop) => stop()))
 
   it('fills the empty slots in order', () => {
-    expect(openIntoSlots([file('1.png'), file('2.png')])).toBe(2)
+    expect(openIntoSlots([file('1.png'), file('2.png')], now)).toBe(2)
     expect(taken).toEqual([['A', '1.png'], ['B', '2.png']])
   })
 
   it('adds slots for more, up to the most there can be, and says how many it placed', () => {
     useImageSlotsStore.setState({ slots: { A: image, B: null } })
 
-    expect(openIntoSlots(['1', '2', '3', '4'].map(file))).toBe(3)
+    expect(openIntoSlots(['1', '2', '3', '4'].map(file), now)).toBe(3)
 
     expect(taken).toEqual([['B', '1'], ['C', '2'], ['D', '3']])
   })
@@ -43,20 +45,20 @@ describe('openIntoSlots', () => {
     useImageSlotsStore.setState({ slots: { A: image, B: image } })
     useActiveSlotStore.setState({ active: 'B' })
 
-    expect(openIntoSlots([file('1.png'), file('2.png')])).toBe(2)
+    expect(openIntoSlots([file('1.png'), file('2.png')], now)).toBe(2)
 
     expect(taken).toEqual([['B', '1.png'], ['C', '2.png']])
   })
 
   it('leaves a slot alone that already has an image on the way', () => {
     useActiveSlotStore.setState({ loading: ['A'] })
-    openIntoSlots([file('1.png')])
+    openIntoSlots([file('1.png')], now)
     expect(taken).toEqual([['B', '1.png']])
   })
 
   it('places none when every slot is full', () => {
     useImageSlotsStore.setState({ slots: { A: image, B: image, C: image, D: image } })
-    expect(openIntoSlots([file('1.png')])).toBe(0)
+    expect(openIntoSlots([file('1.png')], now)).toBe(0)
     expect(taken).toEqual([])
   })
 

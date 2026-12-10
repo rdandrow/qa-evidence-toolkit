@@ -269,7 +269,23 @@ describe('useAnnotationKeyboard', () => {
     })
   })
 
+  it.each([
+    ['a Mac', 'MacIntel', { ctrlKey: true, key: 'z' }, 'onUndo'],
+    ['a Mac', 'MacIntel', { ctrlKey: true, key: 's' }, 'onExport'],
+    ['Windows', 'Win32', { ctrlKey: true, key: 'y' }, 'onRedo'],
+  ] as const)('still hears the keys the menu does not have, on %s', (_, platform, key, handler) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+    fakeDesktopApp()
+    const all = setup()
+
+    fireEvent.keyDown(window, key)
+
+    expect(all[handler]).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
+
   it('leaves the keys the desktop app has in its menu to the menu, and keeps the rest', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
     fakeDesktopApp()
     const { onDelete, onDeselect, onUndo, onRedo, onExport, onCopy } = setup()
 

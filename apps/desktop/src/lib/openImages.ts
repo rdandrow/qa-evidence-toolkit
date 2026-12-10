@@ -1,4 +1,3 @@
-import { flushSync } from 'react-dom'
 import { useActiveSlotStore } from '../store/activeSlot'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { dropOnSlot } from './slotDrop'
@@ -14,10 +13,10 @@ function freeSlot(): SlotId | undefined {
 /**
  * Puts opened files in the slots and returns how many found one. The first goes to the slot
  * that was clicked, if any, as a paste does; the rest to the empty slots in order, adding
- * slots while there can be more. `render` applies a change at once: an added slot's card has
- * to be there to take its file.
+ * slots while there can be more. `render` applies a change at once (React's `flushSync`): an
+ * added slot's card has to be there to take its file.
  */
-export function openIntoSlots(files: readonly File[], render: (change: () => void) => void = flushSync): number {
+export function openIntoSlots(files: readonly File[], render: (change: () => void) => void): number {
   let placed = 0
   for (const file of files) {
     const clicked = placed === 0 ? useActiveSlotStore.getState().active : null

@@ -20,11 +20,17 @@ export interface OpenedFile {
   bytes: Uint8Array<ArrayBuffer>
 }
 
+export interface OpenedFiles {
+  files: OpenedFile[]
+  /** How many more were chosen than asked for. They weren't read. */
+  leftOut: number
+}
+
 export interface DesktopApp {
   /** Asks where to save a PNG, starting from `name`, and writes it there. */
   saveImage: (name: string, png: Uint8Array<ArrayBuffer>) => Promise<SaveResult>
-  /** Asks for image files. None when the dialog is cancelled. */
-  openImages: () => Promise<OpenedFile[]>
+  /** Asks for image files and reads `most` of them at most. None when the dialog is cancelled. */
+  openImages: (most: number) => Promise<OpenedFiles>
   /** Tells the menu whether there's an image, so it can offer Export and Copy. */
   setHasImage: (hasImage: boolean) => void
   /** Calls `handler` for each menu item chosen. Returns a function that stops it. */

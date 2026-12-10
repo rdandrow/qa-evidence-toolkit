@@ -1,5 +1,6 @@
 import Konva from 'konva'
-import { useCallback } from 'react'
+import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
@@ -42,12 +43,12 @@ function redo() {
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** Says in the header what an export or a copy did: nothing, when `done` gives null. */
-function report<T>(output: Promise<T>, done: (result: T) => string | null, failed: string) {
+function report<T>(output: Promise<T>, done: (result: T) => string | null, failed: string): Promise<void> {
   const { show, clear } = useNoticeStore.getState()
   clear()
   // Asked now and not when it's done: the image is already drawn, and markup can change.
   const leftOut = markupLeftOut() ? '. Markup on an empty panel was left out.' : ''
-  output.then(
+  return output.then(
     (result) => {
       const message = done(result)
       if (message !== null) show(`${message}${leftOut}`, 'info')
@@ -58,19 +59,38 @@ function report<T>(output: Promise<T>, done: (result: T) => string | null, faile
 
 /** Asks for image files (desktop app) and puts them in the slots. */
 async function openImages() {
-  const opened = (await desktopApp()?.openImages()) ?? []
-  const files = opened.map(({ name, type, bytes }) => new File([bytes], name, { type }))
+  const opened = await desktopApp()?.openImages(SLOT_IDS.length)
+  if (!opened || opened.files.length === 0) return
+  const files = opened.files.map(({ name, type, bytes }) => new File([bytes], name, { type }))
   const { show, clear } = useNoticeStore.getState()
-  if (files.length > 0) clear()
-  const left = files.length - openIntoSlots(files)
+  clear()
+  const left = opened.leftOut + files.length - openIntoSlots(files, flushSync)
   if (left > 0) {
     const were = left === 1 ? 'was' : 'were'
     show(`A comparison holds ${SLOT_IDS.length} images, so ${left} of the files ${were} left out.`, 'error')
   }
 }
 
-const openFromMenu = () => void openImages()
+function openFromMenu() {
+  openImages().catch((error: unknown) =>
+    useNoticeStore.getState().show(`Couldn't open the images: ${reason(error)}`, 'error'),
+  )
+}
+
 const showShortcuts = () => useShortcutsHelpStore.getState().setOpen(true)
+
+/**
+ * Ignores calls while one is still at work. A key held down in the desktop app's menu repeats,
+ * and each export or copy draws the whole comparison.
+ */
+function oneAtATime(work: () => Promise<void>): () => void {
+  let busy = false
+  return () => {
+    if (busy) return
+    busy = true
+    void work().finally(() => (busy = false))
+  }
+}
 
 export function ComparisonView() {
   const hasImage = useImageSlotsStore((state) => Object.values(state.slots).some(Boolean))
@@ -78,14 +98,14 @@ export function ComparisonView() {
   const setMode = useLayoutModeStore((state) => state.setMode)
   const helpOpen = useShortcutsHelpStore((state) => state.open)
 
-  // Stable, so the keyboard listener isn't re-added on every render.
+  // Made once, so the keyboard listener isn't re-added on every render.
   // Each clears the last message first, so the same result twice is announced twice.
-  const exportImage = useCallback(() => {
-    report(saveComparison(), (name) => name && `Saved ${name}`, "Couldn't export")
-  }, [])
-  const copyImage = useCallback(() => {
-    report(copyComparison(), () => 'Copied the image', "Couldn't copy the image")
-  }, [])
+  const [exportImage] = useState(() =>
+    oneAtATime(() => report(saveComparison(), (name) => name && `Saved ${name}`, "Couldn't export")),
+  )
+  const [copyImage] = useState(() =>
+    oneAtATime(() => report(copyComparison(), () => 'Copied the image', "Couldn't copy the image")),
+  )
 
   useAnnotationKeyboard({
     onDelete: deleteSelected,
@@ -106,6 +126,7 @@ export function ComparisonView() {
     onRedo: redo,
     onShortcuts: showShortcuts,
     hasImage,
+    paused: helpOpen,
   })
 
   if (!hasImage) return <EmptyState />

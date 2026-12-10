@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { desktopApp } from './desktopApp'
+import { runningOnApple } from './shortcuts'
 
 export interface AnnotationKeyboardHandlers {
   /** Delete or Backspace: remove the selected annotation. */
@@ -55,6 +56,16 @@ function exportKey(event: KeyboardEvent): 'export' | 'copy' | null {
   return null
 }
 
+/**
+ * Whether the desktop app's menu bar has this undo, redo, export or copy key, and sends it as a
+ * command (see `useMenuCommands`). It has the platform's own: ⌘ on a Mac, Ctrl elsewhere, and
+ * not Ctrl+Y.
+ */
+function inMenu(event: KeyboardEvent): boolean {
+  if (!desktopApp()) return false
+  return (runningOnApple() ? event.metaKey : event.ctrlKey) && event.key.toLowerCase() !== 'y'
+}
+
 /** Window-level shortcuts for the annotation canvas. */
 export function useAnnotationKeyboard({
   onDelete,
@@ -71,10 +82,8 @@ export function useAnnotationKeyboard({
     function onKeyDown(event: KeyboardEvent) {
       // Export and copy work while typing too: a text field has no use for those keys, and
       // an open text edit is committed before the image is made.
-      // In the desktop app these keys belong to the menu bar (see `useMenuCommands`).
-      const menuOwnsKeys = desktopApp() !== undefined
       const output = exportKey(event)
-      if (output && menuOwnsKeys) return
+      if (output && inMenu(event)) return
       if (output) {
         event.preventDefault()
         // Once per press: holding the keys would otherwise download a file per auto-repeat.
@@ -85,7 +94,7 @@ export function useAnnotationKeyboard({
       }
       if (paused || isTyping(event.target)) return
       const history = historyKey(event)
-      if (history && menuOwnsKeys) return
+      if (history && inMenu(event)) return
       if (history) {
         event.preventDefault()
         if (history === 'undo') onUndo()

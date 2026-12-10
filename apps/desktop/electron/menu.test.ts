@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
-import { menuTemplate } from './menu'
+import { menuTemplate, routeCommand } from './menu'
 import type { MenuCommand } from '../src/lib/desktopApp'
 
 const items = (template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
@@ -60,5 +60,33 @@ describe('menuTemplate', () => {
   it('starts with export and copy off: there is no image yet', () => {
     const off = setup().all.filter((item) => item.enabled === false).map((item) => item.id)
     expect(off).toEqual(['export', 'copy'])
+  })
+})
+
+describe('routeCommand', () => {
+  const routes = () => ({ toPage: vi.fn<(command: MenuCommand) => void>(), toNative: vi.fn<(action: string) => void>() })
+
+  it('gives a command to the page', () => {
+    const to = routes()
+    routeCommand('undo', false, to)
+    expect(to.toPage).toHaveBeenCalledExactlyOnceWith('undo')
+    expect(to.toNative).not.toHaveBeenCalled()
+  })
+
+  it.each([['undo', 'undo:'], ['redo', 'redo:']] as const)(
+    'gives %s to the file name being typed while a dialog is open',
+    (command, action) => {
+      const to = routes()
+      routeCommand(command, true, to)
+      expect(to.toNative).toHaveBeenCalledExactlyOnceWith(action)
+      expect(to.toPage).not.toHaveBeenCalled()
+    },
+  )
+
+  it('drops everything else while a dialog is open', () => {
+    const to = routes()
+    for (const command of ['open', 'export', 'copy', 'shortcuts'] as const) routeCommand(command, true, to)
+    expect(to.toPage).not.toHaveBeenCalled()
+    expect(to.toNative).not.toHaveBeenCalled()
   })
 })

@@ -1,13 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { OpenedFile, SaveResult } from '../src/lib/desktopApp'
+import type { OpenedFile, OpenedFiles, SaveResult } from '../src/lib/desktopApp'
 
 /** The native dialogs, which `main.ts` supplies. */
 export interface Dialogs {
   /** Where to save, starting from `defaultPath`, or null when it's cancelled. */
   save: (defaultPath: string) => Promise<string | null>
-  /** The files to open: none when it's cancelled. */
-  open: () => Promise<string[]>
+  /** The files to open, starting from `defaultPath`: none when it's cancelled. */
+  open: (defaultPath: string) => Promise<string[]>
 }
 
 /** The image types the page can draw, by file extension. */
@@ -23,6 +23,9 @@ const IMAGE_TYPES: Record<string, string> = {
 }
 
 export const IMAGE_EXTENSIONS = Object.keys(IMAGE_TYPES)
+
+/** More than any comparison holds: only a mistake asks for this many. */
+const TOO_MANY = 100
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
 
@@ -44,8 +47,10 @@ async function read(file: string): Promise<OpenedFile> {
  * the person picks the place in a dialog, one dialog at a time.
  */
 export function createFiles(dialogs: Dialogs, startFolder: string) {
-  // Where the last image was saved: macOS no longer remembers it for Electron's dialogs.
-  let folder = startFolder
+  // Where images were last saved to, and opened from: macOS no longer remembers it for
+  // Electron's dialogs.
+  let saveFolder = startFolder
+  let openFolder = startFolder
   let asking = false
 
   async function ask<T>(dialog: () => Promise<T>, busy: T): Promise<T> {
@@ -63,7 +68,7 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
       if (typeof name !== 'string' || path.basename(name) !== name || !isPng(png)) {
         throw new Error('Not an image to save')
       }
-      const file = await ask(() => dialogs.save(path.join(folder, name)), null)
+      const file = await ask(() => dialogs.save(path.join(saveFolder, name)), null)
       if (file === null) return { status: 'cancelled' }
       try {
         await writeFile(file, png)
@@ -71,12 +76,21 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
         const code = error instanceof Error && 'code' in error ? ` (${String(error.code)})` : ''
         return { status: 'failed', reason: `The file could not be saved there${code}` }
       }
-      folder = path.dirname(file)
+      saveFolder = path.dirname(file)
       return { status: 'saved', name: path.basename(file) }
     },
 
-    async openImages(): Promise<OpenedFile[]> {
-      return Promise.all((await ask(dialogs.open, [])).map(read))
+    async openImages(most: unknown): Promise<OpenedFiles> {
+      if (typeof most !== 'number' || !Number.isInteger(most) || most < 1 || most > TOO_MANY) {
+        throw new Error('Not a number of images')
+      }
+      const chosen = await ask(() => dialogs.open(openFolder), [])
+      if (chosen.length > 0) openFolder = path.dirname(chosen[0])
+      const files = await Promise.all(chosen.slice(0, most).map(read))
+      return { files, leftOut: chosen.length - files.length }
     },
+
+    /** Whether a dialog is open, and the keyboard is its own. */
+    isAsking: () => asking,
   }
 }

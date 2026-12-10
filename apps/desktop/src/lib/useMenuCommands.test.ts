@@ -68,6 +68,18 @@ describe('useMenuCommands', () => {
     for (const name of ['onExport', 'onCopy', 'onUndo', 'onRedo'] as const) expect(all[name]).not.toHaveBeenCalled()
   })
 
+  it('leaves the canvas alone while something covers it (the shortcuts panel)', () => {
+    const app = fakeDesktopApp()
+    const all = handlers()
+    renderHook(() => useMenuCommands({ ...all, hasImage: true, paused: true }))
+
+    for (const command of ['export', 'copy', 'undo', 'redo', 'open', 'shortcuts'] as const) app.choose(command)
+
+    for (const name of ['onExport', 'onCopy', 'onUndo', 'onRedo'] as const) expect(all[name]).not.toHaveBeenCalled()
+    expect(all.onOpen).toHaveBeenCalledTimes(1)
+    expect(all.onShortcuts).toHaveBeenCalledTimes(1)
+  })
+
   it('tells the menu when there is an image to export', () => {
     const app = fakeDesktopApp()
     const all = handlers()
