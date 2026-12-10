@@ -101,23 +101,21 @@ describe('ComparisonView', () => {
     await waitFor(() => expect(screen.getByRole('status')).not.toHaveTextContent(''))
   })
 
-  it('renders nothing until both slots have an image', () => {
+  it('renders nothing until a slot has an image', () => {
     render(<ComparisonView />)
 
     expect(screen.queryByTestId('canvas-stub')).not.toBeInTheDocument()
-
-    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
-    expect(screen.queryByTestId('canvas-stub')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /annotation tools/i })).not.toBeInTheDocument()
   })
 
-  it('shows the canvas and a mode selector once both slots are filled', () => {
-    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
+  it('shows the canvas, the toolbar and a mode selector from the first image, in any slot', () => {
     useImageSlotsStore.getState().setSlotImage('B', sampleImage)
 
     render(<ComparisonView />)
 
     expect(screen.getByTestId('canvas-stub')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: /normalization/i })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /annotation tools/i })).toBeInTheDocument()
   })
 
   it('undoes and redoes annotation changes from the keyboard', () => {
@@ -207,20 +205,11 @@ describe('ComparisonView', () => {
 
   it('ignores the Delete key while the canvas is hidden', () => {
     const rect = createRect('r1', { x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE)
-    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
     useAnnotationsStore.setState({ annotations: [rect], selectedId: 'r1' })
     render(<ComparisonView />)
 
     fireEvent.keyDown(window, { key: 'Delete' })
 
     expect(useAnnotationsStore.getState().annotations).toEqual([rect])
-  })
-
-  it('hides the annotation toolbar until both slots have an image', () => {
-    useImageSlotsStore.getState().setSlotImage('A', sampleImage)
-
-    render(<ComparisonView />)
-
-    expect(screen.queryByRole('group', { name: /annotation tools/i })).not.toBeInTheDocument()
   })
 })

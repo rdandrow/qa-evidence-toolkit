@@ -117,8 +117,8 @@ test.describe('annotations and the layout', () => {
     await compare.loadPair(mixed)
     await compare.selectTool('Rectangle')
     const { layout } = await compare.state()
-    const onActual = { x: layout!.b.x + layout!.b.width * 0.25, y: layout!.b.y + layout!.b.height * 0.25 }
-    await compare.drag(onActual, { x: onActual.x + layout!.b.width * 0.2, y: onActual.y + layout!.b.height * 0.2 })
+    const onActual = { x: layout!.images[1]!.x + layout!.images[1]!.width * 0.25, y: layout!.images[1]!.y + layout!.images[1]!.height * 0.25 }
+    await compare.drag(onActual, { x: onActual.x + layout!.images[1]!.width * 0.2, y: onActual.y + layout!.images[1]!.height * 0.2 })
     await expect.poll(async () => (await compare.state()).undoSteps).toBe(1)
     const before = await compare.state()
 
@@ -126,7 +126,7 @@ test.describe('annotations and the layout', () => {
 
     await expect.poll(async () => (await compare.state()).mode).toBe('match-width')
     const after = await compare.state()
-    expect(after.layout!.b).not.toEqual(before.layout!.b)
+    expect(after.layout!.images[1]!).not.toEqual(before.layout!.images[1]!)
     expect(after.annotations.map((a) => a.id)).toEqual(before.annotations.map((a) => a.id))
     // Still the same fraction of the way into the Actual image, wherever that image now sits.
     expect(positionOnActual(after)).toEqual({

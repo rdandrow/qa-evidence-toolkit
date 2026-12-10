@@ -70,7 +70,7 @@ describe('ImageSlot', () => {
       await user.type(field, 'Build 1.3')
 
       expect(field).toHaveValue('Build 1.3')
-      expect(useSlotLabelsStore.getState().labels).toEqual({ A: 'Expected', B: 'Build 1.3' })
+      expect(useSlotLabelsStore.getState().labels).toEqual({ ...DEFAULT_LABELS, B: 'Build 1.3' })
     })
 
     it('names the slot, its file input and its preview', async () => {

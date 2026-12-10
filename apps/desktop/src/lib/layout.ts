@@ -21,26 +21,31 @@ export interface LabelBand {
   fontSize: number
   /** Space kept clear inside each label area, so a long label's ellipsis stays off the edge. */
   padding: number
-  a: PlacedLabel
-  b: PlacedLabel
+  areas: PlacedLabel[]
 }
 
-/** Every number is a whole canvas pixel, so the canvas can be exported exactly. */
+/**
+ * The images side by side in one row. `cells`, `images` and the label areas have one entry
+ * per image given, in the same order. Every number is a whole canvas pixel, so the canvas
+ * can be exported exactly.
+ */
 export interface LayoutResult {
   canvas: ImageDimensions
-  a: PlacedImage
-  b: PlacedImage
+  /** The space each image has, filled or letterboxed; for a missing image, its empty panel. */
+  cells: PlacedImage[]
+  /** Where each image is drawn within its cell, or null for a missing one. */
+  images: (PlacedImage | null)[]
   /** Null when there are no labels to draw, and then no space is reserved. */
   labels: LabelBand | null
 }
 
 export interface LayoutOptions {
-  /** Horizontal space between the two images, in px. */
+  /** Horizontal space between images, in px. */
   gap?: number
-  /** Shared cell size used by 'fit' and 'stretch'. Defaults to the bounding box of both images. */
+  /** Shared cell size used by 'fit' and 'stretch'. Defaults to the bounding box of the images. */
   fitCanvas?: ImageDimensions
-  /** Each image's label. A band is reserved above the images while either has text. */
-  labels?: { a: string; b: string }
+  /** Each image's label, in order. A band is reserved above the images while any has text. */
+  labels?: readonly string[]
 }
 
 const LABEL_FONT_FRACTION = 0.035
@@ -79,8 +84,11 @@ function scaleToWidth(image: ImageDimensions, targetWidth: number): ImageDimensi
   return { width: targetWidth, height: image.height * (targetWidth / image.width) }
 }
 
-function boundingBox(a: ImageDimensions, b: ImageDimensions): ImageDimensions {
-  return { width: Math.max(a.width, b.width), height: Math.max(a.height, b.height) }
+function boundingBox(images: readonly ImageDimensions[]): ImageDimensions {
+  return {
+    width: Math.max(...images.map((image) => image.width)),
+    height: Math.max(...images.map((image) => image.height)),
+  }
 }
 
 function fitCell(image: ImageDimensions, cell: ImageDimensions): Cell {
@@ -98,27 +106,26 @@ function fullCell(size: ImageDimensions): Cell {
 }
 
 function cellsForMode(
-  a: ImageDimensions,
-  b: ImageDimensions,
+  images: readonly ImageDimensions[],
   mode: NormalizationMode,
   options: LayoutOptions,
-): { a: Cell; b: Cell } {
+): Cell[] {
   switch (mode) {
     case 'match-height': {
-      const targetHeight = Math.min(a.height, b.height)
-      return { a: fullCell(scaleToHeight(a, targetHeight)), b: fullCell(scaleToHeight(b, targetHeight)) }
+      const targetHeight = Math.min(...images.map((image) => image.height))
+      return images.map((image) => fullCell(scaleToHeight(image, targetHeight)))
     }
     case 'match-width': {
-      const targetWidth = Math.min(a.width, b.width)
-      return { a: fullCell(scaleToWidth(a, targetWidth)), b: fullCell(scaleToWidth(b, targetWidth)) }
+      const targetWidth = Math.min(...images.map((image) => image.width))
+      return images.map((image) => fullCell(scaleToWidth(image, targetWidth)))
     }
     case 'fit': {
-      const cellSize = options.fitCanvas ?? boundingBox(a, b)
-      return { a: fitCell(a, cellSize), b: fitCell(b, cellSize) }
+      const cellSize = options.fitCanvas ?? boundingBox(images)
+      return images.map((image) => fitCell(image, cellSize))
     }
     case 'stretch': {
-      const cellSize = options.fitCanvas ?? boundingBox(a, b)
-      return { a: fullCell(cellSize), b: fullCell(cellSize) }
+      const cellSize = options.fitCanvas ?? boundingBox(images)
+      return images.map(() => fullCell(cellSize))
     }
   }
 }
@@ -142,43 +149,46 @@ function wholePixels(cell: Cell): Cell {
   }
 }
 
+/**
+ * Lays the images out in one row. A missing image (null) gets an empty panel the size of
+ * the first loaded image's cell, and never affects the size of the loaded ones: an export
+ * leaves the panels out (see `exportStrips`) and relies on that. Needs one loaded image.
+ */
 export function computeLayout(
-  a: ImageDimensions,
-  b: ImageDimensions,
+  images: readonly (ImageDimensions | null)[],
   mode: NormalizationMode,
   options: LayoutOptions = {},
 ): LayoutResult {
+  const loaded = images.filter((image) => image !== null)
+  if (loaded.length === 0) throw new Error('A layout needs at least one image')
+
   const gap = Math.round(options.gap ?? DEFAULT_GAP)
-  const sized = cellsForMode(a, b, mode, options)
-  const cells = { a: wholePixels(sized.a), b: wholePixels(sized.b) }
-  const contentHeight = Math.max(cells.a.height, cells.b.height)
-  const hasLabels = Boolean(options.labels?.a.trim() || options.labels?.b.trim())
-  const label = hasLabels ? labelMetrics(contentHeight) : null
+  const loadedCells = cellsForMode(loaded, mode, options).map(wholePixels)
+  const contentHeight = Math.max(...loadedCells.map((cell) => cell.height))
+  const texts = images.map((_, i) => options.labels?.[i]?.trim() ?? '')
+  const label = texts.some((text) => text !== '') ? labelMetrics(contentHeight) : null
   const top = label?.height ?? 0
 
-  const aOriginY = top + Math.round((contentHeight - cells.a.height) / 2)
-  const bOriginX = cells.a.width + gap
-  const bOriginY = top + Math.round((contentHeight - cells.b.height) / 2)
+  const cells: PlacedImage[] = []
+  const placed: (PlacedImage | null)[] = []
+  let x = 0
+  let next = 0
+  for (const image of images) {
+    const { width, height, draw } = image ? loadedCells[next++] : loadedCells[0]
+    const y = top + Math.round((contentHeight - height) / 2)
+    cells.push({ x, y, width, height })
+    placed.push(image && { x: x + draw.x, y: y + draw.y, width: draw.width, height: draw.height })
+    x += width + gap
+  }
 
   return {
-    canvas: { width: cells.a.width + gap + cells.b.width, height: top + contentHeight },
-    a: {
-      x: cells.a.draw.x,
-      y: aOriginY + cells.a.draw.y,
-      width: cells.a.draw.width,
-      height: cells.a.draw.height,
-    },
-    b: {
-      x: bOriginX + cells.b.draw.x,
-      y: bOriginY + cells.b.draw.y,
-      width: cells.b.draw.width,
-      height: cells.b.draw.height,
-    },
+    canvas: { width: x - gap, height: top + contentHeight },
+    cells,
+    images: placed,
     labels: label && {
       fontSize: label.fontSize,
       padding: label.padding,
-      a: { x: 0, y: 0, width: cells.a.width, height: label.height, text: options.labels?.a.trim() ?? '' },
-      b: { x: bOriginX, y: 0, width: cells.b.width, height: label.height, text: options.labels?.b.trim() ?? '' },
+      areas: cells.map((cell, i) => ({ x: cell.x, y: 0, width: cell.width, height: label.height, text: texts[i] })),
     },
   }
 }

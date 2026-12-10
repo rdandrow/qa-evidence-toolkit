@@ -18,10 +18,10 @@ import {
 const style: AnnotationStyle = { color: '#ff0000', strokeWidth: 4 }
 
 // Expected (A) at 0..100 wide, Actual (B) at 110..210, both 100 tall.
-const drawnOn: Placements = {
+const drawnOn = {
   A: { image: 'a.png', rect: { x: 0, y: 0, width: 100, height: 100 } },
   B: { image: 'b.png', rect: { x: 110, y: 0, width: 100, height: 100 } },
-}
+} satisfies Placements
 
 const onA = createRect('onA', { x: 10, y: 10 }, { x: 30, y: 40 }, style)
 const onB = createRect('onB', { x: 120, y: 10 }, { x: 150, y: 40 }, style)
@@ -67,10 +67,10 @@ describe('annotationBounds', () => {
 
 describe('reconcileAnnotations: staying on the canvas', () => {
   // A 30px label band above two 100x100 images, then the band goes.
-  const withBand: Placements = {
+  const withBand = {
     A: { image: 'a.png', rect: { x: 0, y: 30, width: 100, height: 100 } },
     B: { image: 'b.png', rect: { x: 110, y: 30, width: 100, height: 100 } },
-  }
+  } satisfies Placements
 
   it('keeps a shape drawn in the band at the top edge when the band goes', () => {
     const inBand = createRect('r', { x: 20, y: 5 }, { x: 60, y: 25 }, style)
@@ -108,8 +108,14 @@ describe('placementsFor', () => {
     height,
   })
 
-  it('is null until both images are loaded', () => {
-    expect(placementsFor({ A: image('a', 10, 10), B: null }, 'match-height')).toBeNull()
+  it('is null while no image is loaded', () => {
+    expect(placementsFor({ A: null, B: null }, 'match-height')).toBeNull()
+  })
+
+  it('places only the loaded images, beside the panels of the missing ones', () => {
+    const placements = placementsFor({ A: null, B: image('b', 100, 100), C: null }, 'match-height')
+
+    expect(placements).toEqual({ B: { image: 'b', rect: { x: 104, y: 0, width: 100, height: 100 } } })
   })
 
   it('records each image and where the layout draws it', () => {
@@ -131,8 +137,8 @@ describe('placementsFor', () => {
       { A: 'Expected', B: '' },
     )
 
-    expect(placements?.A.rect).toEqual({ x: 0, y: 28, width: 400, height: 300 })
-    expect(placements?.B.rect).toEqual({ x: 404, y: 28, width: 400, height: 300 })
+    expect(placements?.A?.rect).toEqual({ x: 0, y: 28, width: 400, height: 300 })
+    expect(placements?.B?.rect).toEqual({ x: 404, y: 28, width: 400, height: 300 })
   })
 })
 
@@ -161,10 +167,10 @@ describe('reconcileAnnotations', () => {
   it('decides by overlap, not by which image’s center is nearer', () => {
     // A is tall (0..300), B short (0..100). Both annotations sit mostly on A, near its top
     // right corner, so their centers are nearer B's center than A's.
-    const tallA: Placements = {
+    const tallA = {
       A: { image: 'a.png', rect: { x: 0, y: 0, width: 100, height: 300 } },
       B: { image: 'b.png', rect: { x: 110, y: 0, width: 100, height: 100 } },
-    }
+    } satisfies Placements
     const box = createRect('box', { x: 50, y: 0 }, { x: 140, y: 10 }, style) // 50px on A, 30 on B
     const note = createText('note', { x: 99, y: 10 }, 'Typo', style) // a point inside A
     const bReplaced: Placements = { ...tallA, B: { ...tallA.B, image: 'b2.png' } }
@@ -229,6 +235,31 @@ describe('reconcileAnnotations', () => {
 
     expect(m).toMatchObject({ x: 25, y: 25, radius: marker.radius / 2 })
     expect(t).toMatchObject({ x: 10, y: 10, fontSize: text.fontSize / 2 })
+  })
+
+  it('drops the annotations of an image that was cleared or removed, and keeps the rest', () => {
+    expect(reconcileAnnotations([onA, onB], drawnOn, { A: drawnOn.A })).toEqual([onA])
+  })
+
+  it('leaves annotations alone when an image joins without moving the others', () => {
+    const annotations = [onA, onB]
+    const now: Placements = {
+      ...drawnOn,
+      C: { image: 'c.png', rect: { x: 220, y: 0, width: 100, height: 100 } },
+    }
+
+    expect(reconcileAnnotations(annotations, drawnOn, now)).toBe(annotations)
+  })
+
+  it('gives an annotation to the one image it overlaps most of three', () => {
+    const three = {
+      ...drawnOn,
+      C: { image: 'c.png', rect: { x: 220, y: 0, width: 100, height: 100 } },
+    } satisfies Placements
+    const onC = createRect('onC', { x: 200, y: 10 }, { x: 260, y: 40 }, style) // 10px on B, 40 on C
+
+    expect(reconcileAnnotations([onA, onB, onC], three, { A: three.A, B: three.B })).toEqual([onA, onB])
+    expect(reconcileAnnotations([onA, onB, onC], three, { A: three.A, C: three.C })).toEqual([onA, onC])
   })
 
   it('drops everything when both images were replaced', () => {

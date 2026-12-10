@@ -5,7 +5,7 @@ import { syncAnnotationsWithLayout } from './annotationLayoutSync'
 import { useAnnotationsStore } from './annotations'
 import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
-import { useSlotLabelsStore } from './slotLabels'
+import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
 
 const image = (dataUrl: string, width = 100, height = 100) => ({
@@ -29,7 +29,7 @@ describe('syncAnnotationsWithLayout', () => {
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useLayoutModeStore.setState({ mode: 'match-height' })
     // No labels, so no band above the images: the coordinates below start at y 0.
-    useSlotLabelsStore.setState({ labels: { A: '', B: '' } })
+    useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS, A: '', B: '' } })
     useAnnotationsStore.setState({ annotations: [], selectedId: null })
     useTextEditorStore.setState({ editing: null, draft: '' })
     stop = syncAnnotationsWithLayout()
@@ -83,14 +83,33 @@ describe('syncAnnotationsWithLayout', () => {
     expect(useAnnotationsStore.getState().selectedId).toBeNull()
   })
 
-  it('keeps them through a clear, and places them once a new image arrives', () => {
+  it('drops the annotations of a cleared image, and keeps the rest through the next one', () => {
     slots().clearSlot('B')
-    expect(annotations()).toEqual([onA, onB])
+    expect(annotations()).toEqual([onA])
 
     // In match-height the shorter image sets the height, so a larger B is scaled down to
     // 100x100 and A is drawn where it was: its annotation stays put.
     slots().setSlotImage('B', image('b-new', 200, 200))
     expect(annotations()).toEqual([onA])
+  })
+
+  it('keeps every annotation on its image when a slot is added, filled, and removed', () => {
+    useSlotLabelsStore.getState().setLabel('C', '')
+    slots().addSlot()
+    expect(annotations()).toEqual([onA, onB])
+
+    // A shorter third image makes match-height draw the others at half size: B at 54..104.
+    slots().setSlotImage('C', image('c', 100, 50))
+    const half = { strokeWidth: DEFAULT_STYLE.strokeWidth / 2 }
+    expect(annotations()).toEqual([
+      { ...onA, ...half, x: 5, y: 5, width: 10, height: 15 },
+      { ...onB, ...half, x: 62, y: 5, width: 15, height: 15 },
+    ])
+
+    const onC = createRect('onC', { x: 120, y: 5 }, { x: 140, y: 20 }, DEFAULT_STYLE)
+    useAnnotationsStore.getState().add(onC)
+    slots().removeSlot('C')
+    expect(annotations()).toEqual([onA, onB])
   })
 
   it('moves annotations with their image when the layout resizes it', () => {
@@ -179,7 +198,7 @@ describe('syncAnnotationsWithLayout', () => {
       expect(annotations().at(-1)).toMatchObject({ kind: 'text', text: 'Hi', x: 5, y: 5 })
     })
 
-    it('commits it when an image is cleared, and keeps it like the rest', () => {
+    it('commits it when another image is cleared, and keeps it like the rest', () => {
       typeNewText()
 
       slots().clearSlot('B')

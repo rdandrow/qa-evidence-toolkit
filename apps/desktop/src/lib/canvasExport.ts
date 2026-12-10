@@ -1,4 +1,5 @@
 import type Konva from 'konva'
+import type { LayoutResult } from './layout'
 
 /**
  * Exporting the comparison as a PNG (suite handoff, section 7.1). The image is the
@@ -8,6 +9,9 @@ import type Konva from 'konva'
 
 /** Konva name for nodes that show on screen but aren't part of the image (a draft being drawn). */
 export const NOT_EXPORTED_NAME = 'not-exported'
+
+/** What's behind the images, in gaps and letterbox space: white, on screen and exported (owner's choice). */
+export const CANVAS_BACKGROUND = '#ffffff'
 
 /** The parts of a Konva Stage an export uses. */
 export type ExportableStage = Pick<Konva.Stage, 'find' | 'scale' | 'toCanvas'>
@@ -47,6 +51,53 @@ export function renderAtNativeSize(stage: ExportableStage, size: CanvasSize): HT
     stage.scale(scale)
     hidden.forEach((node) => node.visible(true))
   }
+}
+
+/** The parts of the drawn canvas an export keeps. */
+export interface ExportStrips {
+  /** Where the export starts: below the label band, when none of the kept images has a label. */
+  top: number
+  /** Columns to copy, from one x to another. */
+  columns: { from: number; to: number; width: number }[]
+}
+
+/**
+ * How to cut the empty panels of missing images out of `shown` (the layout on screen) to
+ * get `exported` (the same images laid out without them). A missing image never changes
+ * the size of the others, so every kept cell only moves sideways. Neighbours are copied in
+ * one piece, with the gap between them, so a shape drawn across two images stays whole.
+ */
+export function exportStrips(shown: LayoutResult, exported: LayoutResult): ExportStrips {
+  const columns: ExportStrips['columns'] = []
+  let kept = 0
+  let previousKept = false
+  shown.cells.forEach((cell, i) => {
+    const keep = shown.images[i] !== null
+    if (keep) {
+      const to = exported.cells[kept++].x
+      if (previousKept) {
+        const column = columns[columns.length - 1]
+        column.width = cell.x + cell.width - column.from
+      } else columns.push({ from: cell.x, to, width: cell.width })
+    }
+    previousKept = keep
+  })
+  return { top: shown.canvas.height - exported.canvas.height, columns }
+}
+
+/** A canvas of exactly `size` with those strips of `source` side by side. */
+export function drawStrips(source: HTMLCanvasElement, strips: ExportStrips, size: CanvasSize): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = size.width
+  canvas.height = size.height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('The image could not be drawn')
+  context.fillStyle = CANVAS_BACKGROUND
+  context.fillRect(0, 0, size.width, size.height)
+  for (const { from, to, width } of strips.columns) {
+    context.drawImage(source, from, strips.top, width, size.height, to, 0, width, size.height)
+  }
+  return canvas
 }
 
 /** The canvas as a PNG. */

@@ -8,14 +8,14 @@ describe('useSlotLabelsStore', () => {
     useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS } })
   })
 
-  it('starts with Expected and Actual', () => {
-    expect(labels()).toEqual({ A: 'Expected', B: 'Actual' })
+  it('starts with Expected and Actual, then numbers the images added after them', () => {
+    expect(labels()).toEqual({ A: 'Expected', B: 'Actual', C: 'Image 3', D: 'Image 4' })
   })
 
   it('renames one slot without touching the other', () => {
     useSlotLabelsStore.getState().setLabel('B', 'Build 1.3')
 
-    expect(labels()).toEqual({ A: 'Expected', B: 'Build 1.3' })
+    expect(labels()).toEqual({ ...DEFAULT_LABELS, B: 'Build 1.3' })
   })
 
   it('keeps the text as typed, spaces included, and allows an empty label', () => {

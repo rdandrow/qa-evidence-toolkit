@@ -15,12 +15,12 @@ function currentPlacements(): Placements | null {
 
 /**
  * Keeps annotations on the images they were drawn on as the layout changes: an image
- * replaced or cleared, the normalization mode switched, or the label band above the images
+ * added, replaced, cleared or removed, the normalization mode switched, or the label band above the images
  * appearing or going (see `reconcileAnnotations`).
  *
- * Remembers the layout the annotations were last placed on. While an image is missing
- * (the canvas is hidden), it keeps everything and waits, so clearing "Actual" and loading a
- * new capture keeps the markup on "Expected". Returns a function that stops syncing.
+ * Clearing an image, or removing its slot, drops the annotations on it and keeps the rest.
+ * Once no image is left (the canvas is hidden), it waits, remembering the layout the
+ * annotations were last placed on. Returns a function that stops syncing.
  */
 export function syncAnnotationsWithLayout(): () => void {
   let drawnOn = currentPlacements()

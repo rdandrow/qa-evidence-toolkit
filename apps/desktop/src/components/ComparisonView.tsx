@@ -40,7 +40,7 @@ const MODE_OPTIONS: { value: NormalizationMode; label: string }[] = [
 ]
 
 export function ComparisonView() {
-  const hasBothImages = useImageSlotsStore((state) => Boolean(state.slots.A && state.slots.B))
+  const hasImage = useImageSlotsStore((state) => Object.values(state.slots).some(Boolean))
   const mode = useLayoutModeStore((state) => state.mode)
   const setMode = useLayoutModeStore((state) => state.setMode)
   const [exportStatus, setExportStatus] = useState('')
@@ -69,10 +69,10 @@ export function ComparisonView() {
     onRedo: redo,
     onExport: exportImage,
     onCopy: copyImage,
-    enabled: hasBothImages,
+    enabled: hasImage,
   })
 
-  if (!hasBothImages) return null
+  if (!hasImage) return null
 
   return (
     <section className="flex w-full flex-col items-center gap-3">

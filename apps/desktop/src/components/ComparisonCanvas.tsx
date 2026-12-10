@@ -1,7 +1,9 @@
 import { Stage, Layer, Rect, Image as KonvaImage, Text as KonvaText } from 'react-konva'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
-import { computeLayout, displayScale } from '../lib/layout'
+import { displayScale, labelMetrics } from '../lib/layout'
+import { EMPTY_SLOT_PROMPT, layoutSlots } from '../lib/slots'
+import { CANVAS_BACKGROUND } from '../lib/canvasExport'
 import { clampPoint, cursorFor } from '../lib/annotationTools'
 import { useHtmlImage } from '../lib/useHtmlImage'
 import { useAnnotationDrawing } from '../lib/useAnnotationDrawing'
@@ -11,26 +13,30 @@ import { useCanvasViewStore } from '../store/canvasView'
 import { useSlotLabelsStore } from '../store/slotLabels'
 import { TEXT_FONT_FAMILY } from '../lib/textEditing'
 import { setExportStage } from '../store/comparisonExport'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type Konva from 'konva'
 import { AnnotationLayer, ANNOTATION_NAME } from './AnnotationLayer'
 import { TextEditor } from './TextEditor'
 import type { KonvaEventObject } from 'konva/lib/Node'
 
-// The gap between images and any letterbox space: white, on screen and in an export (owner's choice).
-const BACKGROUND_COLOR = '#ffffff'
 const LABEL_COLOR = '#171717'
+const EMPTY_PANEL_COLOR = '#f5f5f5'
+const EMPTY_PANEL_TEXT_COLOR = '#525252'
 
 /** The share of the window height the canvas may take, leaving room for the controls. */
 const MAX_HEIGHT_FRACTION = 0.75
 
 export function ComparisonCanvas() {
-  const slotA = useImageSlotsStore((state) => state.slots.A)
-  const slotB = useImageSlotsStore((state) => state.slots.B)
+  const slots = useImageSlotsStore((state) => state.slots)
   const mode = useLayoutModeStore((state) => state.mode)
   const labels = useSlotLabelsStore((state) => state.labels)
-  const imageA = useHtmlImage(slotA?.dataUrl ?? null)
-  const imageB = useHtmlImage(slotB?.dataUrl ?? null)
+  // One per slot there can be: hooks can't be called in a loop over the slots on the page.
+  const decoded = {
+    A: useHtmlImage(slots.A?.dataUrl ?? null),
+    B: useHtmlImage(slots.B?.dataUrl ?? null),
+    C: useHtmlImage(slots.C?.dataUrl ?? null),
+    D: useHtmlImage(slots.D?.dataUrl ?? null),
+  }
   const drawing = useAnnotationDrawing()
   const tool = useAnnotationToolStore((state) => state.tool)
   const [overAnnotation, setOverAnnotation] = useState(false)
@@ -38,8 +44,8 @@ export function ComparisonCanvas() {
   const [measureRef, available] = useAvailableSize()
   const setViewScale = useCanvasViewStore((state) => state.setScale)
 
-  const layout =
-    slotA && slotB ? computeLayout(slotA, slotB, mode, { labels: { a: labels.A, b: labels.B } }) : null
+  const laidOut = layoutSlots(slots, mode, labels)
+  const layout = laidOut?.layout ?? null
   // The canvas keeps its native size (annotation coordinates, export); the Stage only
   // displays it scaled down to fit the page.
   const scale = layout
@@ -69,17 +75,17 @@ export function ComparisonCanvas() {
     return () => window.removeEventListener('pointermove', onWindowPointerMove)
   }, [moveDrawing, canvasWidth, canvasHeight])
 
-  // Export, copy and the finding stub draw from this Stage, once both images are decoded:
+  // Export, copy and the finding stub draw from this Stage, once every image is decoded:
   // a new or replaced image is decoded after the layout already has its size, and an
   // export then would have an empty cell. Until then they say there's nothing to export.
-  const imagesDrawn = layout !== null && imageA !== null && imageB !== null
+  const imagesDrawn = laidOut !== null && laidOut.ids.every((id) => !slots[id] || decoded[id] !== null)
   useEffect(() => {
     if (!imagesDrawn) return
     setExportStage(stageRef.current)
     return () => setExportStage(null)
   }, [imagesDrawn])
 
-  if (!layout) return null
+  if (!laidOut || !layout) return null
 
   // Konva events -> canvas points. The relative position undoes the display scale, so
   // annotations are stored in native canvas coordinates.
@@ -126,17 +132,34 @@ export function ComparisonCanvas() {
           onPointerMove={onPointerMove}
         >
           <Layer>
-            <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={BACKGROUND_COLOR} />
-            {imageA && (
-              <KonvaImage image={imageA} x={layout.a.x} y={layout.a.y} width={layout.a.width} height={layout.a.height} />
-            )}
-            {imageB && (
-              <KonvaImage image={imageB} x={layout.b.x} y={layout.b.y} width={layout.b.width} height={layout.b.height} />
-            )}
+            <Rect x={0} y={0} width={layout.canvas.width} height={layout.canvas.height} fill={CANVAS_BACKGROUND} />
+            {laidOut.ids.map((id, i) => {
+              const image = decoded[id]
+              const rect = layout.images[i]
+              if (rect) return image && <KonvaImage key={id} image={image} {...rect} />
+              // A missing image's panel: where it will go. An export leaves it out.
+              const cell = layout.cells[i]
+              return (
+                <Fragment key={id}>
+                  <Rect {...cell} fill={EMPTY_PANEL_COLOR} />
+                  <KonvaText
+                    {...cell}
+                    text={EMPTY_SLOT_PROMPT}
+                    fontSize={labelMetrics(cell.height).fontSize}
+                    padding={labelMetrics(cell.height).padding}
+                    fontFamily={TEXT_FONT_FAMILY}
+                    fill={EMPTY_PANEL_TEXT_COLOR}
+                    align="center"
+                    verticalAlign="middle"
+                    listening={false}
+                  />
+                </Fragment>
+              )
+            })}
             {/* Each image's label, in the band the layout reserves above it. Part of the canvas,
                 so part of an export. One line, cut with an ellipsis if it's wider than the image. */}
             {layout.labels &&
-              [layout.labels.a, layout.labels.b].map((label, index) => (
+              layout.labels.areas.map((label, index) => (
                 <KonvaText
                   key={index}
                   {...label}

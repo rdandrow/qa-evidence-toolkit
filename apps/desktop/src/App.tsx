@@ -1,4 +1,4 @@
-import { ImageSlot } from './components/ImageSlot'
+import { SlotList } from './components/SlotList'
 import { ComparisonView } from './components/ComparisonView'
 
 function App() {
@@ -8,10 +8,7 @@ function App() {
         <h1 className="text-lg font-semibold text-neutral-900">Splitshot</h1>
       </header>
       <main className="flex flex-1 flex-col items-start gap-6 overflow-auto p-6">
-        <div className="mx-auto flex gap-6">
-          <ImageSlot slot="A" />
-          <ImageSlot slot="B" />
-        </div>
+        <SlotList />
         <ComparisonView />
       </main>
     </div>

@@ -4,13 +4,19 @@ import {
   canvasToPng,
   copyPngToClipboard,
   downloadBlob,
+  drawStrips,
   exportFileName,
+  exportStrips,
   renderAtNativeSize,
+  type CanvasSize,
   type ExportableStage,
 } from '../lib/canvasExport'
 import { buildFindingStub } from '../lib/finding'
+import { layoutSlots, loadedSlots, slotIds } from '../lib/slots'
+import { useActiveSlotStore } from './activeSlot'
 import { currentLayout } from './currentLayout'
 import { useImageSlotsStore } from './imageSlots'
+import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
 
@@ -27,7 +33,8 @@ export function setExportStage(stage: ExportableStage | null) {
 }
 
 /**
- * The comparison drawn at its native size, or null when there's no canvas. An open text
+ * The comparison drawn at its native size, or null when there's no canvas. The empty panels
+ * of missing images are left out, as if their slots weren't there. An open text
  * edit is committed first: text being edited is hidden on the Stage.
  *
  * The annotation layer subscribes to the stores itself, under react-konva's own React
@@ -35,17 +42,27 @@ export function setExportStage(stage: ExportableStage | null) {
  * reach it (the export then missed the text, found by the e2e pixel check):
  * `KonvaRenderer.flushSyncFromReconciler` is the same flush for react-konva's roots.
  */
-export function renderComparison(): HTMLCanvasElement | null {
+export function renderComparison(): { canvas: HTMLCanvasElement; size: CanvasSize } | null {
   KonvaRenderer.flushSyncFromReconciler(() => useTextEditorStore.getState().commit())
-  const layout = currentLayout()
-  if (!exportStage || !layout) return null
-  return renderAtNativeSize(exportStage, layout.canvas)
+  const shown = currentLayout()?.layout
+  const exported = layoutSlots(
+    loadedSlots(useImageSlotsStore.getState().slots),
+    useLayoutModeStore.getState().mode,
+    useSlotLabelsStore.getState().labels,
+  )?.layout
+  if (!exportStage || !shown || !exported) return null
+  const canvas = renderAtNativeSize(exportStage, shown.canvas)
+  const size = exported.canvas
+  if (!shown.images.includes(null)) return { canvas, size }
+  return { canvas: drawStrips(canvas, exportStrips(shown, exported), size), size }
 }
 
 function renderOrFail(): HTMLCanvasElement {
-  const canvas = renderComparison()
-  if (!canvas) throw new Error('There is no comparison to export yet')
-  return canvas
+  // Its panel would be left out, and the export would miss an image the user just added.
+  if (useActiveSlotStore.getState().loading.length > 0) throw new Error('An image is still loading')
+  const rendered = renderComparison()
+  if (!rendered) throw new Error('There is no comparison to export yet')
+  return rendered.canvas
 }
 
 /** Downloads the comparison as a PNG and returns the file's name. */
@@ -66,19 +83,17 @@ export async function copyComparison(clipboard?: Clipboard) {
  * canvas. A blank label is named after its slot's default, so the title is never blank.
  */
 export function comparisonFindingStub(now = new Date(), id: string = crypto.randomUUID()): Finding | null {
-  const canvas = renderComparison()
-  const layout = currentLayout()
-  const { A, B } = useImageSlotsStore.getState().slots
-  if (!canvas || !layout || !A || !B) return null
+  const rendered = renderComparison()
+  if (!rendered) return null
+  const { slots } = useImageSlotsStore.getState()
   const { labels } = useSlotLabelsStore.getState()
-  const label = (slot: 'A' | 'B') => labels[slot].trim() || DEFAULT_LABELS[slot]
   return buildFindingStub({
     id,
     now,
-    images: [
-      { image: A, label: label('A') },
-      { image: B, label: label('B') },
-    ],
-    annotated: { dataUrl: canvas.toDataURL('image/png'), ...layout.canvas },
+    images: slotIds(slots).flatMap((slot) => {
+      const image = slots[slot]
+      return image ? [{ image, label: labels[slot].trim() || DEFAULT_LABELS[slot] }] : []
+    }),
+    annotated: { dataUrl: rendered.canvas.toDataURL('image/png'), ...rendered.size },
   })
 }

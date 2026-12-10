@@ -3,16 +3,13 @@
  *
  * Annotations are stored in whole-canvas coordinates. When an image is replaced or cleared,
  * or the normalization mode changes, the layout moves and resizes the images. Each
- * annotation belongs to the image it overlaps most (or, touching neither, the nearest one).
- * Annotations on an image that's still there move and scale with it; those on a replaced
- * image are dropped. So a layout-only change (a mode switch) never drops anything.
+ * annotation belongs to the image it overlaps most (or, touching none, the nearest one).
+ * Annotations on an image that's still there move and scale with it; those on an image that
+ * was replaced, cleared or removed are dropped. So a layout-only change (a mode switch) never drops anything.
  */
 import { moveAnnotation, transformAnnotation, type Annotation } from './annotations'
-import { computeLayout, type NormalizationMode, type PlacedImage } from './layout'
-import type { LoadedImage } from './image'
-
-type Slot = 'A' | 'B'
-const SLOTS: Slot[] = ['A', 'B']
+import type { NormalizationMode, PlacedImage } from './layout'
+import { layoutSlots, SLOT_IDS, type SlotId, type Slots } from './slots'
 
 /** One image and where the layout draws it on the canvas. */
 export interface Placement {
@@ -21,7 +18,8 @@ export interface Placement {
   rect: PlacedImage
 }
 
-export type Placements = Record<Slot, Placement>
+/** The loaded images, by slot. Empty slots have no entry: nothing is drawn on them. */
+export type Placements = Partial<Record<SlotId, Placement>>
 
 interface Bounds {
   x: number
@@ -56,21 +54,23 @@ export function annotationBounds(a: Annotation): Bounds {
 }
 
 /**
- * The images and where the layout draws them, or null until both are loaded. The labels
- * matter only through the band they reserve above the images.
+ * The loaded images and where the layout draws them, or null while there are none. The
+ * labels matter only through the band they reserve above the images.
  */
 export function placementsFor(
-  slots: Record<Slot, LoadedImage | null>,
+  slots: Slots,
   mode: NormalizationMode,
-  labels: Record<Slot, string> = { A: '', B: '' },
+  labels: Partial<Record<SlotId, string>> = {},
 ): Placements | null {
-  const { A, B } = slots
-  if (!A || !B) return null
-  const layout = computeLayout(A, B, mode, { labels: { a: labels.A, b: labels.B } })
-  return {
-    A: { image: A.dataUrl, rect: layout.a },
-    B: { image: B.dataUrl, rect: layout.b },
-  }
+  const laidOut = layoutSlots(slots, mode, labels)
+  if (!laidOut) return null
+  const placements: Placements = {}
+  laidOut.ids.forEach((id, i) => {
+    const image = slots[id]
+    const rect = laidOut.layout.images[i]
+    if (image && rect) placements[id] = { image: image.dataUrl, rect }
+  })
+  return placements
 }
 
 /** Overlap along one axis; a zero-length extent (a point, a straight line) counts as 1 if inside. */
@@ -92,26 +92,36 @@ function centerDistance(rect: PlacedImage, b: Bounds): number {
   return Math.hypot(dx, dy)
 }
 
-/** The image an annotation belongs to: the one it overlaps most, else the nearest. */
-function owner(from: Placements, b: Bounds): Slot {
-  const [first, second] = SLOTS
-  const overlapFirst = overlap(from[first].rect, b)
-  const overlapSecond = overlap(from[second].rect, b)
-  if (overlapFirst !== overlapSecond) return overlapFirst > overlapSecond ? first : second
-  return centerDistance(from[first].rect, b) <= centerDistance(from[second].rect, b)
-    ? first
-    : second
+/** The slot whose image an annotation belongs to: the one it overlaps most, else the nearest. */
+function owner(from: Placements, b: Bounds): SlotId | null {
+  let best: { id: SlotId; overlap: number; distance: number } | null = null
+  for (const id of SLOT_IDS) {
+    const placement = from[id]
+    if (!placement) continue
+    const candidate = { id, overlap: overlap(placement.rect, b), distance: centerDistance(placement.rect, b) }
+    const better =
+      !best ||
+      candidate.overlap > best.overlap ||
+      (candidate.overlap === best.overlap && candidate.distance < best.distance)
+    if (better) best = candidate
+  }
+  return best?.id ?? null
 }
 
-function samePlacements(a: Placements, b: Placements): boolean {
-  return SLOTS.every(
-    (slot) =>
-      a[slot].image === b[slot].image &&
-      a[slot].rect.x === b[slot].rect.x &&
-      a[slot].rect.y === b[slot].rect.y &&
-      a[slot].rect.width === b[slot].rect.width &&
-      a[slot].rect.height === b[slot].rect.height,
-  )
+/** Whether every image in `from` is still in `to`, drawn in the same place. */
+function nothingMoved(from: Placements, to: Placements): boolean {
+  return SLOT_IDS.every((id) => {
+    const before = from[id]
+    const after = to[id]
+    if (!before) return true
+    return (
+      before.image === after?.image &&
+      before.rect.x === after.rect.x &&
+      before.rect.y === after.rect.y &&
+      before.rect.width === after.rect.width &&
+      before.rect.height === after.rect.height
+    )
+  })
 }
 
 /** Moves and scales an annotation from one drawn image rect to another. */
@@ -146,10 +156,12 @@ export function reconcileAnnotations(
   from: Placements,
   to: Placements,
 ): Annotation[] {
-  if (samePlacements(from, to)) return annotations
+  if (nothingMoved(from, to)) return annotations
   return annotations.flatMap((a) => {
     const slot = owner(from, annotationBounds(a))
-    if (from[slot].image !== to[slot].image) return []
-    return [ontoCanvas(remap(a, from[slot].rect, to[slot].rect))]
+    const before = slot && from[slot]
+    const after = slot && to[slot]
+    if (!before || !after || before.image !== after.image) return []
+    return [ontoCanvas(remap(a, before.rect, after.rect))]
   })
 }

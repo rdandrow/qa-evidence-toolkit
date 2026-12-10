@@ -56,7 +56,7 @@ test.describe('export and copy', () => {
       expect(pixelDifference(exported, screen)).toEqual({ different: 0, largest: 0 })
       // The gap between the images is white in the image too (owner's choice), not the
       // page's grey: the middle of the gap, halfway down.
-      const gap = (Math.floor(layout!.canvas.height / 2) * exported.width + layout!.a.width + 2) * 4
+      const gap = (Math.floor(layout!.canvas.height / 2) * exported.width + layout!.images[0]!.width + 2) * 4
       expect([...exported.data.subarray(gap, gap + 4)]).toEqual([255, 255, 255, 255])
     })
 

@@ -19,10 +19,11 @@ describe('App', () => {
 
     expect(screen.getByRole('group', { name: 'Expected' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Actual' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Add image' })).toBeInTheDocument()
   })
 
-  it('shows the comparison once both slots hold an image', () => {
-    useImageSlotsStore.setState({ slots: { A: sampleImage, B: sampleImage } })
+  it('shows the comparison once a slot holds an image', () => {
+    useImageSlotsStore.setState({ slots: { A: null, B: sampleImage } })
 
     render(<App />)
 

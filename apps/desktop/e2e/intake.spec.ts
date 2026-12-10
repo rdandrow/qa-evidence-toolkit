@@ -1,7 +1,8 @@
 import { pair } from './data/samples'
 import { expect, test } from './fixtures'
+import type { TestState } from '../src/store/testState'
 
-const slotNames = (state: { slots: Record<'A' | 'B', { name: string } | null> }) => ({
+const slotNames = (state: TestState) => ({
   A: state.slots.A?.name ?? null,
   B: state.slots.B?.name ?? null,
 })
