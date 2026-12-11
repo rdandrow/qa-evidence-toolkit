@@ -12,6 +12,8 @@ dist
 dist-ssr
 # The build the end-to-end tests run against (it carries the test-only state reader)
 dist-e2e
+# The built Electron main process and preload script
+dist-electron
 coverage
 # Playwright test output (traces, screenshots, the HTML report)
 test-results

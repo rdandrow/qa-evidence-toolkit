@@ -3,7 +3,7 @@ import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
 import { loadImageFile } from '../lib/image'
 import { EMPTY_SLOT_PROMPT, isRemovable } from '../lib/slots'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
-import { takeDrops } from '../lib/slotDrop'
+import { takeDrops, type DroppedFiles } from '../lib/slotDrop'
 import { useSlotPaste } from '../lib/useSlotPaste'
 import { isTyping } from '../lib/useAnnotationKeyboard'
 import { useActiveSlotStore } from '../store/activeSlot'
@@ -104,7 +104,7 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
     acceptDrop(event.dataTransfer)
   }
 
-  function acceptDrop(data: DataTransfer) {
+  function acceptDrop(data: DroppedFiles) {
     const imageFile = getImageFileFromDataTransfer(data)
     if (!imageFile) {
       reject('That file is not an image.')

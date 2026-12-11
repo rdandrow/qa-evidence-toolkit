@@ -10,7 +10,7 @@
 2. **Report:** turn the annotated image plus logs and environment details into a clean, redacted, Jira-ready bug report.
 3. **Triage:** read CI test results, find flaky tests, cluster failures by cause, and feed a prefilled bug draft back into Report.
 
-**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, undo and redo, labels, export, multi-image and UI polish (Phase 1 up to step 9, the Electron shell, which is next). Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
+**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, undo and redo, labels, export, multi-image, UI polish and the Electron shell: all of Phase 1. Phase 2 (Report, step 10) is next. Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
 
 **Working principles**
 
@@ -68,7 +68,8 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | AI provider | Claude API by default behind a provider interface; confirm current model names in the Anthropic docs |
 | When to start the Electron shell | After annotations and export work in the browser |
 | Publishing to npm | No |
-| Where the Electron shell lives | Inside `apps/desktop` (section 6 and that package's README). Section 5.4 and the Compare spec once said a separate package; settle it before step 9 |
+| Where the Electron shell lives | Decided 2026-12-10: inside `apps/desktop`, in its own `electron/` folder. Projects that ship only a desktop app do this; those that also ship the same interface on the web split it. Revisit if a hosted version is ever wanted |
+| When the desktop window closes | Decided 2026-12-10: the app quits, and asks first when the comparison has changed since it was last exported or copied. Revisit with project save and load |
 | When the AI layer (section 9) is built | After Phase 4, as its own step. No numbered step builds it today, so v1 ships without it unless the owner schedules one |
 | Secrets visible in screenshots | The redaction engine is text-only. Default: say so in the UI and docs, and leave a redact-box annotation tool for after the MVP |
 | The longest label | 60 characters (`LABEL_MAX_LENGTH`). Since the UI polish pass the card counts the characters from 45 on, and cuts a long label with an ellipsis while it isn't being edited (the field shows about 25). Lower the limit if testing shows long labels get in the way |
@@ -95,6 +96,7 @@ Snapshot of `main` as of December 10, 2026, after Compare's UI polish and robust
 - **Export, copy and the finding stub (Phase 1 steps 7b and 7c):** "Export PNG" (⌘S) downloads the comparison as `comparison-YYYY-MM-DD-HHMM.png` and "Copy image" (⇧⌘C) puts it on the clipboard, at the layout's native size, without resize handles or a shape still being drawn, with an open text edit committed first (`lib/canvasExport.ts`, `store/comparisonExport.ts`). The gap and letterbox areas are white, and the canvas draws in the bundled Inter font (`lib/canvasFont.ts`), loaded before the app renders. `buildFindingStub` (`lib/finding.ts`) makes a version-1 `Finding` from the comparison, which Report will call.
 - **Multi-image (Phase 1):** one to four images in a row. "+ Add image" adds "Image 3" and "Image 4", which can be removed again; Expected and Actual always stay. The canvas shows from the first image on, with an empty panel (the size of the first loaded image) for each missing one, and a file dropped on a panel goes to its slot. An export, a copy and the finding stub leave the panels out. `lib/slots.ts` has the slot list and `layoutSlots`, and `computeLayout` takes a list with null for a missing image.
 - **UI polish and robustness (Phase 1):** design tokens in `src/index.css` (light and dark, following the system), with shared `Button`, `Select` and icons; a header with the suite's and module's names and one message line (`store/notice.ts`); slots as compact cards with loading and error states; an empty state. A drop or paste that no slot takes is caught and explained (`useStrayIntake`), the shortcuts panel takes the focus and pauses the canvas shortcuts, and an export past the browser's canvas limits is refused with the modes that fit.
+- **Desktop app (Phase 1 step 9):** `npm run app` opens Compare as a macOS app (Electron, in `apps/desktop/electron`), with a menu bar, native Save and Open dialogs, and the clipboard. The page runs sandboxed with no network access, and knows the shell only as `window.desktopApp`, so it still runs in a browser unchanged. Not packaged or signed (section 12).
 - **Text tool (Phase 1 step 5c):** click to place text (inside a rectangle or an ellipse too, since UI polish; the text stays separate from the shape) and type it in place (an HTML textarea laid over the Stage, matched to the display scale), double-click text to edit it, Enter to commit, Escape to cancel. The editing session is the `textEditor` store. A hint under the editor names the keys (step 6).
 - **Undo and redo (Phase 1 step 6):** the `annotationHistory` store records every change to the annotation list (selection isn't a step, 100 steps kept), through ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y elsewhere) and toolbar buttons. Layout changes aren't steps: saved steps are re-placed on the new layout. A "?" button (or the ? key) opens a panel listing every canvas shortcut.
 - **End-to-end tests (Phase 1 step 8):** Playwright in `apps/desktop/e2e`, run with `npm run e2e` against a production build served on its own port, and as a second CI job. Specs drive the canvas by coordinates through a page object and read the app through `store/testState.ts`, a plain-data reading of the stores that only the e2e build exposes. They cover what jsdom can't: drawing, moving, resizing, text editing, undo and redo, layout sync, a real clipboard paste, mixed-size and retina samples, and an accessibility scan. The label specs compare pixels within one run (`labelPixels`, after `canvasPainted`), and the export spec compares an exported PNG with a screenshot of the canvas, pixel for pixel, at a window wide enough for scale 1. The rules are in the local `canvas-e2e` skill, and the kit's `review-tests`, with `canvas-e2e`'s **Reviewing** checks, audits spec changes.
@@ -106,7 +108,7 @@ Snapshot of `main` as of December 10, 2026, after Compare's UI polish and robust
 
 ### 5.2 What does not exist yet
 
-A caller for the Compare finding stub (Report, step 11), the Electron shell, project save and load, the redaction engine, exporters, the Report UI, the AI provider interface, and `packages/triage`.
+A caller for the Compare finding stub (Report, step 11), a packaged and signed desktop app, project save and load, the redaction engine, exporters, the Report UI, the AI provider interface, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -123,7 +125,7 @@ A caller for the Compare finding stub (Report, step 11), the Electron shell, pro
 | --- | --- |
 | ESLint | oxlint |
 | Playwright from the start | Not added yet; planned in section 11 |
-| Standalone Electron app | Electron to be added later inside the monorepo. Default: in `apps/desktop` (section 6); see the open decision in section 4 |
+| Standalone Electron app | The Electron shell is in `apps/desktop/electron` (step 9) |
 | Splitshot as the whole product | Splitshot is now the Compare module of a three-part suite |
 
 **Keep or rebuild (decided: kept):** the repo was kept and converted in place, then renamed to `qa-evidence-toolkit`. GitHub redirects the old `splitshot` name. That preserved the test-first layout logic, the commit and pull request history that shows the TDD workflow, and the conventions in `CLAUDE.md`.
@@ -183,7 +185,7 @@ Functional scope carried over from the original Splitshot plan:
   - ✅ Drops outside a slot are caught, and so are links; the header says where the file goes.
   - ✅ Accessibility basics: the shortcuts panel takes the focus and the canvas shortcuts pause while it's open. Known limit: the canvas has no keyboard path.
   - A version on the saved shape (annotations, labels, layout mode, gap) before project save and load, so files can be migrated.
-  - Before Electron: `index.html` uses root-absolute URLs and Vite's `base` is unset, which breaks under `file://`. Set a relative `base` or serve from a custom protocol.
+  - ✅ The desktop app serves the page from its own protocol (`app://compare/`), so root-absolute URLs work and `base` stays unset.
 - **Post-MVP:** pixel diff mode with `pixelmatch`, an overlay slider, metadata stamping, project save and load, and a global capture hotkey (macOS requires the user to grant Screen Recording permission on first use, so plan a first-run prompt).
 
 *Done when:* a user can paste two or more screenshots, annotate them, undo changes, and export or copy a PNG that matches what is on screen, including labels, in both the browser and the Electron app.
@@ -305,7 +307,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
    - ✅ **8(b) The first specs.** Cover what jsdom can't reach: the wiring in the two Konva components (pressing, dragging and resizing a shape, double-click to edit text, the display scale), that `main.tsx` starts layout sync and history, and a real paste (grant the clipboard permission and write an image to the clipboard, instead of a synthetic event). Add an automated accessibility scan of the page, and run one smoke spec against the production build (`vite preview`), which is what Electron will load.
 
    *Done when:* they run in CI, upload a trace when one fails, and failing one on purpose fails the check.
-9. **Add the Electron shell** with native dialogs and clipboard. Settle where it lives first (section 4), and make asset URLs relative (section 7.1). *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes on a macOS runner.
+9. ✅ **Done.** **Add the Electron shell** with native dialogs and clipboard. Settle where it lives first (section 4), and make asset URLs relative (section 7.1). *Done when:* the app runs as a macOS desktop app and a Playwright Electron smoke test passes on a macOS runner.
 
 - ✅ **Done. Multi-image comparison (owner-added, required; scheduled after step 7(c) and before step 9).** Three or more images, such as Figma, iOS and Android; see section 7.1. It's left unnumbered so existing step numbers and PR titles stay valid; name its PRs "Phase 1, multi-image". What it changes, from the audit: the slot id type and store (`'A' | 'B'`), `computeLayout`'s signature and its `a` and `b` results, the placement logic that keeps annotations on their image, the canvas component, and the four places that wait for both images before drawing anything. Two parts:
   - **(a)** Show the canvas with one image loaded and an empty panel for each missing one. This is useful on its own and removes the "both images" assumption first.
@@ -376,7 +378,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
   - ✅ Done on 2026-12-07, in repo settings: Dependabot alerts and security updates are on, and so is CodeQL default setup. CodeQL isn't a required check; add it to the `main` ruleset only once it has run cleanly for a while.
   - ✅ Done on 2026-12-07, in lint: the `jsx-a11y` and `vitest` plugins (accessibility, no focused tests, every test asserts), `no-restricted-imports` patterns that enforce "import other workspaces by name" (any relative path through `packages/` or `apps/`, or up and into another directory's `src`; a file outside `src`, such as an e2e spec, can still import its own workspace's `../src/...`; `tsc` doesn't catch these), and warnings now fail the lint.
   - ✅ Step 8: a Playwright job, with the report and traces uploaded, including the accessibility scan. Every spec runs against the production build, so there's no separate smoke spec. The job is a required check in the `main` ruleset (added 2026-12-07).
-  - Step 9: a macOS job for the Electron smoke test, not required until it's stable.
+  - ✅ Step 9: a macOS job for the Electron tests ("Desktop app (macOS)"), not required until it's stable.
   - Step 12: the plain-Node import check for each package Node loads, not only core.
   - Step 13: the Triage CLI on this repo's own results.
 - **Quality gates:** lint, typecheck, and tests must pass before merge; keep Konva components thin per section 5.3.
@@ -394,7 +396,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 - **Premature abstraction:** extract the shared core only when a second consumer needs it.
 - **Redaction is not a guarantee:** say so in the UI and docs, and keep tests growing as new secret formats appear.
 - **Canvas testing gap:** jsdom cannot render Konva, so Playwright image-based checks are essential; keep them stable (fixed viewport, fixed fonts, tolerance for anti-aliasing).
-- **Electron on macOS:** clipboard image handling, Screen Recording permission for capture hotkeys, and signing and notarization all need early verification.
+- **Electron on macOS:** clipboard images work (tested at step 9). Screen Recording permission for capture hotkeys, and signing and notarization, still need early verification. When packaging, turn off the Electron fuses the app doesn't need.
 - **Tooling drift:** the repo is on very recent major versions (for example Vite 8 and TypeScript 7); confirm library compatibility before adding dependencies.
 - **Large images:** captures are held as base64 data URLs in memory with no size limit, decoded more than once, and carried by every saved project. Export is tested with four 5K captures; test again before save and load.
 - **Screenshots can show secrets:** text redaction doesn't see inside an image. Say so wherever redaction is described.

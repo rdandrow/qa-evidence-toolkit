@@ -1,5 +1,6 @@
 import Konva from 'konva'
 import { useCallback } from 'react'
+import { flushSync } from 'react-dom'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
@@ -10,7 +11,11 @@ import { EmptyState } from './EmptyState'
 import { Select } from './Select'
 import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
+import { desktopApp } from '../lib/desktopApp'
+import { openIntoSlots } from '../lib/openImages'
+import { SLOT_IDS } from '../lib/slots'
 import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
+import { useMenuCommands } from '../lib/useMenuCommands'
 import { copyComparison, markupLeftOut, saveComparison } from '../store/comparisonExport'
 import { useNoticeStore } from '../store/notice'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
@@ -37,16 +42,52 @@ function redo() {
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** Says in the header what an export or a copy did. */
-function report<T>(output: Promise<T>, done: (result: T) => string, failed: string) {
+/** Says in the header what an export or a copy did: nothing, when `done` gives null. */
+function report<T>(output: Promise<T>, done: (result: T) => string | null, failed: string) {
   const { show, clear } = useNoticeStore.getState()
   clear()
   // Asked now and not when it's done: the image is already drawn, and markup can change.
   const leftOut = markupLeftOut() ? '. Markup on an empty panel was left out.' : ''
   output.then(
-    (result) => show(`${done(result)}${leftOut}`, 'info'),
+    (result) => {
+      const message = done(result)
+      if (message !== null) show(`${message}${leftOut}`, 'info')
+    },
     (error: unknown) => show(`${failed}: ${reason(error)}`, 'error'),
   )
+}
+
+/** Asks for image files (desktop app) and puts them in the slots. */
+async function openImages() {
+  const opened = await desktopApp()?.openImages(SLOT_IDS.length)
+  if (!opened || opened.files.length === 0) return
+  const files = opened.files.map(({ name, type, bytes }) => new File([bytes], name, { type }))
+  const { show, clear } = useNoticeStore.getState()
+  clear()
+  const left = opened.leftOut + files.length - openIntoSlots(files, flushSync)
+  if (left > 0) {
+    const were = left === 1 ? 'was' : 'were'
+    show(`A comparison holds ${SLOT_IDS.length} images, so ${left} of the files ${were} left out.`, 'error')
+  }
+}
+
+function openFromMenu() {
+  openImages().catch((error: unknown) =>
+    useNoticeStore.getState().show(`Couldn't open the images: ${reason(error)}`, 'error'),
+  )
+}
+
+const showShortcuts = () => useShortcutsHelpStore.getState().setOpen(true)
+
+/**
+ * A canvas command from the menu bar, which can be reached while the shortcuts panel covers part
+ * of the canvas: the panel closes first, as it does for a press in the page.
+ */
+function fromMenu(act: () => void): () => void {
+  return () => {
+    useShortcutsHelpStore.getState().setOpen(false)
+    act()
+  }
 }
 
 export function ComparisonView() {
@@ -58,7 +99,7 @@ export function ComparisonView() {
   // Stable, so the keyboard listener isn't re-added on every render.
   // Each clears the last message first, so the same result twice is announced twice.
   const exportImage = useCallback(() => {
-    report(saveComparison(), (name) => `Saved ${name}`, "Couldn't export")
+    report(saveComparison(), (name) => name && `Saved ${name}`, "Couldn't export")
   }, [])
   const copyImage = useCallback(() => {
     report(copyComparison(), () => 'Copied the image', "Couldn't copy the image")
@@ -73,6 +114,16 @@ export function ComparisonView() {
     onCopy: copyImage,
     enabled: hasImage,
     paused: helpOpen,
+  })
+
+  useMenuCommands({
+    onOpen: openFromMenu,
+    onExport: fromMenu(exportImage),
+    onCopy: fromMenu(copyImage),
+    onUndo: fromMenu(undo),
+    onRedo: fromMenu(redo),
+    onShortcuts: showShortcuts,
+    hasImage,
   })
 
   if (!hasImage) return <EmptyState />

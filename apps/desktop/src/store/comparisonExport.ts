@@ -12,6 +12,7 @@ import {
   type CanvasSize,
   type ExportableStage,
 } from '../lib/canvasExport'
+import { desktopApp } from '../lib/desktopApp'
 import { onEmptyPanel } from '../lib/annotationPlacement'
 import { ANNOTATION_NAME } from '../lib/annotationTools'
 import { buildFindingStub } from '../lib/finding'
@@ -24,6 +25,7 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+import { currentWork, markExported } from './unexportedWork'
 
 /**
  * Export, copy and the finding stub: each one draws the comparison as it is now, from the
@@ -103,17 +105,41 @@ export function markupLeftOut(): boolean {
     .some((node) => onEmptyPanel(node.getClientRect({ relativeTo: node.getStage() ?? undefined, skipStroke: true }), placements))
 }
 
-/** Downloads the comparison as a PNG and returns the file's name. */
-export async function saveComparison(now = new Date()): Promise<string> {
+/**
+ * The work an export just drew, to record once it's out: ask after drawing, which commits an
+ * open text edit, and before anything can change. Null when the image doesn't show all of it,
+ * because markup left out of it would still be lost with the app.
+ */
+const drawnWork = () => (markupLeftOut() ? null : currentWork())
+
+/**
+ * Saves the comparison as a PNG and returns the file's name: in a browser as a download, in
+ * the desktop app where the Save dialog says (null when that's cancelled).
+ */
+export async function saveComparison(now = new Date()): Promise<string | null> {
   const canvas = renderOrFail()
+  const work = drawnWork()
   const name = exportFileName(now)
-  downloadBlob(await canvasToPng(canvas), name)
-  return name
+  const png = await canvasToPng(canvas)
+  const app = desktopApp()
+  if (!app) {
+    downloadBlob(png, name)
+    markExported(work)
+    return name
+  }
+  const result = await app.saveImage(name, new Uint8Array(await png.arrayBuffer()))
+  if (result.status === 'failed') throw new Error(result.reason)
+  if (result.status === 'cancelled') return null
+  markExported(work)
+  return result.name
 }
 
 /** Copies the comparison to the clipboard as a PNG. */
 export async function copyComparison(clipboard?: Clipboard) {
-  await copyPngToClipboard(canvasToPng(renderOrFail()), clipboard)
+  const canvas = renderOrFail()
+  const work = drawnWork()
+  await copyPngToClipboard(canvasToPng(canvas), clipboard)
+  markExported(work)
 }
 
 /**

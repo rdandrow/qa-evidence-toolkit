@@ -1,4 +1,6 @@
-export function getImageFileFromDataTransfer(dataTransfer: DataTransfer | null): File | null {
+import type { DroppedFiles } from './slotDrop'
+
+export function getImageFileFromDataTransfer(dataTransfer: DroppedFiles | null): File | null {
   if (!dataTransfer) return null
 
   for (const file of dataTransfer.files) {

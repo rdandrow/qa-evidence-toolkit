@@ -27,6 +27,9 @@ it was read on playwright.dev for that version; check the docs again after a maj
   `e2e/pages/ComparePage.ts` (all locators and actions), `e2e/data/samples.ts` (sample
   images, sizes read from the files), `e2e/support/` (pure helpers, the axe scan),
   `e2e/*.spec.ts` (one file per concern).
+- The desktop app has a suite of its own, `apps/desktop/e2e-desktop` (`npm run e2e:desktop`), for what
+  only Electron has: the menu, the dialogs, the window and its limits. It drives the page with the same
+  `ComparePage`. Anything the page does by itself belongs here in `e2e/`, not there.
 - `e2e/` is type-checked by `tsconfig.e2e.json` against the app's own types, and linted
   with the rest of the repo. Vitest skips it.
 

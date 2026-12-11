@@ -1,0 +1,51 @@
+/**
+ * The desktop app's side of things, for the page: what the Electron shell (`electron/`) offers
+ * through its preload script. In a browser there is none, and the page manages without: an
+ * export is a download, and the page hears its own shortcuts. Types and one accessor only;
+ * nothing under `src` imports Electron.
+ */
+
+/** What a menu item asks the page to do. */
+export type MenuCommand = 'open' | 'export' | 'copy' | 'undo' | 'redo' | 'shortcuts'
+
+export type SaveResult =
+  | { status: 'saved'; name: string }
+  | { status: 'cancelled' }
+  | { status: 'failed'; reason: string }
+
+/** An image file chosen in the Open dialog. Empty bytes mean it couldn't be read. */
+export interface OpenedFile {
+  name: string
+  type: string
+  bytes: Uint8Array<ArrayBuffer>
+}
+
+export interface OpenedFiles {
+  files: OpenedFile[]
+  /** How many more were chosen than asked for. They weren't read. */
+  leftOut: number
+}
+
+export interface DesktopApp {
+  /** Asks where to save a PNG, starting from `name`, and writes it there. */
+  saveImage: (name: string, png: Uint8Array<ArrayBuffer>) => Promise<SaveResult>
+  /** Asks for image files and reads `most` of them at most. None when the dialog is cancelled. */
+  openImages: (most: number) => Promise<OpenedFiles>
+  /** Tells the menu whether there's an image, so it can offer Export and Copy. */
+  setHasImage: (hasImage: boolean) => void
+  /** Tells the app whether closing would lose work, so it can ask first. */
+  setUnexportedWork: (unexported: boolean) => void
+  /** Calls `handler` for each menu item chosen. Returns a function that stops it. */
+  onCommand: (handler: (command: MenuCommand) => void) => () => void
+}
+
+declare global {
+  interface Window {
+    /** Only in the desktop app. */
+    desktopApp?: DesktopApp
+  }
+}
+
+export function desktopApp(): DesktopApp | undefined {
+  return window.desktopApp
+}

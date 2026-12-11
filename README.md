@@ -24,12 +24,16 @@ Requires Node.js (version in `.nvmrc`) and npm (npm workspaces).
 
 ```bash
 npm install
-npm run dev        # desktop app in the browser
+npm run app        # Compare as a macOS desktop app
+npm run dev        # the same app in a browser, for development
 npm test           # all workspaces
 npm run lint
 npm run typecheck
 npm run build
 ```
+
+The desktop app runs from source for now: it isn't packaged or signed, so the Dock shows
+Electron's icon and name.
 
 ## License
 

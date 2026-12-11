@@ -40,7 +40,7 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 ## Repo layout
 
 - `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare now, Report later);
-  Electron shell to come. Its `vite.config.ts` is also its Vitest project config.
+  and the Electron shell that makes it a macOS app (see **Desktop shell**). Its `vite.config.ts` is also its Vitest project config.
 - `packages/core/` — `@qa-evidence-toolkit/core`: the shared evidence model (`Finding`,
   `validateFinding`). Source-only (no build step) and environment-neutral (no DOM or Node
   globals). See its README.
@@ -52,6 +52,8 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
   `generate.mjs` draws (a phone beside a desktop capture, large retina captures, a set of three).
 - `apps/desktop/e2e/`: Playwright end-to-end tests (`playwright.config.ts` beside it). They run
   against a production build and read the app through `src/store/testState.ts`.
+- `apps/desktop/e2e-desktop/`: Playwright tests of the Electron app itself (`playwright.desktop.config.ts`),
+  sharing `e2e/`'s page object and samples.
 - Root: `.mcp.json` (the project's Playwright MCP server, for browser checks), `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
   (shared compiler options), `tsconfig.json` (project references), `.oxlintrc.json` (one lint
   config for the whole repo).
@@ -76,6 +78,27 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
   and `icons.tsx` for controls. The canvas isn't themed: it's the exported image.
 - `src/components/` — React components. Keep Konva-rendering components thin (props in,
   primitives out); put any real logic in `src/lib` where it's unit-testable.
+
+## Desktop shell (`apps/desktop/electron`)
+
+- `main.ts` only wires Electron up. The rules are in the modules beside it (`appFiles`,
+  `security`, `menu`, `files`), which don't import Electron at run time and are unit tested.
+  The wiring is covered by `e2e-desktop`.
+- **Nothing under `src` imports Electron.** The page reaches the desktop app only through
+  `window.desktopApp` (`src/lib/desktopApp.ts`), which a browser doesn't have: everything must
+  still work there. Something new from the shell is one more narrow call on that object, with
+  its arguments checked in the main process.
+- The page is served from `app://compare/`, with a content security policy that allows no
+  network and no inline script or style. Keep the sandbox, context isolation, and the checks on
+  who's calling, and don't loosen the policy to make something work.
+- **The menu owns its shortcuts.** Whether macOS gives a key to the menu or to the page first
+  isn't documented, so in the desktop app the page ignores the keys the menu lists, and the menu
+  sends a command instead (`useMenuCommands`). A new shortcut with a menu item goes in `menu.ts`,
+  in `useAnnotationKeyboard` for browsers, and in `lib/shortcuts.ts`.
+- Closing asks first while there's work that wasn't exported or copied (`store/unexportedWork.ts`).
+  Anything new that an export shows belongs in its `currentWork()`.
+- Electron carries its own Node (24 in Electron 45), older than `.nvmrc`'s: `electron/` code
+  must run on that one.
 
 ## TDD workflow
 
@@ -110,6 +133,10 @@ manual checks. Instead:
 - `npm run typecheck` — `tsc -b` over every project reference
 - `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
 - `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)
+- `npm run app` — build everything and open the macOS desktop app
+- `npm run e2e:desktop` — Playwright against the Electron app (`npm run electron:install` first on
+  a new machine). A spec tagged `@clipboard` replaces what's on the Mac's clipboard, so it runs
+  only in CI, or with `CI=1`
 - `npm run e2e` — Playwright against a production build of the desktop app, served on port 4317
   (`npm run e2e:install` once, for the browser). Load `kit-testing:playwright-e2e` and the local
   `canvas-e2e` skill before writing a spec, and run `kit-testing:review-tests` with
@@ -118,7 +145,7 @@ manual checks. Instead:
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, typecheck, `npm run coverage`, build, and
 `npm run check:node-import` (after failing fast if a PDF is tracked), and in a second job the
-Playwright suite (`npm run e2e`), on
+Playwright suite (`npm run e2e`), and in a third, on macOS, the desktop app's (`npm run e2e:desktop`), on
 every pull request and on pushes to `main`, using the Node version in `.nvmrc`. Coverage is
 uploaded as an artifact; it's a guide, not a gate. Keep CI green: run the same commands locally
 before pushing.

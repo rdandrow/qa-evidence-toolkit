@@ -7,5 +7,5 @@
     "module": "esnext",
     "moduleResolution": "bundler"
   },
-  "include": ["e2e", "playwright.config.ts", "src/vite-env.d.ts"]
+  "include": ["e2e", "e2e-desktop", "playwright.config.ts", "playwright.desktop.config.ts", "src/vite-env.d.ts"]
 }

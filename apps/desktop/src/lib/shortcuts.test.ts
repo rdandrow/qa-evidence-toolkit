@@ -21,6 +21,13 @@ describe('withShortcut', () => {
 })
 
 describe('shortcutGroups', () => {
+  it('lists opening images only where there is a menu for it, the desktop app', () => {
+    const actions = (desktop: boolean) =>
+      shortcutGroups(true, desktop).flatMap((group) => group.shortcuts.map((shortcut) => shortcut.action))
+    expect(actions(true)).toContain('Open images')
+    expect(actions(false)).not.toContain('Open images')
+  })
+
   const keysFor = (apple: boolean, action: string) =>
     shortcutGroups(apple)
       .flatMap((group) => group.shortcuts)

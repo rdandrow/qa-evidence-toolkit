@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, renderHook } from '@testing-library/react'
 import { useAnnotationKeyboard } from './useAnnotationKeyboard'
+import { fakeDesktopApp } from '../test/fakeDesktopApp'
 
 function setup(enabled = true, paused = false) {
   const onDelete = vi.fn()
@@ -18,6 +19,7 @@ function setup(enabled = true, paused = false) {
 describe('useAnnotationKeyboard', () => {
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     document.body.innerHTML = ''
   })
 
@@ -266,5 +268,40 @@ describe('useAnnotationKeyboard', () => {
 
       expect(handled).toBe(true)
     })
+  })
+
+  it.each([
+    ['a Mac', 'MacIntel', { ctrlKey: true, key: 'z' }, 'onUndo'],
+    ['a Mac', 'MacIntel', { ctrlKey: true, key: 's' }, 'onExport'],
+    ['Windows', 'Win32', { ctrlKey: true, key: 'y' }, 'onRedo'],
+  ] as const)('still hears the keys the menu does not have, on %s', (_, platform, key, handler) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+    fakeDesktopApp()
+    const all = setup()
+
+    fireEvent.keyDown(window, key)
+
+    expect(all[handler]).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the keys the desktop app has in its menu to the menu, and keeps the rest', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    fakeDesktopApp()
+    const { onDelete, onDeselect, onUndo, onRedo, onExport, onCopy } = setup()
+
+    const keys = [
+      { key: 'z', metaKey: true },
+      { key: 'z', metaKey: true, shiftKey: true },
+      { key: 's', metaKey: true },
+      { key: 'c', metaKey: true, shiftKey: true },
+    ]
+    // Not prevented either: a key the page has handled might never reach the menu.
+    expect(keys.map((key) => fireEvent.keyDown(window, key))).toEqual([true, true, true, true])
+    for (const handler of [onUndo, onRedo, onExport, onCopy]) expect(handler).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onDelete).toHaveBeenCalledTimes(1)
+    expect(onDeselect).toHaveBeenCalledTimes(1)
   })
 })

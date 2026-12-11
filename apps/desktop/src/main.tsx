@@ -8,12 +8,18 @@ import { trackAnnotationHistory } from './store/annotationHistory'
 import { syncAnnotationsWithLayout } from './store/annotationLayoutSync'
 import { readTestState } from './store/testState'
 import { comparisonFindingStub } from './store/comparisonExport'
+import { watchUnexportedWork } from './store/unexportedWork'
+import { desktopApp } from './lib/desktopApp'
 import { loadCanvasFont } from './lib/canvasFont'
 
 // Keep annotations on the images they were drawn on as the layout changes.
 syncAnnotationsWithLayout()
 // Record annotation changes for undo and redo.
 trackAnnotationHistory()
+
+// The desktop app asks before closing while there's work that hasn't been exported.
+const app = desktopApp()
+if (app) watchUnexportedWork(app.setUnexportedWork)
 
 // End-to-end tests read the app's state through this. Only the e2e build (`--mode e2e`,
 // `.env.e2e`) has it: in every other build the condition is a constant false and the
