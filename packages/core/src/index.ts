@@ -17,6 +17,7 @@ export {
 export {
   CUSTOM_RULE_ID,
   redact,
+  redactTexts,
   summarizeRedactions,
   type RedactOptions,
   type RedactionMatch,

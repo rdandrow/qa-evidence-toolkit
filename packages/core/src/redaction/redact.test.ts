@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUILT_IN_RULES, CUSTOM_RULE_ID, redact, summarizeRedactions, type RedactionMatch } from '../index.ts'
+import { BUILT_IN_RULES, CUSTOM_RULE_ID, redact, redactTexts, summarizeRedactions, type RedactionMatch } from '../index.ts'
 import { SAFE_STRINGS, SECRET_SAMPLES, body, fill, join } from './samples.ts'
 
 describe('redact: known secrets', () => {
@@ -264,6 +264,57 @@ describe('redact: allow and deny patterns', () => {
 
     expect(result.text).toBe('[REDACTED:custom-1] ORDER-2 x')
     expect([deny.flags, deny.lastIndex, allow.flags, allow.lastIndex]).toEqual(['', 0, 'g', 0])
+  })
+})
+
+describe('redactTexts: several texts, one numbering', () => {
+  it('gives a value the same placeholder in every text, and the next value the next number', () => {
+    const results = redactTexts(['from alice@example.test', 'to bob@example.test', 'cc alice@example.test'])
+
+    expect(results.map((r) => r.text)).toEqual([
+      'from [REDACTED:email-1]',
+      'to [REDACTED:email-2]',
+      'cc [REDACTED:email-1]',
+    ])
+    expect(results[2].matches).toEqual([
+      { ruleId: 'email', start: 3, end: 21, value: 'alice@example.test', placeholder: '[REDACTED:email-1]' },
+    ])
+  })
+
+  it('skips a number a placeholder already holds in any of the texts', () => {
+    const results = redactTexts(['[REDACTED:email-1] wrote', 'to bob@example.test'])
+
+    expect(results[1].text).toBe('to [REDACTED:email-2]')
+  })
+
+  it('reads each text on its own, so a match never spans two of them', () => {
+    expect(redactTexts(['contact alice@', 'example.test'])).toEqual([
+      { text: 'contact alice@', matches: [] },
+      { text: 'example.test', matches: [] },
+    ])
+  })
+
+  it('applies allow and deny to every text', () => {
+    const results = redactTexts(['alice@example.test', 'ticket SEC-1 for bob@example.test'], {
+      allow: ['alice@example.test'],
+      deny: ['SEC-1'],
+    })
+
+    expect(results.map((r) => r.text)).toEqual([
+      'alice@example.test',
+      'ticket [REDACTED:custom-1] for [REDACTED:email-1]',
+    ])
+  })
+
+  it('gives the same texts back, with no matches, when run on its own output', () => {
+    const once = redactTexts(['from alice@example.test', 'to bob@example.test, alice@example.test'])
+    const twice = redactTexts(once.map((r) => r.text))
+
+    expect(twice).toEqual(once.map((r) => ({ text: r.text, matches: [] })))
+  })
+
+  it('returns nothing for no texts', () => {
+    expect(redactTexts([])).toEqual([])
   })
 })
 
