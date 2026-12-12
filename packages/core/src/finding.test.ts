@@ -8,6 +8,7 @@ function validFinding(overrides: Record<string, unknown> = {}): Record<string, u
     schemaVersion: FINDING_SCHEMA_VERSION,
     id: 'f-1',
     title: 'Checkout button is misaligned',
+    summary: 'The Checkout button sits below the order total on narrow windows.',
     createdAt: '2026-11-29T10:00:00.000Z',
     updatedAt: '2026-11-29T10:05:00Z',
     environment: { os: 'macOS 26', browser: 'Chrome 140', build: '1.3.0' },
@@ -58,21 +59,63 @@ describe('validateFinding', () => {
   })
 
   describe('schema version', () => {
+    it('is version 2', () => {
+      expect(FINDING_SCHEMA_VERSION).toBe(2)
+    })
+
     it('rejects a missing schemaVersion', () => {
       expect(errorPaths(validFinding({ schemaVersion: undefined }))).toEqual(['schemaVersion'])
     })
 
-    it('rejects a newer schemaVersion with a message naming both versions', () => {
-      const result = validateFinding(validFinding({ schemaVersion: FINDING_SCHEMA_VERSION + 1 }))
+    it.each([FINDING_SCHEMA_VERSION + 1, 0, 1.5])('rejects version %s with a message naming what this build reads', (version) => {
+      const result = validateFinding(validFinding({ schemaVersion: version }))
 
       expect(result.ok).toBe(false)
       if (result.ok) return
       expect(result.errors).toEqual([
         {
           path: 'schemaVersion',
-          message: `unsupported schema version ${FINDING_SCHEMA_VERSION + 1} (this build reads ${FINDING_SCHEMA_VERSION})`,
+          message: `unsupported schema version ${version} (this build reads 1 to ${FINDING_SCHEMA_VERSION})`,
         },
       ])
+    })
+  })
+
+  describe('migration from version 1', () => {
+    function versionOne(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+      const { summary: _summary, ...rest } = validFinding()
+      return { ...rest, schemaVersion: 1, ...overrides }
+    }
+
+    it('reads a version 1 finding as version 2 with an empty summary', () => {
+      const result = validateFinding(versionOne())
+
+      expect(result).toEqual({ ok: true, finding: { ...validFinding(), schemaVersion: 2, summary: '' } })
+    })
+
+    it('reads a version 1 finding saved as JSON', () => {
+      const result = validateFinding(JSON.parse(JSON.stringify(versionOne({ severity: 'minor' }))))
+
+      expect(result).toEqual({ ok: true, finding: { ...validFinding({ severity: 'minor' }), summary: '' } })
+    })
+
+    it('drops a summary key on a version 1 finding, which version 1 never had', () => {
+      const result = validateFinding(versionOne({ summary: 'from somewhere else' }))
+
+      expect(result.ok && result.finding.summary).toBe('')
+    })
+
+    it('leaves the version 1 input untouched', () => {
+      const input = versionOne()
+      const before: unknown = JSON.parse(JSON.stringify(input))
+
+      validateFinding(input)
+
+      expect(input).toEqual(before)
+    })
+
+    it('reports a version 1 finding\'s problems at their own paths', () => {
+      expect(errorPaths(versionOne({ title: '', steps: [1] }))).toEqual(['title', 'steps[0]'])
     })
   })
 
@@ -83,7 +126,7 @@ describe('validateFinding', () => {
       expect(errorPaths(validFinding({ [field]: '   ' }))).toEqual([field])
     })
 
-    it.each(['expected', 'actual', 'notes'])('requires %s to be a string (empty is allowed)', (field) => {
+    it.each(['summary', 'expected', 'actual', 'notes'])('requires %s to be a string (empty is allowed)', (field) => {
       expect(errorPaths(validFinding({ [field]: undefined }))).toEqual([field])
       expect(errorPaths(validFinding({ [field]: ['not', 'a', 'string'] }))).toEqual([field])
     })

@@ -2,11 +2,13 @@
  * The evidence model shared by Compare, Report, and Triage (suite handoff, section 8).
  *
  * A Finding is plain, JSON-serializable data. `schemaVersion` lets saved files be migrated
- * when the shape changes: bump FINDING_SCHEMA_VERSION and add a migration rather than
- * changing what version 1 means.
+ * when the shape changes: bump FINDING_SCHEMA_VERSION and add a migration to MIGRATIONS
+ * rather than changing what an earlier version means.
+ *
+ * Version 2 (Report, step 11) added `summary`.
  */
 
-export const FINDING_SCHEMA_VERSION = 1
+export const FINDING_SCHEMA_VERSION = 2
 
 export const SEVERITIES = ['critical', 'major', 'minor', 'trivial'] as const
 export type Severity = (typeof SEVERITIES)[number]
@@ -48,6 +50,8 @@ export interface Finding {
   schemaVersion: typeof FINDING_SCHEMA_VERSION
   id: string
   title: string
+  /** A short description for the report; may be empty (Report then falls back to the title). */
+  summary: string
   /** ISO 8601 date-time, e.g. `2026-11-29T10:00:00.000Z`. */
   createdAt: string
   /** ISO 8601 date-time. */
@@ -186,6 +190,7 @@ function pickFinding(input: Finding): Finding {
     schemaVersion: input.schemaVersion,
     id: input.id,
     title: input.title,
+    summary: input.summary,
     createdAt: input.createdAt,
     updatedAt: input.updatedAt,
     environment,
@@ -200,15 +205,35 @@ function pickFinding(input: Finding): Finding {
 }
 
 /**
+ * Upgrades a finding saved by an earlier version by one version: `MIGRATIONS[n]` turns version
+ * `n` into version `n + 1`. Each returns a new object and leaves its input alone. They run before
+ * validation, so they can't assume their input is well formed.
+ */
+const MIGRATIONS: Record<number, (input: Json) => Json> = {
+  // Version 1 had no summary: any `summary` key on one was unknown, and dropped.
+  1: (input) => ({ ...input, schemaVersion: 2, summary: '' }),
+}
+
+function migrate(input: Json): Json {
+  let current = input
+  while (typeof current.schemaVersion === 'number' && current.schemaVersion in MIGRATIONS) {
+    current = MIGRATIONS[current.schemaVersion](current)
+  }
+  return current
+}
+
+/**
  * Checks that untrusted input (a saved file, another module's output) is a valid Finding.
  * Reports every problem it finds, each with a path, so a UI can show them all at once. On
  * success it returns a fresh copy holding only the known fields: unknown keys are dropped,
- * and changing the result never changes the input.
+ * and changing the result never changes the input. A finding saved by an earlier version is
+ * upgraded to this one first.
  */
-export function validateFinding(input: unknown): ValidationResult {
-  if (!isObject(input)) {
+export function validateFinding(raw: unknown): ValidationResult {
+  if (!isObject(raw)) {
     return { ok: false, errors: [{ path: '', message: 'must be an object' }] }
   }
+  const input = migrate(raw)
   const errors: ValidationError[] = []
   const fail: Fail = (path, message) => errors.push({ path, message })
 
@@ -216,7 +241,7 @@ export function validateFinding(input: unknown): ValidationResult {
     fail(
       'schemaVersion',
       typeof input.schemaVersion === 'number'
-        ? `unsupported schema version ${input.schemaVersion} (this build reads ${FINDING_SCHEMA_VERSION})`
+        ? `unsupported schema version ${input.schemaVersion} (this build reads 1 to ${FINDING_SCHEMA_VERSION})`
         : `must be ${FINDING_SCHEMA_VERSION}`,
     )
   }
@@ -245,7 +270,7 @@ export function validateFinding(input: unknown): ValidationResult {
     })
   }
 
-  for (const field of ['expected', 'actual'] as const) {
+  for (const field of ['summary', 'expected', 'actual'] as const) {
     if (typeof input[field] !== 'string') fail(field, 'must be a string')
   }
 
