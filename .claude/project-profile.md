@@ -138,6 +138,10 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 - **Branch names:** `feature/<slug>` for features, `chore/<slug>` for tooling and setup.
 - **Merge method:** merge commits
 - **Stacked PRs:** allowed. Say so in the PR.
+- **Audit fixes:** an audit of a specific PR or branch (by any agent, including a sub-agent
+  or an independent reviewer) commits its fixes to that branch and pushes to its existing
+  PR. It doesn't stack a new branch or open a second PR on top. Open a PR only when the
+  branch has none.
 - **PR body:** Summary, **Done when (section 10, step N)**, Test plan, and **Follow-up
   for you**, for anything that needs the user, such as repo settings.
 
