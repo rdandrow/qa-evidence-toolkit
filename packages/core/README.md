@@ -27,11 +27,25 @@ Report, and Triage all read and write a `Finding`.
   AWS, GitHub, Stripe, Slack, Google, OpenAI and Anthropic keys by their prefixes, JWTs, bearer
   tokens, Authorization and Cookie headers, tokens in URL query strings, passwords in URLs
   (`postgres://user:password@host`), email addresses, IPv4
-  and IPv6 addresses (not loopback), and phone numbers in strict formats.
+  and IPv6 addresses (not loopback or the unspecified address, `0.0.0.0` and `::`), and phone
+  numbers in strict formats.
 
 **Redaction reduces risk; it can't guarantee that nothing sensitive remains.** It finds the
 formats above and nothing else, it reads text only (a secret in a screenshot stays), and
-whoever shares the output should still read it.
+whoever shares the output should still read it. Known gaps, each one a choice or a limit of
+matching line by line:
+
+- Headers as name and value pairs (a HAR file's `{"name": "Authorization", "value": "…"}`) and
+  lists spread over several lines. Which HAR fields are kept is decided with the Report UI.
+- Names it wasn't given: `X-Api-Key` and other custom headers, `password=` or `"password":`,
+  and a `token=` that doesn't follow `?`, `&`, `#` or `;`. There's no generic `key=value` rule.
+  Use `deny` for these.
+- A URL password holding a raw `/`, and a cookie value holding an apostrophe (`note=it's`), are
+  cut there. A URL password holding a raw `@` is redacted along with the host after it.
+- A secret touching a placeholder already in the text, with nothing between them.
+- An address written with `%40`, or with more than 64 characters before the `@`.
+- `allow` is checked against each match on its own: an allowed value inside a larger match (an
+  allowed email inside a `Cookie` header) is still redacted with it.
 
 Exporters and the AI provider interface will land here when the phase plan reaches them, and
 only once a second consumer needs them.
@@ -49,13 +63,15 @@ only once a second consumer needs them.
 - **Changing the shape:** bump `FINDING_SCHEMA_VERSION` and add a migration. Never change what
   an existing version means.
 - **Redaction rules.** A rule starts with a lookbehind on its own characters or with fixed
-  text, so it can start only at the beginning of a run: that keeps matching linear on long
-  logs, and lets a secret be any length (a capped one would leave its tail showing).
+  text, so it can start only at the beginning of a run, and a rule that can start again inside
+  its own body (GitHub's, after a `.`) must not be able to fail after reading the whole run:
+  that keeps matching linear on long logs, and lets a secret be any length (a capped one would leave its tail showing).
   Separators are spaces and tabs, never `\s`, so a header name never takes the next line. The
   rules read each placeholder already in the text as `0xx…x`, which their lookarounds treat
   like the secret it replaced, and a match that reaches into one is dropped (a header value is
   cut down to the stretches around it instead): that's what makes redacting twice give the
-  same result as once. A seeded fuzz test checks it on mixed samples. To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
+  same result as once. A rule's `accept` check sees a placeholder as all `x`, so the digits in
+  its number can't change the answer on a second run. A seeded fuzz test checks it on mixed samples. To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
   `src/redaction/samples.ts`; a sample shaped like a real vendor key is joined from parts
   (`join`), because the repo is public and GitHub's secret scanning reads it.
 - **Test-first.** Tests sit next to the code. `vitest.config.ts` is this package's Vitest

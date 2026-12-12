@@ -29,6 +29,8 @@ export interface RedactOptions {
   /**
    * Values to leave alone, even when a rule (or `deny`) finds them. A string must equal the
    * value; a pattern is tested against it (anchor it to require the whole value).
+   * Each match is checked on its own, so an allowed value inside a larger match (an allowed
+   * email inside a `Cookie` header) is still redacted with it.
    */
   allow?: ReadonlyArray<string | RegExp>
   /** More text to redact, labelled `custom`. A string is matched literally. */
@@ -53,14 +55,19 @@ export function redact(text: string, options: RedactOptions = {}): RedactionResu
   const allowed = allowTest(options.allow ?? [])
 
   const placeholders = [...text.matchAll(PLACEHOLDER)].map((m) => [m.index, m.index + m[0].length] as const)
-  const masked = maskPlaceholders(text, placeholders)
+  const masked = maskPlaceholders(text, placeholders, '0')
+  // For `accept`: all letters, so a placeholder's own digits can't make a value pass on a
+  // second run that failed on the first (`cookie: mailto:a@example.test`).
+  const neutral = maskPlaceholders(text, placeholders, 'x')
 
   const candidates: Candidate[] = []
   rules.forEach((rule, priority) => {
-    for (const match of masked.matchAll(rule.pattern)) {
+    // A copy: a rule's own pattern may be missing a flag, or hold a `lastIndex` from other use.
+    const pattern = new RegExp(rule.pattern.source, withFlags(rule.pattern.flags, 'gd', 'y'))
+    for (const match of masked.matchAll(pattern)) {
       const [start, end] = secretRange(match)
       if (start === end) continue
-      if (rule.accept && !rule.accept(text.slice(start, end))) continue
+      if (rule.accept && !rule.accept(neutral.slice(start, end))) continue
       const pieces = outside(start, end, placeholders)
       const whole = pieces.length === 1 && pieces[0][0] === start && pieces[0][1] === end
       if (!whole && !rule.clip) continue
@@ -98,10 +105,7 @@ function denyRules(deny: ReadonlyArray<string | RegExp>): RedactionRule[] {
   // `redact` skips empty matches.
   return deny.map((entry) => ({
     id: CUSTOM_RULE_ID,
-    pattern:
-      typeof entry === 'string'
-        ? new RegExp(entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gd')
-        : new RegExp(entry.source, withFlags(entry.flags, 'gd', 'y')),
+    pattern: typeof entry === 'string' ? new RegExp(entry.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : entry,
   }))
 }
 
@@ -130,11 +134,11 @@ type Range = readonly [number, number]
  * The cost: a secret in the input that touches a placeholder already there, with nothing
  * between them, is left alone.
  */
-function maskPlaceholders(text: string, placeholders: readonly Range[]): string {
+function maskPlaceholders(text: string, placeholders: readonly Range[], first: '0' | 'x'): string {
   let out = ''
   let at = 0
   for (const [start, end] of placeholders) {
-    out += text.slice(at, start) + '0' + 'x'.repeat(end - start - 1)
+    out += text.slice(at, start) + first + 'x'.repeat(end - start - 1)
     at = end
   }
   return out + text.slice(at)

@@ -22,9 +22,12 @@
 export interface RedactionRule {
   /** Kebab-case; the label in `[REDACTED:<id>-1]`. */
   id: string
-  /** Must have the `g` and `d` flags. */
+  /** `redact` works on a copy with the `g` and `d` flags, so its `lastIndex` doesn't matter. */
   pattern: RegExp
-  /** A further check on the secret, for what a pattern can't express cheaply. */
+  /**
+   * A further check on the secret, for what a pattern can't express cheaply. A placeholder
+   * already in the value arrives as a run of `x`, so its label and number don't count.
+   */
   accept?: (value: string) => boolean
   /**
    * For a value that runs to the end of a line (a header): when it holds a placeholder already
@@ -35,7 +38,9 @@ export interface RedactionRule {
 }
 
 const BOUNDARY = String.raw`(?<![\w-])`
-const END = String.raw`(?![\w-])`
+// Not `(?![\w-])`: a key followed by a hyphen (`sk_live_…-old`) is still a key, and a rule whose
+// body allows `-` and `.` would otherwise fail, after reading the whole run, at every `.`.
+const END = String.raw`(?!\w)`
 
 function ipv4IsRedacted(value: string): boolean {
   const octets = value.split('.').map(Number)
@@ -58,9 +63,14 @@ function digitCount(value: string): number {
 }
 
 const HEADER_SCHEMES = 'Bearer|Basic|Digest|Token|Negotiate|NTLM|ApiKey|AWS4-HMAC-SHA256'
+// A quoted part inside a header value, as in `sid="abc"; Path=/` or a Digest `username="qa",`
+// (or `=\"abc\"` inside JSON): right after a `=`, and followed by a `;`, a `,`, the quote that
+// closes the header (`curl -H 'Cookie: sid="abc"'`) or the line's end, so the quote that closes
+// `"Basic cWE6…=="` in JSON still ends the value.
+const QUOTED_PART = String.raw`(?<==\\?)"[^"\r\n]*"(?=[ \t]*(?:[;,\r\n]|\\?["']|$))`
 // A header value: up to a closing quote, or to the end of the line, without the space or the
 // `,` `;` `}` `)` `]` that ends it in prose or unquoted JSON. A scheme on its own isn't one.
-const HEADER_VALUE = String.raw`(?:(?:${HEADER_SCHEMES})[ \t]{1,10})?(?!(?:${HEADER_SCHEMES})(?:\s|$))(?<secret>[^\s"'][^"'\r\n]*)(?<![\s,;})\]])`
+const HEADER_VALUE = String.raw`(?:(?:${HEADER_SCHEMES})[ \t]{1,10})?(?!(?:${HEADER_SCHEMES})(?:\s|$))(?<secret>[^\s"'](?:[^"'\r\n]|${QUOTED_PART})*)(?<![\s,;})\]])`
 const HEADER_NAME_END = String.raw`["']?[ \t]{0,5}`
 
 // JSON's empty values, as in `"authorization": null`.
@@ -96,7 +106,7 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     // character: a token at the end of a sentence keeps its full stop.
     id: 'github-token',
     pattern: new RegExp(
-      String.raw`${BOUNDARY}(?:gh[pousr]_[A-Za-z0-9_.-]{29,}[A-Za-z0-9_]|github_pat_[A-Za-z0-9_]{30,})(?![\w-])`,
+      String.raw`${BOUNDARY}(?:gh[pousr]_[A-Za-z0-9_.-]{29,}[A-Za-z0-9_]|github_pat_[A-Za-z0-9_]{30,})${END}`,
       'gd',
     ),
   },
@@ -137,17 +147,23 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     accept: (value) => /\d/.test(value),
   },
   {
-    // `Authorization: Basic x`, or `"authorization": "Token x"` in JSON. A Digest value with
-    // quotes in it is cut at the first quote.
+    // `Authorization: Basic x`, `"authorization": "Token x"` in JSON, or `HTTP_AUTHORIZATION`
+    // in a server's environment dump. Not `authorization == null` in code.
     id: 'authorization',
-    pattern: new RegExp(String.raw`${BOUNDARY}(?:Proxy-)?Authorization${HEADER_NAME_END}[:=][ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
+    pattern: new RegExp(String.raw`${BOUNDARY}(?:HTTP_)?(?:Proxy[-_])?Authorization${HEADER_NAME_END}[:=](?!=)[ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
     accept: notEmptyValue,
     clip: true,
   },
   {
     // A `name=value`, or one opaque token with a digit, so `cookie: it expired` stays.
+    // Several `Set-Cookie` headers logged as a list on one line (`"set-cookie": ["a=1", "b=2"]`,
+    // as Node prints them) go as one: everything between the brackets. No `[` inside, so a
+    // run of `Cookie: [` on one line can't make each one scan to the line's end.
     id: 'cookie',
-    pattern: new RegExp(String.raw`${BOUNDARY}(?:Set-)?Cookie${HEADER_NAME_END}:[ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
+    pattern: new RegExp(
+      String.raw`${BOUNDARY}(?:HTTP_)?(?:Set-)?Cookie${HEADER_NAME_END}:[ \t]{0,5}(?:\[[ \t]{0,5}(?<secretList>[^\s[\]][^[\]\r\n]*)(?<![ \t])[ \t]{0,5}\]|["']?${HEADER_VALUE})`,
+      'gdi',
+    ),
     accept: (value) => value.includes('=') || (/^\S{8,}$/.test(value) && /\d/.test(value)),
     clip: true,
   },
@@ -159,23 +175,27 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
   {
     // The password in `scheme://user:password@host`, as in a database URL, up to the last `@`
     // before the path, query or fragment: a password may hold a raw `@`. A raw `/` ends it
-    // (a URL must encode one), so `user:ab/cd@host` isn't caught.
+    // (a URL must encode one), so `user:ab/cd@host` isn't caught. So does a quote or an angle
+    // bracket: in `"http://localhost:5173","email":"qa@example.test"` the port isn't a password.
     id: 'url-password',
-    pattern: new RegExp(String.raw`(?<![\w+.-])[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:(?<secret>[^\s/?#]+)@`, 'gd'),
+    pattern: new RegExp(String.raw`(?<![\w+.-])[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@"'<>]*:(?<secret>[^\s/?#"'<>]+)@`, 'gd'),
   },
   {
     // Not after `//` or `scheme://user:`: in `https://user@host` or `https://user:password@host`
     // that's part of the URL (`url-password` takes the password), not an email address.
+    // It ends where the top-level domain's letters do: `a@example.test-backup` and
+    // `a@example.test_old.csv` hold an address, `a@example.c0m` doesn't.
     id: 'email',
     pattern: new RegExp(
-      String.raw`(?<![\w.%+-]|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![\w-]|\.[A-Za-z0-9])`,
+      String.raw`(?<![\w.%+-]|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![A-Za-z0-9]|\.[A-Za-z0-9])`,
       'gd',
     ),
   },
   {
-    // Not after a word and a slash, so `Chrome/120.0.0.0` in a user agent stays.
+    // A user agent's reduced version (`Chrome/120.0.0.0`: a name, a slash, and `.0.0.0`) stays.
+    // Any other address after a slash goes, as in `http://example.test/10.0.0.5/status`.
     id: 'ipv4',
-    pattern: new RegExp(String.raw`(?<![\w.]|[A-Za-z]/)(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)`, 'gd'),
+    pattern: new RegExp(String.raw`(?<![\w.]|[A-Za-z]/(?=\d{1,3}\.0\.0\.0(?!\d)))(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)`, 'gd'),
     accept: ipv4IsRedacted,
   },
   {
@@ -188,13 +208,18 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
   },
   {
     // Strict formats only (owner, 2026-12-12): international with a `+`, or North American
-    // with separators. Bare digit runs are IDs and timestamps far more often than phones.
+    // with separators, with or without the country code (`1-415-555-0132`). Bare digit runs
+    // are IDs and timestamps far more often than phones.
     id: 'phone',
     pattern: new RegExp(
       String.raw`(?<![\w+])\+(?:\d{8,15}|\d{1,3}(?:[ .-]?\(\d{1,4}\))?(?:[ .-]\d{1,5}){1,5})(?!\w)` +
-        String.raw`|(?<![\w+(.-])(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4}(?![\w-]|\.\d)`,
+        String.raw`|(?<![\w+(.-])(?:1[ .-])?(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4}(?![\w-]|\.\d)`,
       'gd',
     ),
-    accept: (value) => value.startsWith('+') ? digitCount(value) >= 8 && digitCount(value) <= 15 : true,
+    // `+192.168.1.20` is an added line in a diff, and `ipv4`'s to name.
+    accept: (value) =>
+      value.startsWith('+')
+        ? digitCount(value) >= 8 && digitCount(value) <= 15 && !/^\+(?:\d{1,3}\.){3}\d{1,3}$/.test(value)
+        : true,
   },
 ]

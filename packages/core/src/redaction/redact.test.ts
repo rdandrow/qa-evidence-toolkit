@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { redact, summarizeRedactions, type RedactionMatch } from '../index.ts'
+import { BUILT_IN_RULES, CUSTOM_RULE_ID, redact, summarizeRedactions, type RedactionMatch } from '../index.ts'
 import { SAFE_STRINGS, SECRET_SAMPLES, body, fill, join } from './samples.ts'
 
 describe('redact: known secrets', () => {
@@ -16,6 +16,35 @@ describe('redact: known secrets', () => {
         placeholder: `[REDACTED:${s.rule}-1]`,
       },
     ])
+  })
+})
+
+describe('BUILT_IN_RULES', () => {
+  it.each(BUILT_IN_RULES.map((rule) => [rule.id, rule] as const))('%s is well formed and has a sample', (id, rule) => {
+    expect(id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    expect(id).not.toBe(CUSTOM_RULE_ID)
+    expect(rule.pattern.flags).toContain('g')
+    expect(rule.pattern.flags).toContain('d')
+    expect(BUILT_IN_RULES.filter((other) => other.id === id)).toHaveLength(1)
+    expect(SECRET_SAMPLES.some((s) => s.rule === id)).toBe(true)
+  })
+})
+
+describe('redact: text around a secret', () => {
+  it('keeps a port and the JSON after it when an email follows a URL on the same line', () => {
+    const result = redact('{"origin":"http://localhost:5173","email":"qa@example.test"}')
+
+    expect(result.text).toBe('{"origin":"http://localhost:5173","email":"[REDACTED:email-1]"}')
+  })
+
+  it('is not thrown off by a rule pattern someone else has used', () => {
+    const email = BUILT_IN_RULES.find((rule) => rule.id === 'email')!.pattern
+    email.lastIndex = 6
+    try {
+      expect(redact('a@example.test').text).toBe('[REDACTED:email-1]')
+    } finally {
+      email.lastIndex = 0
+    }
   })
 })
 
@@ -41,6 +70,8 @@ describe('redact: redacting twice gives the same result as once', () => {
     ['a phone number right before a denied word', '415-555-0132ACME', { deny: ['ACME'] }],
     ['an address right after a denied word', 'ACME10.0.0.1 and ACME.10.0.0.2', { deny: ['ACME'] }],
     ['an email right before a denied word', 'a@example.testACME', { deny: ['ACME'] }],
+    ['an email where a cookie would be', 'cookie: mailto:alice@example.test', {}],
+    ['an email in brackets where a cookie would be', 'cookie: <alice@example.test>', {}],
   ] as const)('next to a placeholder: %s', (_name, text, options) => {
     const once = redact(text, options)
 
@@ -133,8 +164,8 @@ describe('redact: placeholders', () => {
 
     const once = redact(text)
 
-    expect(once.text).not.toContain('secret123')
-    expect(once.text).toContain('[REDACTED:cookie-1]')
+    expect(once.text).toBe('Cookie: [REDACTED:cookie-2][REDACTED:cookie-1][REDACTED:cookie-3]')
+    expect(once.matches.map((m) => m.value)).toEqual(['sid=', '; other=secret123'])
     expect(redact(once.text).text).toBe(once.text)
   })
 
@@ -203,6 +234,10 @@ describe('redact: allow and deny patterns', () => {
     )
   })
 
+  it('finds a sticky deny pattern anywhere in the text', () => {
+    expect(redact('see ORDER-7', { deny: [/ORDER-\d/y] }).text).toBe('see [REDACTED:custom-1]')
+  })
+
   it('ignores deny patterns that match the empty string', () => {
     expect(redact('abc', { deny: ['', /x*/] })).toEqual({ text: 'abc', matches: [] })
   })
@@ -213,10 +248,11 @@ describe('redact: allow and deny patterns', () => {
 
   it('does not change the patterns it was given', () => {
     const deny = /ORDER-\d/
-    const allow = /x/g
+    const allow = /ORDER-2/g
 
-    redact('ORDER-1 ORDER-2 x', { deny: [deny], allow: [allow] })
+    const result = redact('ORDER-1 ORDER-2 x', { deny: [deny], allow: [allow] })
 
+    expect(result.text).toBe('[REDACTED:custom-1] ORDER-2 x')
     expect([deny.flags, deny.lastIndex, allow.flags, allow.lastIndex]).toEqual(['', 0, 'g', 0])
   })
 })
@@ -259,6 +295,9 @@ describe('redact: long hostile input stays fast', () => {
     'long query value': '?token=' + 'b'.repeat(n),
     'github dots': join('gh', 'p_') + 'a.'.repeat(n / 2),
     'github prefixes after dots': join('gh', 'p_.').repeat(n / 5),
+    'github prefixes before hyphens and dots': join('gh', 'p_-.').repeat(n / 6),
+    'unclosed quoted cookie values': 'Cookie: a="'.repeat(n / 11),
+    'quoted cookie values': 'Cookie: a="b" '.repeat(n / 14),
     'url password without an at sign': 'a://b:' + 'c'.repeat(n),
     'url passwords with at signs': 'a://b:c@'.repeat(n / 8),
     'email after a url user': ('x://' + 'u'.repeat(250) + ':a@b.co ').repeat(n / 265),
@@ -267,6 +306,14 @@ describe('redact: long hostile input stays fast', () => {
     'vendor prefixes': 'ghp_ sk-ant- xoxb- AKIA AIza sk_live_ '.repeat(n / 38),
     'long vendor body': join('gh', 'p_') + 'a'.repeat(n),
     placeholders: '[REDACTED:a-'.repeat(n / 12),
+    'slack webhooks': 'hooks.slack.com/services/'.repeat(n / 25),
+    'cookie lists': 'Cookie: ['.repeat(n / 9),
+    // Four times the length: a pattern that scans to the line's end from each `[` takes about a
+    // second at 100,000 characters, too close to the limit to fail reliably.
+    'cookie lists with quoted values': 'Cookie:["'.repeat((4 * n) / 9),
+    'country codes': '1-'.repeat(n / 2),
+    'addresses after slashes': 'a/1.'.repeat(n / 4),
+    'emails before hyphens': 'a@b.co-'.repeat(n / 7),
   }
 
   it.each(Object.entries(hostile))('%s', (_name, text) => {
