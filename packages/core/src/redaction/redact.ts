@@ -59,11 +59,15 @@ export function redact(text: string, options: RedactOptions = {}): RedactionResu
   rules.forEach((rule, priority) => {
     for (const match of masked.matchAll(rule.pattern)) {
       const [start, end] = secretRange(match)
-      if (start === end || overlapsAny(start, end, placeholders)) continue
-      const value = text.slice(start, end)
-      if (rule.accept && !rule.accept(value)) continue
-      if (allowed(value)) continue
-      candidates.push({ ruleId: rule.id, start, end, priority })
+      if (start === end) continue
+      if (rule.accept && !rule.accept(text.slice(start, end))) continue
+      const pieces = outside(start, end, placeholders)
+      const whole = pieces.length === 1 && pieces[0][0] === start && pieces[0][1] === end
+      if (!whole && !rule.clip) continue
+      for (const [from, to] of pieces) {
+        if (allowed(text.slice(from, to))) continue
+        candidates.push({ ruleId: rule.id, start: from, end: to, priority })
+      }
     }
   })
 
@@ -121,7 +125,8 @@ type Range = readonly [number, number]
  * text around it, and the rules look at their neighbours (`(?<![\w-])`, `(?!\w)`), so the
  * rules read each placeholder as `0xx…x`: a word character on each side, a digit first and a
  * letter last, which every rule's lookbehind and lookahead treats as a reason not to match,
- * as the secret it replaced did. A match that reaches into a placeholder is dropped.
+ * as the secret it replaced did. A match that reaches into a placeholder is dropped, or, for
+ * a header value (`clip`), cut down to the stretches around it.
  * The cost: a secret in the input that touches a placeholder already there, with nothing
  * between them, is left alone.
  */
@@ -135,8 +140,11 @@ function maskPlaceholders(text: string, placeholders: readonly Range[]): string 
   return out + text.slice(at)
 }
 
-/** Whether [start, end) overlaps any of the sorted, separate ranges. */
-function overlapsAny(start: number, end: number, ranges: readonly Range[]): boolean {
+/**
+ * The parts of [start, end) outside the sorted, separate ranges: the whole range when it
+ * overlaps none of them.
+ */
+function outside(start: number, end: number, ranges: readonly Range[]): Range[] {
   let lo = 0
   let hi = ranges.length
   while (lo < hi) {
@@ -144,7 +152,14 @@ function overlapsAny(start: number, end: number, ranges: readonly Range[]): bool
     if (ranges[mid][1] <= start) lo = mid + 1
     else hi = mid
   }
-  return lo < ranges.length && ranges[lo][0] < end
+  const pieces: Range[] = []
+  let at = start
+  for (let i = lo; i < ranges.length && ranges[i][0] < end; i++) {
+    if (ranges[i][0] > at) pieces.push([at, ranges[i][0]])
+    at = ranges[i][1]
+  }
+  if (at < end) pieces.push([at, end])
+  return pieces
 }
 
 function secretRange(match: RegExpExecArray): [number, number] {

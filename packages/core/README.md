@@ -53,8 +53,9 @@ only once a second consumer needs them.
   logs, and lets a secret be any length (a capped one would leave its tail showing).
   Separators are spaces and tabs, never `\s`, so a header name never takes the next line. The
   rules read each placeholder already in the text as `0xx…x`, which their lookarounds treat
-  like the secret it replaced, and a match that reaches into one is dropped: that's what makes
-  redacting twice give the same result as once. To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
+  like the secret it replaced, and a match that reaches into one is dropped (a header value is
+  cut down to the stretches around it instead): that's what makes redacting twice give the
+  same result as once. A seeded fuzz test checks it on mixed samples. To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
   `src/redaction/samples.ts`; a sample shaped like a real vendor key is joined from parts
   (`join`), because the repo is public and GitHub's secret scanning reads it.
 - **Test-first.** Tests sit next to the code. `vitest.config.ts` is this package's Vitest

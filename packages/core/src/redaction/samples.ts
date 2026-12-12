@@ -29,6 +29,8 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('email', 'contact {} about the crash', 'alice@example.test'),
   sample('email', 'mailto:{}', 'qa.tester+checkout@mail.example.co.uk'),
   sample('email', '{"user":{"email":"{}"}}', 'Bob_O-Neil@Example.ORG'),
+  sample('email', '//TODO:{} fix this', 'dev@example.test'),
+  sample('email', 'http://localhost:3000?email={}', 'qa@example.test'),
 
   // IPv4: everything except loopback and 0.0.0.0 (owner, 2026-12-12)
   sample('ipv4', 'connect ECONNREFUSED {}:5432', '203.0.113.7'),
@@ -69,6 +71,7 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('cookie', 'Cookie: {}', 'session=abc123def; theme=dark'),
   sample('cookie', 'set-cookie: {}', 'sid=Zm9vYmFy; Path=/; HttpOnly; Secure'),
   sample('cookie', '"cookie": "{}"', 'csrftoken=q1w2e3r4'),
+  sample('cookie', 'Cookie: {}', 'abc123def456'),
 
   // Tokens in URL query strings and fragments
   sample('url-token', 'GET /callback?code={}&state=ok', body(20)),
@@ -82,6 +85,7 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('url-password', 'DATABASE_URL=postgres://admin:{}@localhost:5432/app', 's3cretPass'),
   sample('url-password', 'redis://:{}@127.0.0.1:6379', 'p4ssw0rd'),
   sample('url-password', 'GET https://alice:{}@example.test/x', 'hunter2'),
+  sample('url-password', 'postgres://admin:{}@localhost:5432/app', 'p@ssw0rd'),
 
   // Vendor keys (owner, 2026-12-12: AWS, GitHub, Stripe, Slack, Google, OpenAI, Anthropic)
   sample('aws-access-key', 'aws_access_key_id = {}', join('AK', 'IA', body(16, 'ABCDEFGHJKLMNPQRSTUVWXYZ234567'))),
@@ -90,6 +94,7 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('github-token', 'git clone https://{}@github.com/o/r', join('gh', 'o_', body(36))),
   sample('github-token', 'token {}.', join('gh', 's_', '123456_', 'eyJ', body(40), '.', body(60), '.', body(43))),
   sample('github-token', 'pat: {}', join('github', '_pat_', body(22), '_', body(59))),
+  sample('github-token', 'push failed.{}', join('gh', 'p_', body(36))),
   sample('stripe-key', 'STRIPE_SECRET_KEY={}', join('sk', '_live_', body(99))),
   sample('stripe-key', 'key "{}"', join('rk', '_test_', body(24))),
   sample('stripe-key', 'org key {}', join('sk', '_org_live_', body(30))),
@@ -136,6 +141,8 @@ export const SAFE_STRINGS: string[] = [
   'Set-Cookie:\nnext line',
   'a list ending in Cookie\n: a=1 starts the next line',
   'cookie: it expired yesterday',
+  'cookie: expired 2 days ago',
+  'Rust paths f64:: and u8::',
   '{"authorization": null, "cookie": null}',
   'class sk-loading-spinner-container-wrapper',
   'https://qa-user@example.test/x has a user but no password',

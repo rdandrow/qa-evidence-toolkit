@@ -26,6 +26,12 @@ export interface RedactionRule {
   pattern: RegExp
   /** A further check on the secret, for what a pattern can't express cheaply. */
   accept?: (value: string) => boolean
+  /**
+   * For a value that runs to the end of a line (a header): when it holds a placeholder already
+   * in the text, redact the stretches around it. Other rules drop such a match, since a piece
+   * of a token (`ghp_`) would read differently on a second pass.
+   */
+  clip?: boolean
 }
 
 const BOUNDARY = String.raw`(?<![\w-])`
@@ -40,10 +46,10 @@ function ipv4IsRedacted(value: string): boolean {
 
 function ipv6IsRedacted(value: string): boolean {
   const groups = value.split(':').filter(Boolean)
-  // A digit, and two groups or one of three or more characters (`2001::`), so `std::abs`,
-  // `abc::def` and `10::` aren't addresses. All-zero apart from a last 0 or 1 is the
-  // unspecified or loopback address, written out.
-  if (!/\d/.test(value) || !(groups.length >= 2 || (groups[0]?.length ?? 0) >= 3)) return false
+  // A digit, and two groups or one of four characters (`2001::`), so `std::abs`, `abc::def`,
+  // `f64::` and `10::` aren't addresses. All-zero apart from a last 0 or 1 is the unspecified
+  // or loopback address, written out.
+  if (!/\d/.test(value) || !(groups.length >= 2 || groups[0]?.length === 4)) return false
   return !(groups.slice(0, -1).every((g) => /^0+$/.test(g)) && /^0*[01]$/.test(groups.at(-1) ?? ''))
 }
 
@@ -90,7 +96,7 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     // character: a token at the end of a sentence keeps its full stop.
     id: 'github-token',
     pattern: new RegExp(
-      String.raw`(?<![\w.-])(?:gh[pousr]_[A-Za-z0-9_.-]{29,}[A-Za-z0-9_]|github_pat_[A-Za-z0-9_]{30,})(?![\w-])`,
+      String.raw`${BOUNDARY}(?:gh[pousr]_[A-Za-z0-9_.-]{29,}[A-Za-z0-9_]|github_pat_[A-Za-z0-9_]{30,})(?![\w-])`,
       'gd',
     ),
   },
@@ -136,12 +142,14 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     id: 'authorization',
     pattern: new RegExp(String.raw`${BOUNDARY}(?:Proxy-)?Authorization${HEADER_NAME_END}[:=][ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
     accept: notEmptyValue,
+    clip: true,
   },
   {
-    // A cookie has a `name=value`, so `cookie: it expired` in prose stays.
+    // A `name=value`, or one opaque token with a digit, so `cookie: it expired` stays.
     id: 'cookie',
     pattern: new RegExp(String.raw`${BOUNDARY}(?:Set-)?Cookie${HEADER_NAME_END}:[ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
-    accept: (value) => value.includes('='),
+    accept: (value) => value.includes('=') || (/^\S{8,}$/.test(value) && /\d/.test(value)),
+    clip: true,
   },
   {
     id: 'url-token',
@@ -149,16 +157,18 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     pattern: new RegExp(String.raw`[?&#;](?:${QUERY_NAMES})=(?<secret>[^&#\s"'<>]+)(?<![.,;:!?)\]])`, 'gdi'),
   },
   {
-    // The password in `scheme://user:password@host`, as in a database URL.
+    // The password in `scheme://user:password@host`, as in a database URL, up to the last `@`
+    // before the path, query or fragment: a password may hold a raw `@`. A raw `/` ends it
+    // (a URL must encode one), so `user:ab/cd@host` isn't caught.
     id: 'url-password',
-    pattern: new RegExp(String.raw`(?<![\w+.-])[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:(?<secret>[^\s/@]+)@`, 'gd'),
+    pattern: new RegExp(String.raw`(?<![\w+.-])[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:(?<secret>[^\s/?#]+)@`, 'gd'),
   },
   {
-    // Not after `//` or `//user:`: in `https://user@host` or `https://user:password@host`
-    // that's part of the URL, not an email address.
+    // Not after `//` or `scheme://user:`: in `https://user@host` or `https://user:password@host`
+    // that's part of the URL (`url-password` takes the password), not an email address.
     id: 'email',
     pattern: new RegExp(
-      String.raw`(?<![\w.%+-]|//|//[^\s/:@]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![\w-]|\.[A-Za-z0-9])`,
+      String.raw`(?<![\w.%+-]|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![\w-]|\.[A-Za-z0-9])`,
       'gd',
     ),
   },

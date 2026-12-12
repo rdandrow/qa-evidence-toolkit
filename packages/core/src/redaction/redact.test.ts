@@ -47,6 +47,29 @@ describe('redact: redacting twice gives the same result as once', () => {
     expect(redact(once.text, options).text).toBe(once.text)
   })
 
+  it('holds for text built from samples, placeholders and separators in a fixed random order', () => {
+    const parts = [
+      ...SECRET_SAMPLES.map((s) => s.secret),
+      ...SECRET_SAMPLES.map(fill),
+      ...SAFE_STRINGS,
+      '[REDACTED:email-1]', '[REDACTED:custom-2]', ' ', '\n', '.', '-', ':', '@', '/', '"', '=', ';',
+    ]
+    let seed = 12345
+    const next = (max: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31
+      return seed % max
+    }
+    const failures: string[] = []
+    for (let i = 0; i < 2000; i++) {
+      const text = Array.from({ length: 1 + next(6) }, () => parts[next(parts.length)]).join('')
+      const options = next(4) === 0 ? { deny: ['ACME', /x\d/] } : {}
+      const once = redact(text, options).text
+      if (redact(once, options).text !== once) failures.push(text)
+    }
+
+    expect(failures).toEqual([])
+  })
+
   it('catches every sample when they all share one document', () => {
     const result = redact(everything)
 
@@ -103,6 +126,23 @@ describe('redact: placeholders', () => {
     expect(result.text).toBe(
       '[REDACTED:email-1] was earlier; [REDACTED:email-3] too; now [REDACTED:email-2]',
     )
+  })
+
+  it('redacts the rest of a header value that already holds a placeholder', () => {
+    const text = 'Cookie: sid=[REDACTED:cookie-1]; other=secret123'
+
+    const once = redact(text)
+
+    expect(once.text).not.toContain('secret123')
+    expect(once.text).toContain('[REDACTED:cookie-1]')
+    expect(redact(once.text).text).toBe(once.text)
+  })
+
+  it('leaves a token prefix that runs into a placeholder alone', () => {
+    // Long enough that, read as `0xx…x`, it would complete a token.
+    const text = `${join('gh', 'p_')}[REDACTED:github-token-123456789] ok`
+
+    expect(redact(text)).toEqual({ text, matches: [] })
   })
 
   it('never matches inside a placeholder, even with a rule that would', () => {
@@ -218,6 +258,10 @@ describe('redact: long hostile input stays fast', () => {
     'long header value': 'Cookie: a=' + 'b'.repeat(n),
     'long query value': '?token=' + 'b'.repeat(n),
     'github dots': join('gh', 'p_') + 'a.'.repeat(n / 2),
+    'github prefixes after dots': join('gh', 'p_.').repeat(n / 5),
+    'url password without an at sign': 'a://b:' + 'c'.repeat(n),
+    'url passwords with at signs': 'a://b:c@'.repeat(n / 8),
+    'email after a url user': ('x://' + 'u'.repeat(250) + ':a@b.co ').repeat(n / 265),
     'url credentials': 'a://b:c'.repeat(n / 7),
     'url users': 'a://' + 'b:'.repeat(n / 2),
     'vendor prefixes': 'ghp_ sk-ant- xoxb- AKIA AIza sk_live_ '.repeat(n / 38),
