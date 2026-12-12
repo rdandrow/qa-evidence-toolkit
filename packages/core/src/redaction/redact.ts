@@ -40,6 +40,8 @@ export interface RedactOptions {
 /** The id of the rule built from `deny`. */
 export const CUSTOM_RULE_ID = 'custom'
 
+const MAX_ROUNDS = 4
+
 // What `redact` writes. See `maskPlaceholders` for how a second pass leaves it alone.
 const PLACEHOLDER = /\[REDACTED:([a-z0-9-]{1,64})-(\d{1,9})\]/g
 
@@ -54,32 +56,23 @@ export function redact(text: string, options: RedactOptions = {}): RedactionResu
   const rules = [...BUILT_IN_RULES, ...denyRules(options.deny ?? [])]
   const allowed = allowTest(options.allow ?? [])
 
-  const placeholders = [...text.matchAll(PLACEHOLDER)].map((m) => [m.index, m.index + m[0].length] as const)
-  const masked = maskPlaceholders(text, placeholders, '0')
-  // For `accept`: all letters, so a placeholder's own digits can't make a value pass on a
-  // second run that failed on the first (`cookie: mailto:a@example.test`).
-  const neutral = maskPlaceholders(text, placeholders, 'x')
+  const placeholders = [...text.matchAll(PLACEHOLDER)].map((m): Range => [m.index, m.index + m[0].length])
 
-  const candidates: Candidate[] = []
-  rules.forEach((rule, priority) => {
-    // A copy: a rule's own pattern may be missing a flag, or hold a `lastIndex` from other use.
-    const pattern = new RegExp(rule.pattern.source, withFlags(rule.pattern.flags, 'gd', 'y'))
-    for (const match of masked.matchAll(pattern)) {
-      const [start, end] = secretRange(match)
-      if (start === end) continue
-      if (rule.accept && !rule.accept(neutral.slice(start, end))) continue
-      const pieces = outside(start, end, placeholders)
-      const whole = pieces.length === 1 && pieces[0][0] === start && pieces[0][1] === end
-      if (!whole && !rule.clip) continue
-      for (const [from, to] of pieces) {
-        if (allowed(text.slice(from, to))) continue
-        candidates.push({ ruleId: rule.id, start: from, end: to, priority })
-      }
-    }
-  })
+  // Redacting can change what a rule sees: a header value ends at a quote, and when that quote
+  // goes (as part of a URL password, say) a second run would read on to the end of the line.
+  // So look again with what was found masked like a placeholder, until a round finds nothing,
+  // which is what makes a second run find nothing. Each round covers more text, and the limit
+  // keeps hostile input from buying a round per line.
+  let found: Candidate[] = []
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const covered = [...placeholders, ...found.map((c): Range => [c.start, c.end])].sort((a, b) => a[0] - b[0])
+    const more = merge(scan(text, covered, rules, allowed))
+    if (more.length === 0) break
+    found = [...found, ...more].sort((a, b) => a.start - b.start)
+  }
 
   const numbers = new Numbering(text)
-  const matches = merge(candidates).map(({ ruleId, start, end }): RedactionMatch => {
+  const matches = found.map(({ ruleId, start, end }): RedactionMatch => {
     const value = text.slice(start, end)
     return { ruleId, start, end, value, placeholder: numbers.placeholder(ruleId, value) }
   })
@@ -91,6 +84,39 @@ export function redact(text: string, options: RedactOptions = {}): RedactionResu
     at = m.end
   }
   return { text: out + text.slice(at), matches }
+}
+
+/** What the rules find in `text` outside `covered` (sorted, separate ranges already redacted). */
+function scan(
+  text: string,
+  covered: readonly Range[],
+  rules: readonly RedactionRule[],
+  allowed: (value: string) => boolean,
+): Candidate[] {
+  const masked = maskPlaceholders(text, covered, '0x')
+  // For `accept`: all spaces, so a placeholder's own digits, or the spaces it took the place
+  // of, can't make a value pass on a second run that failed on the first
+  // (`cookie: mailto:a@example.test`, `cookie: tel7:+1 415 555 0132`).
+  const neutral = maskPlaceholders(text, covered, '  ')
+
+  const candidates: Candidate[] = []
+  rules.forEach((rule, priority) => {
+    // A copy: a rule's own pattern may be missing a flag, or hold a `lastIndex` from other use.
+    const pattern = new RegExp(rule.pattern.source, withFlags(rule.pattern.flags, 'gd', 'y'))
+    for (const match of masked.matchAll(pattern)) {
+      const [start, end] = secretRange(match)
+      if (start === end) continue
+      if (rule.accept && !rule.accept(neutral.slice(start, end))) continue
+      const pieces = outside(start, end, covered)
+      const whole = pieces.length === 1 && pieces[0][0] === start && pieces[0][1] === end
+      if (!whole && !rule.clip) continue
+      for (const [from, to] of pieces) {
+        if (allowed(text.slice(from, to))) continue
+        candidates.push({ ruleId: rule.id, start: from, end: to, priority })
+      }
+    }
+  })
+  return candidates
 }
 
 /** The saved summary for a `Finding`: how many matches each rule had, in order of first match. */
@@ -134,11 +160,11 @@ type Range = readonly [number, number]
  * The cost: a secret in the input that touches a placeholder already there, with nothing
  * between them, is left alone.
  */
-function maskPlaceholders(text: string, placeholders: readonly Range[], first: '0' | 'x'): string {
+function maskPlaceholders(text: string, placeholders: readonly Range[], fill: '0x' | '  '): string {
   let out = ''
   let at = 0
   for (const [start, end] of placeholders) {
-    out += text.slice(at, start) + first + 'x'.repeat(end - start - 1)
+    out += text.slice(at, start) + fill[0] + fill[1].repeat(end - start - 1)
     at = end
   }
   return out + text.slice(at)

@@ -37,6 +37,13 @@ describe('redact: text around a secret', () => {
     expect(result.text).toBe('{"origin":"http://localhost:5173","email":"[REDACTED:email-1]"}')
   })
 
+  it.each([
+    ['cookie: mailto:alice@example.test', 'cookie: mailto:[REDACTED:email-1]'],
+    ['cookie: tel7:+1 415 555 0132', 'cookie: tel7:[REDACTED:phone-1]'],
+  ])('keeps the rest of %j, which is not a cookie', (text, expected) => {
+    expect(redact(text).text).toBe(expected)
+  })
+
   it('is not thrown off by a rule pattern someone else has used', () => {
     const email = BUILT_IN_RULES.find((rule) => rule.id === 'email')!.pattern
     email.lastIndex = 6
@@ -72,6 +79,9 @@ describe('redact: redacting twice gives the same result as once', () => {
     ['an email right before a denied word', 'a@example.testACME', { deny: ['ACME'] }],
     ['an email where a cookie would be', 'cookie: mailto:alice@example.test', {}],
     ['an email in brackets where a cookie would be', 'cookie: <alice@example.test>', {}],
+    ['a phone number with spaces where a cookie would be', 'cookie: tel7:+1 415 555 0132', {}],
+    ['a phone number in brackets where a cookie would be', 'cookie: 7#(415) 555-0132', {}],
+    ['a quote that ended a header value, redacted as part of a URL password', 'Authorization: Basic abc x://u:p"w@h tail and more', {}],
   ] as const)('next to a placeholder: %s', (_name, text, options) => {
     const once = redact(text, options)
 

@@ -26,7 +26,8 @@ export interface RedactionRule {
   pattern: RegExp
   /**
    * A further check on the secret, for what a pattern can't express cheaply. A placeholder
-   * already in the value arrives as a run of `x`, so its label and number don't count.
+   * already in the value arrives as a run of spaces, so its label and number don't count and a
+   * check for one unbroken token fails.
    */
   accept?: (value: string) => boolean
   /**
@@ -49,6 +50,10 @@ function ipv4IsRedacted(value: string): boolean {
   return octets[0] !== 127 && value !== '0.0.0.0'
 }
 
+function isDottedQuad(value: string): boolean {
+  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(value) && value.split('.').every((octet) => Number(octet) <= 255)
+}
+
 function ipv6IsRedacted(value: string): boolean {
   const groups = value.split(':').filter(Boolean)
   // A digit, and two groups or one of four characters (`2001::`), so `std::abs`, `abc::def`,
@@ -64,10 +69,10 @@ function digitCount(value: string): number {
 
 const HEADER_SCHEMES = 'Bearer|Basic|Digest|Token|Negotiate|NTLM|ApiKey|AWS4-HMAC-SHA256'
 // A quoted part inside a header value, as in `sid="abc"; Path=/` or a Digest `username="qa",`
-// (or `=\"abc\"` inside JSON): right after a `=`, and followed by a `;`, a `,`, the quote that
-// closes the header (`curl -H 'Cookie: sid="abc"'`) or the line's end, so the quote that closes
-// `"Basic cWE6…=="` in JSON still ends the value.
-const QUOTED_PART = String.raw`(?<==\\?)"[^"\r\n]*"(?=[ \t]*(?:[;,\r\n]|\\?["']|$))`
+// (or `=\"abc\"` inside JSON): right after a `=`, and not starting with a space or with
+// punctuation that follows a value, so the quote that closes `"Basic cWE6…=="` isn't read as
+// opening one (`"…==", "Accept"` in JSON, `"…==" -d ""` in a curl command).
+const QUOTED_PART = String.raw`(?<==\\?)"[^"\s,;:})\]][^"\r\n]*"`
 // A header value: up to a closing quote, or to the end of the line, without the space or the
 // `,` `;` `}` `)` `]` that ends it in prose or unquoted JSON. A scheme on its own isn't one.
 const HEADER_VALUE = String.raw`(?:(?:${HEADER_SCHEMES})[ \t]{1,10})?(?!(?:${HEADER_SCHEMES})(?:\s|$))(?<secret>[^\s"'](?:[^"'\r\n]|${QUOTED_PART})*)(?<![\s,;})\]])`
@@ -84,6 +89,8 @@ const QUERY_NAMES = [
 ].join('|')
 
 const H = '[0-9A-Fa-f]{1,4}'
+// A quote or angle bracket inside a URL's user or password, not one that closes the URL.
+const URL_QUOTE = String.raw`["'<>](?![\s,:;)\]}>]|$)`
 
 /** In priority order: when two rules find the same text, the earlier one names it. */
 export const BUILT_IN_RULES: readonly RedactionRule[] = [
@@ -114,6 +121,8 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     // Publishable keys (`pk_`) are left alone: Stripe documents them as safe to expose.
     id: 'stripe-key',
     pattern: new RegExp(String.raw`${BOUNDARY}(?:sk|rk)_(?:org_)?(?:live|test)_[A-Za-z0-9]{10,}${END}`, 'gd'),
+    // A digit, so a name such as `sk_test_configuration-file` stays.
+    accept: (value) => /\d/.test(value),
   },
   {
     id: 'slack-token',
@@ -148,20 +157,24 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
   },
   {
     // `Authorization: Basic x`, `"authorization": "Token x"` in JSON, or `HTTP_AUTHORIZATION`
-    // in a server's environment dump. Not `authorization == null` in code.
+    // (and Apache's `REDIRECT_HTTP_AUTHORIZATION`) in a server's environment dump. Not
+    // `authorization == null` in code.
     id: 'authorization',
-    pattern: new RegExp(String.raw`${BOUNDARY}(?:HTTP_)?(?:Proxy[-_])?Authorization${HEADER_NAME_END}[:=](?!=)[ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
+    pattern: new RegExp(String.raw`${BOUNDARY}(?:REDIRECT_)?(?:HTTP_)?(?:Proxy[-_])?Authorization${HEADER_NAME_END}[:=](?!=)[ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
     accept: notEmptyValue,
     clip: true,
   },
   {
     // A `name=value`, or one opaque token with a digit, so `cookie: it expired` stays.
     // Several `Set-Cookie` headers logged as a list on one line (`"set-cookie": ["a=1", "b=2"]`,
-    // as Node prints them) go as one: everything between the brackets. No `[` inside, so a
-    // run of `Cookie: [` on one line can't make each one scan to the line's end.
+    // as Node prints them) go as one: everything between the brackets, when the `]` ends the
+    // value (not `[a]; b=1` or `[a=1], [b=2]`, which go whole). No `[` inside, so a run of
+    // `Cookie: [` on one line can't make each one scan to the line's end. `HTTP_COOKIE` in an
+    // environment dump may have `=` after it.
     id: 'cookie',
     pattern: new RegExp(
-      String.raw`${BOUNDARY}(?:HTTP_)?(?:Set-)?Cookie${HEADER_NAME_END}:[ \t]{0,5}(?:\[[ \t]{0,5}(?<secretList>[^\s[\]][^[\]\r\n]*)(?<![ \t])[ \t]{0,5}\]|["']?${HEADER_VALUE})`,
+      String.raw`${BOUNDARY}(?:(?:REDIRECT_)?HTTP_COOKIE${HEADER_NAME_END}[:=]|(?:Set-)?Cookie${HEADER_NAME_END}:)[ \t]{0,5}` +
+        String.raw`(?:\[[ \t]{0,5}(?<secretList>[^\s[\]][^[\]\r\n]*)(?<![ \t])[ \t]{0,5}\](?=[ \t]*(?:$|[\r\n}"']|,(?![ \t]*\[)))|["']?${HEADER_VALUE})`,
       'gdi',
     ),
     accept: (value) => value.includes('=') || (/^\S{8,}$/.test(value) && /\d/.test(value)),
@@ -176,9 +189,11 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     // The password in `scheme://user:password@host`, as in a database URL, up to the last `@`
     // before the path, query or fragment: a password may hold a raw `@`. A raw `/` ends it
     // (a URL must encode one), so `user:ab/cd@host` isn't caught. So does a quote or an angle
-    // bracket: in `"http://localhost:5173","email":"qa@example.test"` the port isn't a password.
+    // bracket that closes the URL (one before a space, `,`, `:`, a bracket or the line's end):
+    // in `"http://localhost:5173","email":"qa@example.test"` the port isn't a password, and in
+    // `mysql://root:it's@localhost` the password is `it's`.
     id: 'url-password',
-    pattern: new RegExp(String.raw`(?<![\w+.-])[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@"'<>]*:(?<secret>[^\s/?#"'<>]+)@`, 'gd'),
+    pattern: new RegExp(String.raw`(?<![\w+.-])[A-Za-z][A-Za-z0-9+.-]*://(?:[^\s/:@"'<>]|${URL_QUOTE})*:(?<secret>(?:[^\s/?#"'<>]|${URL_QUOTE})+)@`, 'gd'),
   },
   {
     // Not after `//` or `scheme://user:`: in `https://user@host` or `https://user:password@host`
@@ -187,15 +202,16 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     // `a@example.test_old.csv` hold an address, `a@example.c0m` doesn't.
     id: 'email',
     pattern: new RegExp(
-      String.raw`(?<![\w.%+-]|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![A-Za-z0-9]|\.[A-Za-z0-9])`,
+      String.raw`(?<![\w.%+-]|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@"'<>]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![A-Za-z0-9]|\.[A-Za-z0-9])`,
       'gd',
     ),
   },
   {
-    // A user agent's reduced version (`Chrome/120.0.0.0`: a name, a slash, and `.0.0.0`) stays.
-    // Any other address after a slash goes, as in `http://example.test/10.0.0.5/status`.
+    // A user agent's product version stays (`Chrome/120.0.0.0`, `Whale/3.24.223.18`): after a
+    // capitalised word of letters and a slash. Any other address after a slash goes, as in
+    // `http://example.test/10.0.0.5/status` or Java's `broker.example.test/10.1.2.3:9092`.
     id: 'ipv4',
-    pattern: new RegExp(String.raw`(?<![\w.]|[A-Za-z]/(?=\d{1,3}\.0\.0\.0(?!\d)))(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)`, 'gd'),
+    pattern: new RegExp(String.raw`(?<![\w.]|(?<![\w./:-])[A-Z][A-Za-z]{1,30}/)(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)`, 'gd'),
     accept: ipv4IsRedacted,
   },
   {
@@ -216,10 +232,11 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
         String.raw`|(?<![\w+(.-])(?:1[ .-])?(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4}(?![\w-]|\.\d)`,
       'gd',
     ),
-    // `+192.168.1.20` is an added line in a diff, and `ipv4`'s to name.
+    // `+192.168.1.20` is an added line in a diff, and `ipv4`'s to name; `+34.612.345.678`,
+    // with a group over 255, is a phone number.
     accept: (value) =>
       value.startsWith('+')
-        ? digitCount(value) >= 8 && digitCount(value) <= 15 && !/^\+(?:\d{1,3}\.){3}\d{1,3}$/.test(value)
+        ? digitCount(value) >= 8 && digitCount(value) <= 15 && !isDottedQuad(value.slice(1))
         : true,
   },
 ]

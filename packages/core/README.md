@@ -43,6 +43,8 @@ matching line by line:
 - A URL password holding a raw `/`, and a cookie value holding an apostrophe (`note=it's`), are
   cut there. A URL password holding a raw `@` is redacted along with the host after it.
 - A secret touching a placeholder already in the text, with nothing between them.
+- An IP address right after a capitalised word and a slash (`Kafka/10.1.2.3`) is read as a
+  product version, like `Chrome/120.0.0.0` in a user agent, and left.
 - An address written with `%40`, or with more than 64 characters before the `@`.
 - `allow` is checked against each match on its own: an allowed value inside a larger match (an
   allowed email inside a `Cookie` header) is still redacted with it.
@@ -70,8 +72,10 @@ only once a second consumer needs them.
   rules read each placeholder already in the text as `0xx…x`, which their lookarounds treat
   like the secret it replaced, and a match that reaches into one is dropped (a header value is
   cut down to the stretches around it instead): that's what makes redacting twice give the
-  same result as once. A rule's `accept` check sees a placeholder as all `x`, so the digits in
-  its number can't change the answer on a second run. A seeded fuzz test checks it on mixed samples. To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
+  same result as once. A rule's `accept` check sees a placeholder as spaces, so neither the
+  digits in its number nor the spaces it replaced can change the answer on a second run. And
+  `redact` looks again with what it found masked the same way (up to four rounds), because
+  redacting a quote that ended a header value would let a second run read further. A seeded fuzz test checks it on mixed samples. To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
   `src/redaction/samples.ts`; a sample shaped like a real vendor key is joined from parts
   (`join`), because the repo is public and GitHub's secret scanning reads it.
 - **Test-first.** Tests sit next to the code. `vitest.config.ts` is this package's Vitest

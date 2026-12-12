@@ -33,6 +33,7 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('email', 'http://localhost:3000?email={}', 'qa@example.test'),
   sample('email', 'copied to {}-backup', 'alice@example.test'),
   sample('email', 'file {}_old.csv', 'alice@example.test'),
+  sample('email', '"https://example.test","mailto:{}"', 'alice@example.test'),
 
   // IPv4: everything except loopback and 0.0.0.0 (owner, 2026-12-12)
   sample('ipv4', 'connect ECONNREFUSED {}:5432', '203.0.113.7'),
@@ -46,6 +47,7 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('ipv4', 'subnet/{} unreachable', '10.0.0.07'),
   sample('ipv4', '+{} gateway', '192.168.1.20'),
   sample('ipv4', 'Connection to broker.example.test/{}:9092 failed', '10.1.2.3'),
+  sample('ipv4', 'peer Node.Internal/{}:7000 left', '10.1.2.4'),
 
   // IPv6
   sample('ipv6', 'listening on [{}]:443', '2001:db8::8a2e:370:7334'),
@@ -64,6 +66,7 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('phone', 'call {} now', '1-415-555-0132'),
   sample('phone', 'call {} now', '1 (415) 555-0132'),
   sample('phone', 'toll free {}', '1.800.555.0132'),
+  sample('phone', 'call {} now', '+34.612.345.678'),
 
   // JWTs (a made-up header, payload and signature)
   sample('jwt', 'token={}', join('eyJ', 'hbGciOiJIUzI1NiJ9', '.', 'eyJ', 'zdWIiOiJxYS0xIn0', '.', body(43))),
@@ -82,6 +85,9 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('authorization', 'Authorization: Digest {}', 'username="qa", realm="example", response="6629fae49393a05397450978507c4ef1"'),
   sample('authorization', 'HTTP_AUTHORIZATION: Basic {}', 'cWE6aHVudGVyMg=='),
   sample('authorization', 'HTTP_PROXY_AUTHORIZATION={}', 'cWE6aHVudGVyMg=='),
+  sample('authorization', 'REDIRECT_HTTP_AUTHORIZATION=Basic {}', 'cWE6aHVudGVyMg=='),
+  sample('authorization', 'curl -H "Authorization: Basic {}" -d "" https://example.test/login', 'cWE6aHVudGVyMg=='),
+  sample('authorization', '["Authorization: Basic {}",""]', 'cWE6aHVudGVyMg=='),
   sample('authorization', '{"Authorization": "Basic {}", "Accept": "*/*"}', 'cWE6aHVudGVyMg=='),
   sample('authorization', 'Authorization: ApiKey {}\r\nHost: example.test', 'k3y-with-no-vendor-prefix'),
 
@@ -95,6 +101,11 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('cookie', "'HTTP_COOKIE': '{}',", 'sessionid=abc123def'),
   sample('cookie', "curl -H 'Cookie: {}' https://example.test", 'sid="s3cr3tvalue"'),
   sample('cookie', '{"cookie": "{}"}', String.raw`sid=\"s3cr3tvalue\"`),
+  sample('cookie', 'Set-Cookie: {}]', '[sid=abc12345; Path=/], [token=xyz98765; Path=/'),
+  sample('cookie', 'Cookie: {}', '[abc]; sid=s3cr3tvalue'),
+  sample('cookie', '{"set-cookie": [{}], "accept": "*/*"}', '"sid=Zm9vYmFy"'),
+  sample('cookie', 'Set-Cookie: {})', 'sid="s3cr3tvalue" (cached'),
+  sample('cookie', 'HTTP_COOKIE={}', 'sessionid=abc123def'),
   sample('cookie', '"set-cookie": [{}]', '"sid=Zm9vYmFy; Path=/", "theme=dark"'),
   sample('cookie', "'set-cookie': [ {} ],", "'sid=Zm9vYmFy'"),
 
@@ -111,6 +122,8 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('url-password', 'redis://:{}@127.0.0.1:6379', 'p4ssw0rd'),
   sample('url-password', 'GET https://alice:{}@example.test/x', 'hunter2'),
   sample('url-password', 'postgres://admin:{}@localhost:5432/app', 'p@ssw0rd'),
+  sample('url-password', 'mysql://root:{}@localhost/app', "it's"),
+  sample('url-password', 'postgres://user:{}@localhost/app', 'p<a>ss'),
 
   // Vendor keys (owner, 2026-12-12: AWS, GitHub, Stripe, Slack, Google, OpenAI, Anthropic)
   sample('aws-access-key', 'aws_access_key_id = {}', join('AK', 'IA', body(16, 'ABCDEFGHJKLMNPQRSTUVWXYZ234567'))),
@@ -183,7 +196,11 @@ export const SAFE_STRINGS: string[] = [
   'range 10:: is not an address',
   'if (authorization == null) return',
   '{"origin":"http://localhost:5173","build":"qa@7"}',
+  '{"http://localhost":"qa@7"}',
   'sk_test_configuration_file',
+  'sk_test_configuration-file and rk_live_environment-name',
+  'YaBrowser/24.1.0.0 Whale/3.24.223.18 Viber/21.5.0.3',
+  'http_cookie = request.cookies',
   'class sk-loading-spinner-container-wrapper',
   'https://qa-user@example.test/x has a user but no password',
   'Set the Cookie header first',
