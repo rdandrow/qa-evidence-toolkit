@@ -1,11 +1,15 @@
 /**
  * The built-in detection rules (suite handoff, section 8). Each rule is one regular expression.
  *
- * Guarding against slow patterns, because logs are large:
- * - every quantifier has an upper bound;
- * - a token rule starts with a lookbehind on its own characters, so it can start only at the
- *   beginning of a run, never at each character inside one. Every rule is tested against
- *   100,000-character hostile input in `redact.test.ts`.
+ * Guarding against slow patterns, because logs are large: a rule starts with a lookbehind on
+ * its own characters or with fixed text, so it can start only at the beginning of a run, never
+ * at each character inside one, and a failed attempt costs at most one scan of that run. So a
+ * secret's own length has no upper bound (a capped one would leave its tail showing), while
+ * short, fixed parts (separators, an email's local part) do. Every rule is tested against
+ * 100,000-character hostile input in `redact.test.ts`.
+ *
+ * Separators are spaces and tabs, never `\s`: a header name at the end of a line must not take
+ * the next line as its value.
  *
  * Vendor rules key on the documented prefix and accept a wide range of lengths: the vendors
  * document prefixes, but rarely the length or alphabet of what follows, and those change
@@ -36,9 +40,10 @@ function ipv4IsRedacted(value: string): boolean {
 
 function ipv6IsRedacted(value: string): boolean {
   const groups = value.split(':').filter(Boolean)
-  // Two groups and a digit at least, so `std::abs` or `abc::def` isn't an address. All-zero
-  // apart from a last 0 or 1 is the unspecified or loopback address, written out.
-  if (groups.length < 2 || !/\d/.test(value)) return false
+  // A digit, and two groups or one of three or more characters (`2001::`), so `std::abs`,
+  // `abc::def` and `10::` aren't addresses. All-zero apart from a last 0 or 1 is the
+  // unspecified or loopback address, written out.
+  if (!/\d/.test(value) || !(groups.length >= 2 || (groups[0]?.length ?? 0) >= 3)) return false
   return !(groups.slice(0, -1).every((g) => /^0+$/.test(g)) && /^0*[01]$/.test(groups.at(-1) ?? ''))
 }
 
@@ -47,9 +52,13 @@ function digitCount(value: string): number {
 }
 
 const HEADER_SCHEMES = 'Bearer|Basic|Digest|Token|Negotiate|NTLM|ApiKey|AWS4-HMAC-SHA256'
-// A header value: up to a closing quote, or to the end of the line. A scheme on its own isn't
-// one: after redaction, `Authorization: Basic ` is followed by a placeholder.
-const HEADER_VALUE = String.raw`(?:(?:${HEADER_SCHEMES})\s{1,10})?(?!(?:${HEADER_SCHEMES})(?:\s|$))(?<secret>[^\s"'][^"'\r\n]{0,8191})(?<!\s)`
+// A header value: up to a closing quote, or to the end of the line, without the space or the
+// `,` `;` `}` `)` `]` that ends it in prose or unquoted JSON. A scheme on its own isn't one.
+const HEADER_VALUE = String.raw`(?:(?:${HEADER_SCHEMES})[ \t]{1,10})?(?!(?:${HEADER_SCHEMES})(?:\s|$))(?<secret>[^\s"'][^"'\r\n]*)(?<![\s,;})\]])`
+const HEADER_NAME_END = String.raw`["']?[ \t]{0,5}`
+
+// JSON's empty values, as in `"authorization": null`.
+const notEmptyValue = (value: string): boolean => !/^(?:null|true|false|undefined|none)$/i.test(value)
 
 const QUERY_NAMES = [
   'access_token', 'refresh_token', 'id_token', 'token', 'auth', 'code', 'api_key', 'apikey', 'key',
@@ -64,80 +73,92 @@ const H = '[0-9A-Fa-f]{1,4}'
 export const BUILT_IN_RULES: readonly RedactionRule[] = [
   {
     id: 'anthropic-key',
-    pattern: new RegExp(String.raw`${BOUNDARY}sk-ant-[A-Za-z0-9_-]{20,1024}${END}`, 'gd'),
+    pattern: new RegExp(String.raw`${BOUNDARY}sk-ant-[A-Za-z0-9_-]{20,}${END}`, 'gd'),
   },
   {
     id: 'openai-key',
-    pattern: new RegExp(String.raw`${BOUNDARY}sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,1024}${END}`, 'gd'),
+    pattern: new RegExp(String.raw`${BOUNDARY}sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}${END}`, 'gd'),
+    // A digit, so a kebab-case name such as `sk-loading-spinner-container` stays.
+    accept: (value) => /\d/.test(value),
   },
   {
     id: 'aws-access-key',
-    pattern: new RegExp(String.raw`(?<![A-Za-z0-9])(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16,124}(?![A-Za-z0-9])`, 'gd'),
+    pattern: new RegExp(String.raw`(?<![A-Za-z0-9])(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16,}(?![A-Za-z0-9])`, 'gd'),
   },
   {
     // `ghs_` installation tokens now hold a JWT, so dots are allowed, but not as the last
     // character: a token at the end of a sentence keeps its full stop.
     id: 'github-token',
     pattern: new RegExp(
-      String.raw`${BOUNDARY}(?:gh[pousr]_[A-Za-z0-9_.-]{29,1023}[A-Za-z0-9_]|github_pat_[A-Za-z0-9_]{30,1024})(?![\w-])`,
+      String.raw`(?<![\w.-])(?:gh[pousr]_[A-Za-z0-9_.-]{29,}[A-Za-z0-9_]|github_pat_[A-Za-z0-9_]{30,})(?![\w-])`,
       'gd',
     ),
   },
   {
     // Publishable keys (`pk_`) are left alone: Stripe documents them as safe to expose.
     id: 'stripe-key',
-    pattern: new RegExp(String.raw`${BOUNDARY}(?:sk|rk)_(?:org_)?(?:live|test)_[A-Za-z0-9]{10,255}${END}`, 'gd'),
+    pattern: new RegExp(String.raw`${BOUNDARY}(?:sk|rk)_(?:org_)?(?:live|test)_[A-Za-z0-9]{10,}${END}`, 'gd'),
   },
   {
     id: 'slack-token',
     pattern: new RegExp(
-      String.raw`(?<![\w.-])(?:xoxe\.)?(?:xox[abprse]|xapp)-[A-Za-z0-9-]{9,511}[A-Za-z0-9]${END}`,
+      String.raw`(?<![\w.-])(?:xoxe\.)?(?:xox[abprse]|xapp)-[A-Za-z0-9-]{9,}[A-Za-z0-9]${END}`,
       'gd',
     ),
   },
   {
     id: 'slack-webhook',
     pattern: new RegExp(
-      String.raw`hooks\.slack\.com/(?:services|workflows|triggers)/(?<secret>[A-Za-z0-9+/_-]{20,256})`,
+      String.raw`hooks\.slack\.com/(?:services|workflows|triggers)/(?<secret>[A-Za-z0-9+/_-]{20,})`,
       'gd',
     ),
   },
   {
     id: 'google-api-key',
-    pattern: new RegExp(String.raw`${BOUNDARY}AIza[A-Za-z0-9_-]{30,100}${END}`, 'gd'),
+    pattern: new RegExp(String.raw`${BOUNDARY}AIza[A-Za-z0-9_-]{30,}${END}`, 'gd'),
   },
   {
     id: 'jwt',
     pattern: new RegExp(
-      String.raw`${BOUNDARY}eyJ[\w-]{4,8192}\.eyJ[\w-]{4,8192}\.[\w-]{0,8192}${END}`,
+      String.raw`${BOUNDARY}eyJ[\w-]{4,}\.eyJ[\w-]{4,}\.[\w-]*${END}`,
       'gd',
     ),
   },
   {
     // A digit is required, so prose like "Bearer token missing" stays.
     id: 'bearer-token',
-    pattern: new RegExp(String.raw`${BOUNDARY}Bearer\s{1,10}(?<secret>[A-Za-z0-9._~+/-]{8,8192}={0,8})`, 'gdi'),
+    pattern: new RegExp(String.raw`${BOUNDARY}Bearer[ \t]{1,10}(?<secret>[A-Za-z0-9._~+/-]{8,}=*)`, 'gdi'),
     accept: (value) => /\d/.test(value),
   },
   {
     // `Authorization: Basic x`, or `"authorization": "Token x"` in JSON. A Digest value with
     // quotes in it is cut at the first quote.
     id: 'authorization',
-    pattern: new RegExp(String.raw`${BOUNDARY}(?:Proxy-)?Authorization["']?\s{0,5}[:=]\s{0,5}["']?${HEADER_VALUE}`, 'gdi'),
+    pattern: new RegExp(String.raw`${BOUNDARY}(?:Proxy-)?Authorization${HEADER_NAME_END}[:=][ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
+    accept: notEmptyValue,
   },
   {
+    // A cookie has a `name=value`, so `cookie: it expired` in prose stays.
     id: 'cookie',
-    pattern: new RegExp(String.raw`${BOUNDARY}(?:Set-)?Cookie["']?\s{0,5}:\s{0,5}["']?${HEADER_VALUE}`, 'gdi'),
+    pattern: new RegExp(String.raw`${BOUNDARY}(?:Set-)?Cookie${HEADER_NAME_END}:[ \t]{0,5}["']?${HEADER_VALUE}`, 'gdi'),
+    accept: (value) => value.includes('='),
   },
   {
     id: 'url-token',
-    pattern: new RegExp(String.raw`[?&#;](?:${QUERY_NAMES})=(?<secret>[^&#\s"'<>]{1,4096})`, 'gdi'),
+    // Without punctuation that ends a sentence or a bracket: `see ?code=abc), then`.
+    pattern: new RegExp(String.raw`[?&#;](?:${QUERY_NAMES})=(?<secret>[^&#\s"'<>]+)(?<![.,;:!?)\]])`, 'gdi'),
   },
   {
-    // Not after `//`: in `https://user@host` that's a URL's user, not an email address.
+    // The password in `scheme://user:password@host`, as in a database URL.
+    id: 'url-password',
+    pattern: new RegExp(String.raw`(?<![\w+.-])[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:(?<secret>[^\s/@]+)@`, 'gd'),
+  },
+  {
+    // Not after `//` or `//user:`: in `https://user@host` or `https://user:password@host`
+    // that's part of the URL, not an email address.
     id: 'email',
     pattern: new RegExp(
-      String.raw`(?<![\w.%+-]|//)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![\w-]|\.[A-Za-z0-9])`,
+      String.raw`(?<![\w.%+-]|//|//[^\s/:@]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![\w-]|\.[A-Za-z0-9])`,
       'gd',
     ),
   },

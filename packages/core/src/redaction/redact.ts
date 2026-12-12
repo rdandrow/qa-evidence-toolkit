@@ -38,8 +38,7 @@ export interface RedactOptions {
 /** The id of the rule built from `deny`. */
 export const CUSTOM_RULE_ID = 'custom'
 
-// What `redact` writes. Text between placeholders is matched on its own, so a second pass
-// never finds a placeholder, and redacting twice gives the same result as once.
+// What `redact` writes. See `maskPlaceholders` for how a second pass leaves it alone.
 const PLACEHOLDER = /\[REDACTED:([a-z0-9-]{1,64})-(\d{1,9})\]/g
 
 interface Candidate {
@@ -53,20 +52,20 @@ export function redact(text: string, options: RedactOptions = {}): RedactionResu
   const rules = [...BUILT_IN_RULES, ...denyRules(options.deny ?? [])]
   const allowed = allowTest(options.allow ?? [])
 
+  const placeholders = [...text.matchAll(PLACEHOLDER)].map((m) => [m.index, m.index + m[0].length] as const)
+  const masked = maskPlaceholders(text, placeholders)
+
   const candidates: Candidate[] = []
-  for (const [from, to] of gapsBetweenPlaceholders(text)) {
-    const segment = text.slice(from, to)
-    rules.forEach((rule, priority) => {
-      for (const match of segment.matchAll(rule.pattern)) {
-        const [start, end] = secretRange(match)
-        if (start === end) continue
-        const value = segment.slice(start, end)
-        if (rule.accept && !rule.accept(value)) continue
-        if (allowed(value)) continue
-        candidates.push({ ruleId: rule.id, start: from + start, end: from + end, priority })
-      }
-    })
-  }
+  rules.forEach((rule, priority) => {
+    for (const match of masked.matchAll(rule.pattern)) {
+      const [start, end] = secretRange(match)
+      if (start === end || overlapsAny(start, end, placeholders)) continue
+      const value = text.slice(start, end)
+      if (rule.accept && !rule.accept(value)) continue
+      if (allowed(value)) continue
+      candidates.push({ ruleId: rule.id, start, end, priority })
+    }
+  })
 
   const numbers = new Numbering(text)
   const matches = merge(candidates).map(({ ruleId, start, end }): RedactionMatch => {
@@ -115,15 +114,37 @@ function withFlags(flags: string, add: string, remove: string): string {
   return [...new Set(flags + add)].filter((flag) => !remove.includes(flag)).join('')
 }
 
-function gapsBetweenPlaceholders(text: string): Array<[number, number]> {
-  const gaps: Array<[number, number]> = []
+type Range = readonly [number, number]
+
+/**
+ * Redacting twice must give the same result as once. A placeholder changes what's next to the
+ * text around it, and the rules look at their neighbours (`(?<![\w-])`, `(?!\w)`), so the
+ * rules read each placeholder as `0xx…x`: a word character on each side, a digit first and a
+ * letter last, which every rule's lookbehind and lookahead treats as a reason not to match,
+ * as the secret it replaced did. A match that reaches into a placeholder is dropped.
+ * The cost: a secret in the input that touches a placeholder already there, with nothing
+ * between them, is left alone.
+ */
+function maskPlaceholders(text: string, placeholders: readonly Range[]): string {
+  let out = ''
   let at = 0
-  for (const match of text.matchAll(PLACEHOLDER)) {
-    gaps.push([at, match.index])
-    at = match.index + match[0].length
+  for (const [start, end] of placeholders) {
+    out += text.slice(at, start) + '0' + 'x'.repeat(end - start - 1)
+    at = end
   }
-  gaps.push([at, text.length])
-  return gaps.filter(([from, to]) => to > from)
+  return out + text.slice(at)
+}
+
+/** Whether [start, end) overlaps any of the sorted, separate ranges. */
+function overlapsAny(start: number, end: number, ranges: readonly Range[]): boolean {
+  let lo = 0
+  let hi = ranges.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (ranges[mid][1] <= start) lo = mid + 1
+    else hi = mid
+  }
+  return lo < ranges.length && ranges[lo][0] < end
 }
 
 function secretRange(match: RegExpExecArray): [number, number] {

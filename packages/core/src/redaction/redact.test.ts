@@ -36,11 +36,37 @@ describe('redact: redacting twice gives the same result as once', () => {
     expect(twice.matches).toEqual([])
   })
 
+  it.each([
+    ['a phone number right after a redacted token', 'Bearer abcdefg1+(415) 555-0132', {}],
+    ['a phone number right before a denied word', '415-555-0132ACME', { deny: ['ACME'] }],
+    ['an address right after a denied word', 'ACME10.0.0.1 and ACME.10.0.0.2', { deny: ['ACME'] }],
+    ['an email right before a denied word', 'a@example.testACME', { deny: ['ACME'] }],
+  ] as const)('next to a placeholder: %s', (_name, text, options) => {
+    const once = redact(text, options)
+
+    expect(redact(once.text, options).text).toBe(once.text)
+  })
+
   it('catches every sample when they all share one document', () => {
     const result = redact(everything)
 
     for (const s of SECRET_SAMPLES) expect(result.text).not.toContain(s.secret)
     expect(result.text).toContain(SAFE_STRINGS[2])
+  })
+})
+
+describe('redact: values of any length', () => {
+  const long = body(20_000)
+
+  it.each([
+    ['cookie', `Cookie: a=${long}`, 'Cookie: [REDACTED:cookie-1]'],
+    ['bearer-token', `Bearer 1${long}`, 'Bearer [REDACTED:bearer-token-1]'],
+    ['url-token', `?token=${long}&x=1`, '?token=[REDACTED:url-token-1]&x=1'],
+    ['jwt', `jwt ${join('eyJ', long, '.eyJ', long, '.', long)}`, 'jwt [REDACTED:jwt-1]'],
+    ['github-token', `${join('gh', 'p_', long)} end`, '[REDACTED:github-token-1] end'],
+    ['anthropic-key', `${join('sk', '-ant-', long)} end`, '[REDACTED:anthropic-key-1] end'],
+  ])('%s', (_rule, text, expected) => {
+    expect(redact(text).text).toBe(expected)
   })
 })
 
@@ -189,6 +215,11 @@ describe('redact: long hostile input stays fast', () => {
     authorization: 'Authorization: '.repeat(n / 15),
     cookie: 'Cookie: a'.repeat(n / 9),
     'query tokens': '?token='.repeat(n / 7),
+    'long header value': 'Cookie: a=' + 'b'.repeat(n),
+    'long query value': '?token=' + 'b'.repeat(n),
+    'github dots': join('gh', 'p_') + 'a.'.repeat(n / 2),
+    'url credentials': 'a://b:c'.repeat(n / 7),
+    'url users': 'a://' + 'b:'.repeat(n / 2),
     'vendor prefixes': 'ghp_ sk-ant- xoxb- AKIA AIza sk_live_ '.repeat(n / 38),
     'long vendor body': join('gh', 'p_') + 'a'.repeat(n),
     placeholders: '[REDACTED:a-'.repeat(n / 12),

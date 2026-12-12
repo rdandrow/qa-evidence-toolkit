@@ -42,6 +42,7 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('ipv6', 'listening on [{}]:443', '2001:db8::8a2e:370:7334'),
   sample('ipv6', 'peer {} connected', 'fe80::1ff:fe23:4567:890a'),
   sample('ipv6', 'addr {}', '2001:0db8:85a3:0000:0000:8a2e:0370:7334'),
+  sample('ipv6', 'route {} default', '2001::'),
 
   // Phone numbers: strict formats only (owner, 2026-12-12)
   sample('phone', 'call {} for support', '+44 20 7946 0958'),
@@ -75,6 +76,12 @@ export const SECRET_SAMPLES: SecretSample[] = [
   sample('url-token', 'redirect to /#access_token={}&expires_in=3600', body(30)),
   sample('url-token', 'https://bucket.example.test/a.png?X-Amz-Date=20261212&X-Amz-Signature={}', body(64, '0123456789abcdef')),
   sample('url-token', 'https://example.test/app;jsessionid={}', body(32, '0123456789ABCDEF')),
+  sample('url-token', 'see ?code={}), then', 'abc12345'),
+
+  // Passwords in URLs and connection strings
+  sample('url-password', 'DATABASE_URL=postgres://admin:{}@localhost:5432/app', 's3cretPass'),
+  sample('url-password', 'redis://:{}@127.0.0.1:6379', 'p4ssw0rd'),
+  sample('url-password', 'GET https://alice:{}@example.test/x', 'hunter2'),
 
   // Vendor keys (owner, 2026-12-12: AWS, GitHub, Stripe, Slack, Google, OpenAI, Anthropic)
   sample('aws-access-key', 'aws_access_key_id = {}', join('AK', 'IA', body(16, 'ABCDEFGHJKLMNPQRSTUVWXYZ234567'))),
@@ -124,6 +131,14 @@ export const SAFE_STRINGS: string[] = [
   'Missing Authorization header',
   'Bearer token missing',
   'Bearer authentication failed',
+  'Missing Authorization:\nGET /api/users 200 OK',
+  'auth scheme: Bearer\n2026-12-12T10:30:00Z request',
+  'Set-Cookie:\nnext line',
+  'a list ending in Cookie\n: a=1 starts the next line',
+  'cookie: it expired yesterday',
+  '{"authorization": null, "cookie": null}',
+  'class sk-loading-spinner-container-wrapper',
+  'https://qa-user@example.test/x has a user but no password',
   'Set the Cookie header first',
   '?page=2&sort=asc&tokenizer=bpe',
   'eyJ alone is not a token',
