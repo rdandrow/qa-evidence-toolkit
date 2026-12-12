@@ -42,7 +42,7 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 - `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare now, Report later);
   and the Electron shell that makes it a macOS app (see **Desktop shell**). Its `vite.config.ts` is also its Vitest project config.
 - `packages/core/` — `@qa-evidence-toolkit/core`: the shared evidence model (`Finding`,
-  `validateFinding`). Source-only (no build step) and environment-neutral (no DOM or Node
+  `validateFinding`) and the redaction engine (`redact`). Source-only (no build step) and environment-neutral (no DOM or Node
   globals). See its README.
 - `packages/*` — more shared workspaces (`triage`) are added as the phase plan reaches them.
   Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative

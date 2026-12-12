@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest'
+import { redact, summarizeRedactions, type RedactionMatch } from '../index.ts'
+import { SAFE_STRINGS, SECRET_SAMPLES, body, fill, join } from './samples.ts'
+
+describe('redact: known secrets', () => {
+  it.each(SECRET_SAMPLES.map((s) => [s.rule, fill(s), s] as const))('%s: %s', (_rule, text, s) => {
+    const result = redact(text)
+
+    expect(result.text).toBe(s.template.replace('{}', `[REDACTED:${s.rule}-1]`))
+    expect(result.matches).toEqual([
+      {
+        ruleId: s.rule,
+        start: s.template.indexOf('{}'),
+        end: s.template.indexOf('{}') + s.secret.length,
+        value: s.secret,
+        placeholder: `[REDACTED:${s.rule}-1]`,
+      },
+    ])
+  })
+})
+
+describe('redact: known safe strings', () => {
+  it.each(SAFE_STRINGS)('leaves %j unchanged', (text) => {
+    expect(redact(text)).toEqual({ text, matches: [] })
+  })
+})
+
+describe('redact: redacting twice gives the same result as once', () => {
+  const everything = [...SECRET_SAMPLES.map(fill), ...SAFE_STRINGS].join('\n')
+
+  it.each([...SECRET_SAMPLES.map(fill), everything])('%s', (text) => {
+    const once = redact(text)
+    const twice = redact(once.text)
+
+    expect(twice.text).toBe(once.text)
+    expect(twice.matches).toEqual([])
+  })
+
+  it('catches every sample when they all share one document', () => {
+    const result = redact(everything)
+
+    for (const s of SECRET_SAMPLES) expect(result.text).not.toContain(s.secret)
+    expect(result.text).toContain(SAFE_STRINGS[2])
+  })
+})
+
+describe('redact: placeholders', () => {
+  it('gives the same value the same number and the next value the next number, per rule', () => {
+    const result = redact('a@example.test b@example.test a@example.test 203.0.113.7')
+
+    expect(result.text).toBe(
+      '[REDACTED:email-1] [REDACTED:email-2] [REDACTED:email-1] [REDACTED:ipv4-1]',
+    )
+    expect(result.matches.map((m) => m.placeholder)).toEqual([
+      '[REDACTED:email-1]',
+      '[REDACTED:email-2]',
+      '[REDACTED:email-1]',
+      '[REDACTED:ipv4-1]',
+    ])
+  })
+
+  it('reports each match at its place in the original text, in order', () => {
+    const text = 'x 203.0.113.7 y a@example.test'
+
+    const { matches } = redact(text)
+
+    expect(matches.map((m) => [m.ruleId, m.start, m.end])).toEqual([
+      ['ipv4', 2, 13],
+      ['email', 16, 30],
+    ])
+    for (const m of matches) expect(text.slice(m.start, m.end)).toBe(m.value)
+  })
+
+  it('skips numbers that placeholders already in the text use', () => {
+    const result = redact('[REDACTED:email-1] was earlier; [REDACTED:email-3] too; now c@example.test')
+
+    expect(result.text).toBe(
+      '[REDACTED:email-1] was earlier; [REDACTED:email-3] too; now [REDACTED:email-2]',
+    )
+  })
+
+  it('never matches inside a placeholder, even with a rule that would', () => {
+    const result = redact('see [REDACTED:email-1] here', { deny: ['REDACTED'] })
+
+    expect(result).toEqual({ text: 'see [REDACTED:email-1] here', matches: [] })
+  })
+})
+
+describe('redact: overlapping matches', () => {
+  it('lets a vendor rule name a key that a broader rule also covers', () => {
+    const key = join('AI', 'za', body(35))
+
+    const result = redact(`maps?key=${key}`)
+
+    expect(result.text).toBe('maps?key=[REDACTED:google-api-key-1]')
+  })
+
+  it('lets the longer match name the text when two start at the same place', () => {
+    const result = redact('to a@example.test!!', { deny: [/a@example\.test!!/] })
+
+    expect(result.text).toBe('to [REDACTED:custom-1]')
+    expect(result.matches.map((m) => [m.ruleId, m.value])).toEqual([['custom', 'a@example.test!!']])
+  })
+
+  it('joins partly overlapping matches, so nothing either one found is left', () => {
+    const result = redact('one two three', { deny: ['one two', 'two three'] })
+
+    expect(result.text).toBe('[REDACTED:custom-1]')
+    expect(result.matches).toEqual([
+      { ruleId: 'custom', start: 0, end: 13, value: 'one two three', placeholder: '[REDACTED:custom-1]' },
+    ])
+  })
+})
+
+describe('redact: allow and deny patterns', () => {
+  it('leaves a value the allow list names exactly', () => {
+    const result = redact('a@example.test b@example.test', { allow: ['a@example.test'] })
+
+    expect(result.text).toBe('a@example.test [REDACTED:email-1]')
+  })
+
+  it('leaves values an allow pattern matches, and a global pattern keeps working on every value', () => {
+    const allow = /@example\.test$/g
+
+    const result = redact('a@example.test b@example.test c@corp.test', { allow: [allow] })
+
+    expect(result.text).toBe('a@example.test b@example.test [REDACTED:email-1]')
+  })
+
+  it('redacts each deny string literally, and each deny pattern, with or without the global flag', () => {
+    const result = redact('ACME-42 and a.b, not axb, and ORDER-7 order-8', {
+      deny: ['a.b', 'ACME-42', /ORDER-\d/i],
+    })
+
+    expect(result.text).toBe(
+      '[REDACTED:custom-1] and [REDACTED:custom-2], not axb, and [REDACTED:custom-3] [REDACTED:custom-4]',
+    )
+  })
+
+  it('ignores deny patterns that match the empty string', () => {
+    expect(redact('abc', { deny: ['', /x*/] })).toEqual({ text: 'abc', matches: [] })
+  })
+
+  it('lets allow win over deny', () => {
+    expect(redact('ACME-42', { deny: ['ACME-42'], allow: ['ACME-42'] }).text).toBe('ACME-42')
+  })
+
+  it('does not change the patterns it was given', () => {
+    const deny = /ORDER-\d/
+    const allow = /x/g
+
+    redact('ORDER-1 ORDER-2 x', { deny: [deny], allow: [allow] })
+
+    expect([deny.flags, deny.lastIndex, allow.flags, allow.lastIndex]).toEqual(['', 0, 'g', 0])
+  })
+})
+
+describe('summarizeRedactions', () => {
+  it('counts the matches per rule, in the order rules first appear', () => {
+    const { matches } = redact('a@example.test 203.0.113.7 a@example.test b@example.test')
+
+    expect(summarizeRedactions(matches)).toEqual([
+      { ruleId: 'email', count: 3 },
+      { ruleId: 'ipv4', count: 1 },
+    ])
+  })
+
+  it('is empty when nothing was redacted', () => {
+    const none: RedactionMatch[] = []
+    expect(summarizeRedactions(none)).toEqual([])
+  })
+})
+
+describe('redact: long hostile input stays fast', () => {
+  const n = 100_000
+  const hostile: Record<string, string> = {
+    letters: 'a'.repeat(n),
+    'at signs': 'a@'.repeat(n / 2),
+    'dotted local part': 'a.'.repeat(n / 2) + '@',
+    'dotted domain': 'a@' + 'b.'.repeat(n / 2),
+    digits: '1'.repeat(n),
+    'dotted digits': '1.'.repeat(n / 2),
+    colons: 'f:'.repeat(n / 2),
+    'double colons': 'f::'.repeat(n / 3),
+    'plus digits': '+1 '.repeat(n / 3),
+    'paren digits': '(415) '.repeat(n / 6),
+    jwt: 'eyJa.'.repeat(n / 5),
+    bearer: 'Bearer '.repeat(n / 7),
+    authorization: 'Authorization: '.repeat(n / 15),
+    cookie: 'Cookie: a'.repeat(n / 9),
+    'query tokens': '?token='.repeat(n / 7),
+    'vendor prefixes': 'ghp_ sk-ant- xoxb- AKIA AIza sk_live_ '.repeat(n / 38),
+    'long vendor body': join('gh', 'p_') + 'a'.repeat(n),
+    placeholders: '[REDACTED:a-'.repeat(n / 12),
+  }
+
+  it.each(Object.entries(hostile))('%s', (_name, text) => {
+    const started = Date.now()
+    redact(text)
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
+})

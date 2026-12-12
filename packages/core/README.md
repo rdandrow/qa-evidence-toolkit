@@ -16,8 +16,24 @@ Report, and Triage all read and write a `Finding`.
   it never changes the input. Only plain JSON objects pass (not a `Map`, `Date`, or class
   instance), and timestamps must be real calendar date-times (no Feb 31, no `24:00`).
 
-The redaction engine, exporters, and AI provider interface will land here when the phase plan
-reaches them, and only once a second consumer needs them.
+- **`redact(text, options?)`**: the redaction engine (suite handoff, section 8). It returns
+  `{ text, matches }`: the text with each secret replaced by a placeholder such as
+  `[REDACTED:email-1]` (the same value always gets the same number), and every match with its
+  rule, its position in the original text, the value, and the placeholder, so a preview can show
+  each one. `allow` lists values to leave alone (a string must equal the value, a pattern is
+  tested against it); `deny` adds text to redact, labelled `custom`. `summarizeRedactions`
+  turns the matches into a `Finding`'s `redactions`.
+- **`BUILT_IN_RULES`**: what `redact` looks for, in priority order (`src/redaction/rules.ts`):
+  AWS, GitHub, Stripe, Slack, Google, OpenAI and Anthropic keys by their prefixes, JWTs, bearer
+  tokens, Authorization and Cookie headers, tokens in URL query strings, email addresses, IPv4
+  and IPv6 addresses (not loopback), and phone numbers in strict formats.
+
+**Redaction reduces risk; it can't guarantee that nothing sensitive remains.** It finds the
+formats above and nothing else, it reads text only (a secret in a screenshot stays), and
+whoever shares the output should still read it.
+
+Exporters and the AI provider interface will land here when the phase plan reaches them, and
+only once a second consumer needs them.
 
 ## Conventions
 
@@ -31,6 +47,12 @@ reaches them, and only once a second consumer needs them.
   Vite does. `npm run check:node-import` (also a CI step) proves it.
 - **Changing the shape:** bump `FINDING_SCHEMA_VERSION` and add a migration. Never change what
   an existing version means.
+- **Redaction rules.** Every quantifier is bounded, and a token rule starts with a lookbehind on
+  its own characters, so it can start only at the beginning of a run: that keeps matching
+  linear on long logs. Placeholders must never match a rule (text between them is matched on
+  its own). To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
+  `src/redaction/samples.ts`; a sample shaped like a real vendor key is joined from parts
+  (`join`), because the repo is public and GitHub's secret scanning reads it.
 - **Test-first.** Tests sit next to the code. `vitest.config.ts` is this package's Vitest
   project (node environment, `test.name: 'core'`). Run them with `npx vitest run --project core`
   or `npm test -w @qa-evidence-toolkit/core`.
