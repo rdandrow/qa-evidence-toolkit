@@ -20,7 +20,7 @@
     "e2e:install": "npm run e2e:install -w @qa-evidence-toolkit/desktop",
     "e2e:desktop": "npm run e2e:desktop -w @qa-evidence-toolkit/desktop --",
     "electron:install": "npm run electron:install -w @qa-evidence-toolkit/desktop",
-    "check:node-import": "node --input-type=module -e \"const m = await import('@qa-evidence-toolkit/core'); if (typeof m.validateFinding !== 'function') throw new Error('core loaded without validateFinding')\""
+    "check:node-import": "node --input-type=module -e \"const m = await import('@qa-evidence-toolkit/core'); if (typeof m.validateFinding !== 'function' || m.redact('a@example.test').text !== '[REDACTED:email-1]') throw new Error('core loaded without validateFinding or a working redact')\""
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",

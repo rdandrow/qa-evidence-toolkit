@@ -13,7 +13,7 @@ npm-workspaces monorepo (`apps/*`, `packages/*`) for a suite of QA tools: Compar
 and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) is the Compare UI: Vite 8,
 React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `react-konva`,
 and Zustand. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
-(`Finding` and `validateFinding`): source-only TypeScript with no build step, imported by
+(`Finding` and `validateFinding`) and the redaction engine (`redact`): source-only TypeScript with no build step, imported by
 workspace name. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
 from `.nvmrc` (26). There's no backend and no auth. The Vite dev
 server is the whole app in a browser; Electron 45 wraps the built page as a macOS app
@@ -138,6 +138,10 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 - **Branch names:** `feature/<slug>` for features, `chore/<slug>` for tooling and setup.
 - **Merge method:** merge commits
 - **Stacked PRs:** allowed. Say so in the PR.
+- **Audit fixes:** an audit of a specific PR or branch (by any agent, including a sub-agent
+  or an independent reviewer) commits its fixes to that branch and pushes to its existing
+  PR. It doesn't stack a new branch or open a second PR on top. Open a PR only when the
+  branch has none.
 - **PR body:** Summary, **Done when (section 10, step N)**, Test plan, and **Follow-up
   for you**, for anything that needs the user, such as repo settings.
 

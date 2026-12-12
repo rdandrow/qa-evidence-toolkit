@@ -10,7 +10,7 @@
 2. **Report:** turn the annotated image plus logs and environment details into a clean, redacted, Jira-ready bug report.
 3. **Triage:** read CI test results, find flaky tests, cluster failures by cause, and feed a prefilled bug draft back into Report.
 
-**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, undo and redo, labels, export, multi-image, UI polish and the Electron shell: all of Phase 1. Phase 2 (Report, step 10) is next. Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
+**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, undo and redo, labels, export, multi-image, UI polish and the Electron shell: all of Phase 1. In Phase 2 (Report), step 10, the redaction engine, is done, and step 11, the Report UI, is next. Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
 
 **Working principles**
 
@@ -74,13 +74,14 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | Secrets visible in screenshots | The redaction engine is text-only. Default: say so in the UI and docs, and leave a redact-box annotation tool for after the MVP |
 | The longest label | 60 characters (`LABEL_MAX_LENGTH`). Since the UI polish pass the card counts the characters from 45 on, and cuts a long label with an ellipsis while it isn't being edited (the field shows about 25). Lower the limit if testing shows long labels get in the way |
 | The app's look and feel | Decided 2026-12-10: macOS Preview as the reference, a compact toolbar of icon buttons with tooltips, light and dark following the system, and "QA Evidence Toolkit" with the module's name in the header |
+| What redaction removes | Decided 2026-12-12: a secret becomes `[REDACTED:<rule>-<n>]`, the same value getting the same number throughout; IP addresses are redacted except loopback (`127.x.x.x`, `::1`) and `0.0.0.0`, private ranges included; phone numbers only in strict formats (international with a `+`, or North American with separators); vendor keys from AWS, GitHub, Stripe, Slack, Google, OpenAI and Anthropic, matched by their documented prefixes. No generic `key=value` rule yet |
 | Scheduled mutation testing | None: mutations are run by hand in review (`kit-testing:review-tests`). Option: a weekly job over `src/lib`, `src/store` and `packages/core`; check that the tool supports the installed Vitest first |
 | A coverage threshold in CI | None: coverage stays a guide. Option: a floor on `src/lib`, `src/store` and `packages/core` only, where the rule is already "fully unit tested" |
 | How Triage's cluster data fits `Finding` | Decide before step 12: a schema version 2 with an optional source block (signature, representative error, affected tests), or carry it in `notes` and attachments |
 
 ## 5. Current state of the repo
 
-Snapshot of `main` as of December 10, 2026, after Compare's UI polish and robustness pass, which followed multi-image (#31) and step 7 (#27, #28). Check for newer commits before relying on it.
+Snapshot of `main` as of December 12, 2026, after the Electron shell (#35) and the redaction engine (step 10). Check for newer commits before relying on it.
 
 ### 5.1 What exists
 
@@ -101,6 +102,7 @@ Snapshot of `main` as of December 10, 2026, after Compare's UI polish and robust
 - **Undo and redo (Phase 1 step 6):** the `annotationHistory` store records every change to the annotation list (selection isn't a step, 100 steps kept), through ⌘Z / ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y elsewhere) and toolbar buttons. Layout changes aren't steps: saved steps are re-placed on the new layout. A "?" button (or the ? key) opens a panel listing every canvas shortcut.
 - **End-to-end tests (Phase 1 step 8):** Playwright in `apps/desktop/e2e`, run with `npm run e2e` against a production build served on its own port, and as a second CI job. Specs drive the canvas by coordinates through a page object and read the app through `store/testState.ts`, a plain-data reading of the stores that only the e2e build exposes. They cover what jsdom can't: drawing, moving, resizing, text editing, undo and redo, layout sync, a real clipboard paste, mixed-size and retina samples, and an accessibility scan. The label specs compare pixels within one run (`labelPixels`, after `canvasPainted`), and the export spec compares an exported PNG with a screenshot of the canvas, pixel for pixel, at a window wide enough for scale 1. The rules are in the local `canvas-e2e` skill, and the kit's `review-tests`, with `canvas-e2e`'s **Reviewing** checks, audits spec changes.
 - **Core (Phase 0 step 3):** `packages/core` (`@qa-evidence-toolkit/core`) holds the shared evidence model: a versioned `Finding` type (`schemaVersion: 1`) and `validateFinding`, which returns every problem with a path. It's source-only (no build step), environment-neutral (no DOM or Node globals), and has its own Vitest project. The desktop app imports it by workspace name, through `toScreenshotAttachment` in `apps/desktop/src/lib/finding.ts`.
+- **Redaction engine (Phase 2 step 10):** `redact(text, { allow, deny })` in `packages/core/src/redaction` returns the redacted text and every match (rule, position, value, placeholder), for Report's preview; `summarizeRedactions` turns the matches into a `Finding`'s `redactions`. Rules (`rules.ts`) cover vendor keys, JWTs, bearer tokens, Authorization and Cookie headers, tokens in URL query strings, passwords in URLs, email addresses, IPv4 and IPv6 addresses, and phone numbers, with the choices in section 4. Redacting twice gives the same result as once, and every rule stays fast on long hostile input. The tests are driven by two tables in `samples.ts`, known secrets and known safe strings. Text only: it can't see a secret inside a screenshot, and HAR files aren't parsed yet (section 7.2).
 - **Tests:** unit and component tests next to the code, written test-first. Run `npm test` for the current count.
 - **Agent setup:** a root `CLAUDE.md` describing structure, the TDD workflow, and commands. Shared agent workflows (running the app, driving it in a browser, work steps, CI, dependency upgrades) come from the agent-skills-kit plugins enabled in `.claude/settings.json`, with this repo's facts in `.claude/project-profile.md`. Four local skills hold what's specific to this repo: `vite-conventions` (Vite changes), `canvas-conventions` (the canvas and annotation rules), `canvas-check` (checking a canvas change in the browser by hand) and `canvas-e2e` (writing and reviewing end-to-end tests for the canvas). Playwright reviews use the kit's `review-tests`. These guides live in `docs/implementation-guides/`.
 - **License (#7):** MIT, in `LICENSE` at the root, with `"license": "MIT"` in each workspace `package.json`.
@@ -108,7 +110,7 @@ Snapshot of `main` as of December 10, 2026, after Compare's UI polish and robust
 
 ### 5.2 What does not exist yet
 
-A caller for the Compare finding stub (Report, step 11), a packaged and signed desktop app, project save and load, the redaction engine, exporters, the Report UI, the AI provider interface, and `packages/triage`.
+A caller for the Compare finding stub (Report, step 11), a packaged and signed desktop app, project save and load, exporters, the Report UI, the AI provider interface, and `packages/triage`.
 
 ### 5.3 Conventions to preserve
 
@@ -333,7 +335,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 **Phase 2: Report**
 
-10. Redaction engine in the core, test-first, with a large set of known secret samples. It returns the redacted text and every match (section 7.2). *Done when:* every sample in a committed set of known secrets is caught, every string in a committed set of known safe strings comes back unchanged, both sets are table-driven so adding a case is one line, and redacting twice gives the same result as once.
+10. ✅ **Done.** Redaction engine in the core, test-first, with a large set of known secret samples. It returns the redacted text and every match (section 7.2). *Done when:* every sample in a committed set of known secrets is caught, every string in a committed set of known safe strings comes back unchanged, both sets are table-driven so adding a case is one line, and redacting twice gives the same result as once.
 11. Report module UI: editable fields, Markdown preview, redaction preview, environment auto-fill, and export, built on the design tokens from Compare's UI polish so the two modules look like one app. Make the model changes section 7.2 lists first (as `Finding` version 2, with a migration). *Done when:* the end-to-end flow from Compare to an exported report passes a Playwright test, and no exporter can be reached with unredacted text (section 11).
 
 **Phase 3: Triage**

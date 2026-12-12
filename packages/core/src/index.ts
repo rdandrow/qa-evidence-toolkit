@@ -14,3 +14,12 @@ export {
   type ValidationError,
   type ValidationResult,
 } from './finding.ts'
+export {
+  CUSTOM_RULE_ID,
+  redact,
+  summarizeRedactions,
+  type RedactOptions,
+  type RedactionMatch,
+  type RedactionResult,
+} from './redaction/redact.ts'
+export { BUILT_IN_RULES, type RedactionRule } from './redaction/rules.ts'

@@ -16,8 +16,41 @@ Report, and Triage all read and write a `Finding`.
   it never changes the input. Only plain JSON objects pass (not a `Map`, `Date`, or class
   instance), and timestamps must be real calendar date-times (no Feb 31, no `24:00`).
 
-The redaction engine, exporters, and AI provider interface will land here when the phase plan
-reaches them, and only once a second consumer needs them.
+- **`redact(text, options?)`**: the redaction engine (suite handoff, section 8). It returns
+  `{ text, matches }`: the text with each secret replaced by a placeholder such as
+  `[REDACTED:email-1]` (the same value always gets the same number), and every match with its
+  rule, its position in the original text, the value, and the placeholder, so a preview can show
+  each one. `allow` lists values to leave alone (a string must equal the value, a pattern is
+  tested against it); `deny` adds text to redact, labelled `custom`. `summarizeRedactions`
+  turns the matches into a `Finding`'s `redactions`.
+- **`BUILT_IN_RULES`**: what `redact` looks for, in priority order (`src/redaction/rules.ts`):
+  AWS, GitHub, Stripe, Slack, Google, OpenAI and Anthropic keys by their prefixes, JWTs, bearer
+  tokens, Authorization and Cookie headers, tokens in URL query strings, passwords in URLs
+  (`postgres://user:password@host`), email addresses, IPv4
+  and IPv6 addresses (not loopback or the unspecified address, `0.0.0.0` and `::`), and phone
+  numbers in strict formats.
+
+**Redaction reduces risk; it can't guarantee that nothing sensitive remains.** It finds the
+formats above and nothing else, it reads text only (a secret in a screenshot stays), and
+whoever shares the output should still read it. Known gaps, each one a choice or a limit of
+matching line by line:
+
+- Headers as name and value pairs (a HAR file's `{"name": "Authorization", "value": "…"}`) and
+  lists spread over several lines. Which HAR fields are kept is decided with the Report UI.
+- Names it wasn't given: `X-Api-Key` and other custom headers, `password=` or `"password":`,
+  and a `token=` that doesn't follow `?`, `&`, `#` or `;`. There's no generic `key=value` rule.
+  Use `deny` for these.
+- A URL password holding a raw `/`, and a cookie value holding an apostrophe (`note=it's`), are
+  cut there. A URL password holding a raw `@` is redacted along with the host after it.
+- A secret touching a placeholder already in the text, with nothing between them.
+- An IP address right after a capitalised word and a slash (`Kafka/10.1.2.3`) is read as a
+  product version, like `Chrome/120.0.0.0` in a user agent, and left.
+- An address written with `%40`, or with more than 64 characters before the `@`.
+- `allow` is checked against each match on its own: an allowed value inside a larger match (an
+  allowed email inside a `Cookie` header) is still redacted with it.
+
+Exporters and the AI provider interface will land here when the phase plan reaches them, and
+only once a second consumer needs them.
 
 ## Conventions
 
@@ -31,6 +64,20 @@ reaches them, and only once a second consumer needs them.
   Vite does. `npm run check:node-import` (also a CI step) proves it.
 - **Changing the shape:** bump `FINDING_SCHEMA_VERSION` and add a migration. Never change what
   an existing version means.
+- **Redaction rules.** A rule starts with a lookbehind on its own characters or with fixed
+  text, so it can start only at the beginning of a run, and a rule that can start again inside
+  its own body (GitHub's, after a `.`) must not be able to fail after reading the whole run:
+  that keeps matching linear on long logs, and lets a secret be any length (a capped one would leave its tail showing).
+  Separators are spaces and tabs, never `\s`, so a header name never takes the next line. The
+  rules read each placeholder already in the text as `0xx…x`, which their lookarounds treat
+  like the secret it replaced, and a match that reaches into one is dropped (a header value is
+  cut down to the stretches around it instead): that's what makes redacting twice give the
+  same result as once. A rule's `accept` check sees a placeholder as spaces, so neither the
+  digits in its number nor the spaces it replaced can change the answer on a second run. And
+  `redact` looks again with what it found masked the same way (up to four rounds), because
+  redacting a quote that ended a header value would let a second run read further. A seeded fuzz test checks it on mixed samples. To add a rule or a case, add a line to `SECRET_SAMPLES` or `SAFE_STRINGS` in
+  `src/redaction/samples.ts`; a sample shaped like a real vendor key is joined from parts
+  (`join`), because the repo is public and GitHub's secret scanning reads it.
 - **Test-first.** Tests sit next to the code. `vitest.config.ts` is this package's Vitest
   project (node environment, `test.name: 'core'`). Run them with `npx vitest run --project core`
   or `npm test -w @qa-evidence-toolkit/core`.
