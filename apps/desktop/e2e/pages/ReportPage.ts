@@ -20,7 +20,7 @@ export class ReportPage {
   readonly severity: Locator
   readonly attachments: Locator
   readonly addStepButton: Locator
-  readonly fillEnvironmentButton: Locator
+  readonly useThisMachineButton: Locator
   /** The redacted Markdown, as text. */
   readonly markdown: Locator
   /** The placeholders the preview highlights. */
@@ -42,7 +42,7 @@ export class ReportPage {
     this.severity = this.form.getByRole('combobox', { name: 'Severity' })
     this.attachments = this.form.getByRole('group', { name: 'Attachments' })
     this.addStepButton = this.form.getByRole('button', { name: '+ Add step' })
-    this.fillEnvironmentButton = this.form.getByRole('button', { name: 'Fill from this machine' })
+    this.useThisMachineButton = this.form.getByRole('button', { name: 'Use this machine' })
     // The preview is one block of text with no role of its own.
     this.markdown = this.panel.getByTestId('report-markdown')
     // A `<mark>` has no implicit role in Chromium's accessibility tree, so no role locator finds it.

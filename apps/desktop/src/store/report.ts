@@ -1,7 +1,7 @@
-import type { Environment, Finding, Severity } from '@qa-evidence-toolkit/core'
+import { ENVIRONMENT_FIELDS, type Environment, type Finding, type Severity } from '@qa-evidence-toolkit/core'
 import { create } from 'zustand'
 import { samePlainData } from '../lib/history'
-import { blankReport, fillEnvironment, withComparison } from '../lib/report'
+import { blankReport, withComparison } from '../lib/report'
 
 /** The fields a person writes in, as one change. */
 export type ReportEdit = Partial<Pick<Finding, 'title' | 'summary' | 'expected' | 'actual' | 'notes'>> & {
@@ -25,8 +25,8 @@ export interface ReportState {
   update: (edit: ReportEdit) => void
   /** An empty value takes the field away. */
   setEnvironment: (field: keyof Environment, value: string) => void
-  /** Fills the empty environment fields. */
-  fillEnvironment: (detected: Environment) => void
+  /** Sets each environment field this machine tells (`detected`), over what was typed; leaves the rest. */
+  setFromMachine: (detected: Environment) => void
   addStep: () => void
   setStep: (index: number, text: string) => void
   removeStep: (index: number) => void
@@ -83,10 +83,13 @@ export const useReportStore = create<ReportState>((set) => {
         return { ...draft, environment }
       }),
 
-    fillEnvironment: (detected) =>
+    setFromMachine: (detected) =>
       change((draft) => {
-        const environment = fillEnvironment(draft.environment, detected)
-        return environment === draft.environment ? draft : { ...draft, environment }
+        const told = ENVIRONMENT_FIELDS.filter((field) => detected[field]?.trim())
+        if (told.every((field) => draft.environment[field] === detected[field])) return draft
+        const environment = { ...draft.environment }
+        for (const field of told) environment[field] = detected[field]
+        return { ...draft, environment }
       }),
 
     addStep: () => change((draft) => ({ ...draft, steps: [...draft.steps, ''] })),

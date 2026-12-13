@@ -7,6 +7,7 @@ import { useNoticeStore } from './notice'
 import { useReportStore } from './report'
 
 export const MARKUP_LEFT_OUT_OF_REPORT = 'Markup on an empty panel was left out of the report’s image.'
+export const MACHINE_UNKNOWN = 'This machine didn’t say what it runs. Type the OS and browser in.'
 export const NO_COMPARISON = 'There’s no comparison to report yet. Wait for the images to finish loading.'
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -82,4 +83,23 @@ export async function copyReportMarkdown(clipboard: Clipboard = navigator.clipbo
   }
   markSent(draft)
   show('Copied the report as Markdown', 'info')
+}
+
+const FIELD_NAMES = { os: 'OS', browser: 'browser', appVersion: 'app version', build: 'build', url: 'URL' } as const
+
+/**
+ * "Use this machine": the OS (and in a browser, the browser) set from this machine, over what
+ * was typed, with a word in the header about what it set. The rest of the environment is the
+ * tested app's, and stays.
+ */
+export async function setEnvironmentFromMachine(detect = detectEnvironment): Promise<void> {
+  const { show } = useNoticeStore.getState()
+  const detected = await detectOrNothing(detect)
+  const told = (Object.keys(FIELD_NAMES) as (keyof Environment)[]).filter((field) => detected[field]?.trim())
+  if (told.length === 0) {
+    show(MACHINE_UNKNOWN, 'error')
+    return
+  }
+  useReportStore.getState().setFromMachine(detected)
+  show(`Set the ${told.map((field) => FIELD_NAMES[field]).join(' and ')} from this machine`, 'info')
 }

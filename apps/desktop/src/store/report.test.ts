@@ -81,14 +81,16 @@ describe('useReportStore', () => {
     expect(draft().environment).toEqual({ os: 'macOS 26.1' })
   })
 
-  it('fills only the empty environment fields from the machine', () => {
-    const { start, setEnvironment, fillEnvironment } = useReportStore.getState()
+  it("sets the environment fields this machine tells, over what was typed, and leaves the rest", () => {
+    const { start, setEnvironment, setFromMachine } = useReportStore.getState()
     start(comparison())
     setEnvironment('os', 'macOS 15')
+    setEnvironment('browser', 'Safari 18')
+    setEnvironment('url', 'https://example.test')
 
-    fillEnvironment({ os: 'macOS 26.1', browser: 'Chrome 145' })
+    setFromMachine({ os: 'macOS 26.1' })
 
-    expect(draft().environment).toEqual({ os: 'macOS 15', browser: 'Chrome 145' })
+    expect(draft().environment).toEqual({ os: 'macOS 26.1', browser: 'Safari 18', url: 'https://example.test' })
   })
 
   it('adds, changes and removes steps', () => {
@@ -148,7 +150,7 @@ describe('useReportStore', () => {
   })
 
   it('tells no one when nothing changes', () => {
-    const { start, update, setEnvironment, fillEnvironment, setStep, removeStep, removeAttachment, addStep } =
+    const { start, update, setEnvironment, setFromMachine, setStep, removeStep, removeAttachment, addStep } =
       useReportStore.getState()
 
     expect(notifies(() => update({ title: 'x' }))).toBe(false)
@@ -159,7 +161,9 @@ describe('useReportStore', () => {
     expect(notifies(() => update({ title: 'Expected vs Actual' }))).toBe(false)
     expect(notifies(() => update({ severity: undefined }))).toBe(false)
     expect(notifies(() => setEnvironment('os', ''))).toBe(false)
-    expect(notifies(() => fillEnvironment({}))).toBe(false)
+    expect(notifies(() => setFromMachine({}))).toBe(false)
+    setEnvironment('os', 'macOS 26.1')
+    expect(notifies(() => setFromMachine({ os: 'macOS 26.1' }))).toBe(false)
     expect(notifies(() => setStep(3, 'x'))).toBe(false)
     expect(notifies(() => removeStep(3))).toBe(false)
     expect(notifies(() => removeAttachment(5))).toBe(false)

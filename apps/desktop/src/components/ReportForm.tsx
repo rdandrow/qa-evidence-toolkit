@@ -1,7 +1,7 @@
 import { ENVIRONMENT_FIELDS, SEVERITIES, type Attachment, type Environment, type Finding, type Severity } from '@qa-evidence-toolkit/core'
 import { useId, type ReactNode } from 'react'
-import { detectEnvironment } from '../lib/environment'
 import { useReportStore } from '../store/report'
+import { setEnvironmentFromMachine } from '../store/reportActions'
 import { Button } from './Button'
 import { CloseIcon } from './icons'
 import { Select } from './Select'
@@ -57,13 +57,6 @@ function Group({ title, action, children }: { title: string; action?: ReactNode;
   )
 }
 
-const fillFromMachine = () => {
-  detectEnvironment()
-    .then((detected) => useReportStore.getState().fillEnvironment(detected))
-    // Nothing to fill: the fields stay as they are, to be typed in.
-    .catch(() => {})
-}
-
 /** The report's fields. Each change goes straight to the store, and the preview follows. */
 export function ReportForm({ draft }: { draft: Finding }) {
   const { update, setEnvironment, addStep, setStep, removeStep, removeAttachment } = useReportStore.getState()
@@ -94,8 +87,12 @@ export function ReportForm({ draft }: { draft: Finding }) {
       <Group
         title="Environment"
         action={
-          <Button variant="link" onClick={fillFromMachine}>
-            Fill from this machine
+          <Button
+            variant="link"
+            onClick={() => void setEnvironmentFromMachine()}
+            title="Set the OS and browser to this machine’s, in place of what’s there"
+          >
+            Use this machine
           </Button>
         }
       >

@@ -89,8 +89,12 @@ from, read **before** any await. Add each new store to `watchUnexportedWork`'s l
   `window.desktopApp.systemVersion` (`process.getSystemVersion()` in the sandboxed preload)
   in the desktop app, where the browser is left out: Electron's Chromium isn't the one being
   tested.
-- A new report is filled once at start; "Fill from this machine" fills empty fields only.
-  Never overwrite what the person typed.
+- A new report is filled once at start, in its empty fields. **"Use this machine"** (owner's
+  choice, 2026-12-13) then sets the OS and browser to the machine's **over** what was typed,
+  and says in the header what it set (`setEnvironmentFromMachine`, the store's
+  `setFromMachine`); a field the machine doesn't tell (the browser, in the desktop app) and the
+  tested app's fields stay. It first filled empty fields only, which did nothing visible after
+  the auto-fill, and the owner took it for broken: a button must always show that it acted.
 
 ## Forms
 
@@ -128,7 +132,7 @@ From section 4 of the suite handoff; read it there before building:
 ## Checking it by eye
 
 After `kit-dev:run-locally`, follow the profile's **Browser → Report check**, at both
-widths and both themes, and read every screenshot: the overlapping "Fill from this machine"
+widths and both themes, and read every screenshot: the overlapping "Use this machine"
 button and the collapsed stacked preview were both found by looking, after every test was
 green.
 

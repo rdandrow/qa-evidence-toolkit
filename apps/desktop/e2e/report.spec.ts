@@ -50,6 +50,21 @@ test.describe('Report', () => {
     expect(copied).not.toContain('qa@example.com')
   })
 
+  test('puts this machine back in the environment over what was typed, and leaves the URL', async ({ compare, report }) => {
+    await report.reportTab.click()
+    await report.startBlankButton.click()
+    await expect(report.field('OS')).not.toHaveValue('')
+    const detected = await report.field('OS').inputValue()
+    await report.write('OS', 'Windows 95')
+    await report.write('URL', 'https://example.test/settings')
+
+    await report.useThisMachineButton.click()
+
+    await expect(report.field('OS')).toHaveValue(detected)
+    await expect(report.field('URL')).toHaveValue('https://example.test/settings')
+    await expect(compare.exportStatus).toHaveText(/^Set the OS( and browser)? from this machine/)
+  })
+
   test('keeps the report and the comparison while switching between the tabs', async ({ compare, report }) => {
     await compare.loadPair(pair)
     await compare.selectTool('Rectangle')

@@ -4,7 +4,12 @@ import { blankReport } from '../lib/report'
 import { useAppViewStore } from './appView'
 import { useNoticeStore } from './notice'
 import { useReportStore } from './report'
-import { copyReportMarkdown, MARKUP_LEFT_OUT_OF_REPORT, NO_COMPARISON, startBlankReport, startReportFromComparison } from './reportActions'
+import {
+  copyReportMarkdown,
+  MACHINE_UNKNOWN,
+  MARKUP_LEFT_OUT_OF_REPORT,
+  NO_COMPARISON,
+  setEnvironmentFromMachine, startBlankReport, startReportFromComparison } from './reportActions'
 
 const comparisonFindingStub = vi.hoisted(() => vi.fn<() => Finding | null>())
 const markupLeftOut = vi.hoisted(() => vi.fn(() => false))
@@ -145,6 +150,35 @@ describe('starting a report', () => {
       await copyReportMarkdown(clipboard(writeText))
 
       expect(writeText).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('using this machine', () => {
+    beforeEach(() => {
+      useReportStore.getState().startBlank('report-1', now)
+      useReportStore.getState().setEnvironment('os', 'macOS 15')
+    })
+
+    it('sets the OS and browser over what was typed, and says so', async () => {
+      await setEnvironmentFromMachine(() => Promise.resolve(detected))
+
+      expect(useReportStore.getState().draft?.environment).toEqual(detected)
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: 'Set the OS and browser from this machine', tone: 'info' })
+    })
+
+    it('names only what it set (the desktop app tells no browser)', async () => {
+      await setEnvironmentFromMachine(() => Promise.resolve({ os: 'macOS 26.1' }))
+
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: 'Set the OS from this machine', tone: 'info' })
+    })
+
+    it('says so, and changes nothing, when the machine can’t be read', async () => {
+      await setEnvironmentFromMachine(() => Promise.reject(new Error('no')))
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: MACHINE_UNKNOWN, tone: 'error' })
+
+      await setEnvironmentFromMachine(() => Promise.resolve({}))
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: MACHINE_UNKNOWN, tone: 'error' })
+      expect(useReportStore.getState().draft?.environment).toEqual({ os: 'macOS 15' })
     })
   })
 })

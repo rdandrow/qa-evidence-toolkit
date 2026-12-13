@@ -207,6 +207,9 @@ test('fills the report with the Mac’s own version, and undoes typing in it fro
   await expect(report.field('OS')).toHaveValue(`macOS ${version}`)
   await expect(report.field('Browser')).toHaveValue('')
   await expect.poll(() => shell.menuItemEnabled('export')).toBe(false)
+  await report.write('OS', 'macOS 10.15')
+  await report.useThisMachineButton.click()
+  await expect(report.field('OS')).toHaveValue(`macOS ${version}`)
 
   await report.field('Title').pressSequentially('Save moves')
   await shell.chooseMenuItem('undo')

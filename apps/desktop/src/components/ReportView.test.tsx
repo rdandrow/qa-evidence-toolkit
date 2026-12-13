@@ -14,6 +14,7 @@ const actions = vi.hoisted(() => ({
   startReportFromComparison: vi.fn(() => Promise.resolve()),
   startBlankReport: vi.fn(() => Promise.resolve()),
   copyReportMarkdown: vi.fn(() => Promise.resolve()),
+  setEnvironmentFromMachine: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('../store/reportActions', () => actions)
 
@@ -179,17 +180,13 @@ describe('ReportView', () => {
     expect(app.setHasImage).toHaveBeenLastCalledWith(false)
   })
 
-  it('fills the empty environment fields from this machine', async () => {
-    vi.stubGlobal('navigator', {
-      userAgent:
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36',
-    })
-    startWith({ environment: { os: 'macOS 15' } })
+  it('sets the environment from this machine', async () => {
+    startWith()
     render(<ReportView />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Fill from this machine' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Use this machine' }))
 
-    await vi.waitFor(() => expect(draft().environment).toEqual({ os: 'macOS 15', browser: 'Chrome 145' }))
+    expect(actions.setEnvironmentFromMachine).toHaveBeenCalledOnce()
   })
 
   it('says why when the preview cannot be made, and offers no copy', () => {
