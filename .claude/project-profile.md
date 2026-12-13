@@ -247,8 +247,9 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 - **CI quirks:** in CI (`process.env.CI`) Playwright forbids `test.only`, retries twice,
   and records a trace on the first retry; a test that passes only on retry is reported
   as flaky and is a bug to fix. The e2e job runs on Linux, where fonts differ from
-  macOS: the pixel checks compare two images from the same run, never a stored image; the
-  first spec that compares with a stored image must pin its font (suite handoff, section 7.1).
+  macOS: the pixel checks compare two images from the same run, never a stored image. The
+  canvas font is already pinned (Inter, bundled), but a spec that compares with a stored image
+  would still meet Linux's anti-aliasing and rendering differences (suite handoff, section 7.1).
 
 ## Dependencies
 
