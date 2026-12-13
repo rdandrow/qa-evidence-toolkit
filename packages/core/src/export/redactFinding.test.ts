@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FINDING_SCHEMA_VERSION, isRedactedFinding, redactFinding, type Finding } from '../index.ts'
+import { FINDING_SCHEMA_VERSION, isRedactedFinding, redactFinding, validateFinding, type Finding } from '../index.ts'
 
 const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo='
 
@@ -149,6 +149,44 @@ describe('redactFinding', () => {
     expect(() => loose.steps.push('alice@example.test')).toThrow(TypeError)
     expect(() => (loose.environment.os = 'alice@example.test')).toThrow(TypeError)
     expect(() => (loose.attachments[1].name = 'alice@example.test')).toThrow(TypeError)
+  })
+})
+
+describe('redactFinding: links and image data', () => {
+  it('redacts a trace link after its scheme, so a redacted host still reads back', () => {
+    const { finding: out, matches } = redactFinding(
+      finding({ attachments: [{ kind: 'trace-link', name: 'trace', url: 'http://192.168.1.20:8080/trace' }] }),
+    )
+
+    expect(out.attachments[0]).toMatchObject({ url: 'http://[REDACTED:ipv4-2]:8080/trace' })
+    expect(matches.find((m) => m.field === 'attachments[0].url')).toMatchObject({ start: 7, end: 19, value: '192.168.1.20' })
+    expect(validateFinding(JSON.parse(JSON.stringify(out)))).toEqual({ ok: true, finding: out })
+  })
+
+  it('never redacts the scheme, even when deny matches it', () => {
+    const url = 'https://ci.example.test/trace'
+
+    const { finding: out } = redactFinding(finding({ attachments: [{ kind: 'trace-link', name: 'trace', url }] }), {
+      deny: ['https'],
+    })
+
+    expect(out.attachments[0]).toMatchObject({ url })
+  })
+
+  it('drops the parameters of an image data URL, which can carry text, and keeps the image', () => {
+    const { finding: out } = redactFinding(
+      finding({
+        attachments: [
+          { kind: 'screenshot', name: 'a.png', dataUrl: 'data:image/png;name=alice@example.test;base64,iVBORw0KGgo=', width: 1, height: 1 },
+          { kind: 'screenshot', name: 'b.svg', dataUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E', width: 1, height: 1 },
+        ],
+      }),
+    )
+
+    expect(out.attachments.map((a) => (a.kind === 'screenshot' ? a.dataUrl : ''))).toEqual([
+      'data:image/png;base64,iVBORw0KGgo=',
+      'data:image/svg+xml,%3Csvg%2F%3E',
+    ])
   })
 })
 

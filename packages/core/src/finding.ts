@@ -83,8 +83,13 @@ const ISO_DATE_TIME =
 const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,.+$/i
 // http(s), then a hostname or IPv4 (dot-separated labels, so no userinfo), an optional port,
 // and an optional path/query/fragment. Core stays free of DOM/Node globals such as `URL`.
+// A host `redactFinding` redacted (`http://[REDACTED:ipv4-1]:8080/trace`) is a run of host
+// characters and placeholders, holding at least one placeholder, so an exported finding reads
+// back; it still can't hold an `@`, so it can't hide credentials.
 const HTTP_URL =
-  /^https?:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?(?:[/?#]\S*)?$/i
+  /^https?:\/\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*|(?=[a-z0-9.-]*\[REDACTED:)(?:[a-z0-9.-]|\[REDACTED:[a-z0-9-]{1,64}-\d{1,9}\])+)(?::\d{1,5})?(?:[/?#]\S*)?$/i
+// What the redaction engine names its rules (and `custom`): safe to print in a report as it is.
+const RULE_ID = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 const ATTACHMENT_KINDS: readonly Attachment['kind'][] = ['screenshot', 'annotated-image', 'log', 'har', 'trace-link']
 
@@ -295,7 +300,9 @@ export function validateFinding(raw: unknown): ValidationResult {
         fail(path, 'must be an object')
         return
       }
-      if (!isNonBlankString(record.ruleId)) fail(`${path}.ruleId`, 'must be a non-empty string')
+      if (typeof record.ruleId !== 'string' || !RULE_ID.test(record.ruleId)) {
+        fail(`${path}.ruleId`, 'must be a rule id: lowercase letters and digits, joined by single hyphens')
+      }
       if (!isPositiveInteger(record.count)) fail(`${path}.count`, 'must be a positive integer')
     })
   }

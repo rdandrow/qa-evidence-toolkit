@@ -224,6 +224,17 @@ describe('validateFinding', () => {
       }
     })
 
+    it('accepts a trace link whose host was redacted, so an exported finding reads back', () => {
+      const link = { kind: 'trace-link', name: 'trace' }
+
+      for (const url of ['http://[REDACTED:ipv4-1]:8080/trace', 'https://ci.[REDACTED:custom-1].test/t', 'https://[REDACTED:custom-2]']) {
+        expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual([])
+      }
+      for (const url of ['https://[nope]/t', 'https://[REDACTED:email-1]@ci.example.test/t', 'javascript://[REDACTED:ipv4-1]']) {
+        expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual(['attachments[0].url'])
+      }
+    })
+
     it('requires every attachment to have a non-blank name', () => {
       expect(errorPaths(validFinding({ attachments: [{ kind: 'log', name: '', text: 'x' }] }))).toEqual([
         'attachments[0].name',
@@ -239,6 +250,15 @@ describe('validateFinding', () => {
   })
 
   describe('redactions', () => {
+    it('requires a ruleId in the rule id format, so it is safe to print in a report', () => {
+      for (const ruleId of ['email', 'url-token', 'custom']) {
+        expect(errorPaths(validFinding({ redactions: [{ ruleId, count: 1 }] })), ruleId).toEqual([])
+      }
+      for (const ruleId of ['alice@example.test\n## Injected', 'Email', 'a--b', '-a', 'a'.repeat(65)]) {
+        expect(errorPaths(validFinding({ redactions: [{ ruleId, count: 1 }] })), ruleId).toEqual(['redactions[0].ruleId'])
+      }
+    })
+
     it('requires entries with a ruleId and a positive integer count', () => {
       expect(errorPaths(validFinding({ redactions: undefined }))).toEqual(['redactions'])
       expect(errorPaths(validFinding({ redactions: [{ ruleId: '', count: 0 }, 'email'] }))).toEqual([

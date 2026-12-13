@@ -162,6 +162,32 @@ describe('exportMarkdown', () => {
   })
 })
 
+describe('exportMarkdown: text that Markdown would read differently', () => {
+  it.each([
+    ['Crash on #', '# Crash on \\#'],
+    ['#', '# \\#'],
+    ['Fails ##  ', '# Fails \\##'],
+    ['C# compiler', '# C# compiler'],
+    ['Issue #42 is back', '# Issue #42 is back'],
+  ])('keeps a closing # in the title %j', (title, heading) => {
+    expect(exportMarkdown(redacted({ title })).markdown.split('\n')[0]).toBe(heading)
+  })
+
+  it('does not number steps twice when the person numbered or bulleted them', () => {
+    const { markdown } = exportMarkdown(redacted({ steps: ['1. Open the app', '2) Click Save', '- Close it', '10.5 MB upload'] }))
+
+    expect(markdown).toContain('## Steps to reproduce\n\n1. Open the app\n2. Click Save\n3. Close it\n4. 10.5 MB upload\n')
+  })
+
+  it('encodes a backslash and control characters in a link target', () => {
+    const { markdown } = exportMarkdown(
+      redacted({ attachments: [{ kind: 'trace-link', name: 't', url: 'https://x.test/a\\(b\u0001' }] }),
+    )
+
+    expect(markdown).toContain('- [t](https://x.test/a%5C%28b%01): trace link')
+  })
+})
+
 describe('exportMarkdown: attachment files', () => {
   it('writes each image and text attachment as a file named in the Markdown, and no file for a link', () => {
     expect(exportMarkdown(redacted()).files).toEqual([
@@ -179,13 +205,18 @@ describe('exportMarkdown: attachment files', () => {
     ['screenshot', 'shot.png', JPEG, 'shot.png.jpg'],
     ['screenshot', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:image/svg+xml;base64,PHN2Zz4=', 'data-image-svg-xml-base64-PHN2Zz4.svg'],
     ['log', 'server.txt', '', 'server.txt'],
+    ['log', 'events.json', '', 'events.json'],
+    ['log', 'page.html', '', 'page.html.log'],
+    ['log', 'run.command', '', 'run.command.log'],
+    ['screenshot', 'shot.png', 'data:image/constructor,abc', 'shot.png.constructor'],
+    ['screenshot', 'shot', 'data:image/toString,abc', 'shot.tostring'],
     ['har', 'capture', '', 'capture.har'],
     ['log', '../../etc/passwd', '', 'etc-passwd.log'],
     ['log', '.env', '', 'env.log'],
-    ['log', 'a:b/c\\d*e?.log', '', 'a-b-c-d-e-.log'],
+    ['log', 'a:b/c\\d*e?.log', '', 'a-b-c-d-e.log'],
     ['log', 'Été naïve.log', '', 'Été naïve.log'],
     ['log', '...', '', 'log.log'],
-    ['har', '[REDACTED:email-1].har', '', 'REDACTED-email-1-.har'],
+    ['har', '[REDACTED:email-1].har', '', 'REDACTED-email-1.har'],
   ])('names a %s called %j safely: %j', (kind, name, dataUrl, expected) => {
     const attachment =
       kind === 'screenshot'
@@ -201,6 +232,21 @@ describe('exportMarkdown: attachment files', () => {
     expect(exportMarkdown(redacted({ attachments: [{ kind: 'log', name, text: '' }] })).files[0].name).toBe(
       `${'a'.repeat(100)}.log`,
     )
+  })
+
+  it('shortens by whole characters, and trims what the cut leaves at the end', () => {
+    const astral = '\u{20000}'.repeat(150)
+    const spaced = `${'a'.repeat(99)} ${'b'.repeat(50)}`
+    const names = exportMarkdown(
+      redacted({
+        attachments: [
+          { kind: 'log', name: astral, text: '' },
+          { kind: 'log', name: spaced, text: '' },
+        ],
+      }),
+    ).files.map((f) => f.name)
+
+    expect(names).toEqual([`${'\u{20000}'.repeat(100)}.log`, `${'a'.repeat(99)}.log`])
   })
 
   it('gives two attachments with the same name (in any case) different file names', () => {

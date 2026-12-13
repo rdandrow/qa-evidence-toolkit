@@ -52,7 +52,8 @@ export function exportMarkdown(finding: RedactedFinding): MarkdownExport {
     return `- ${link(name, encodeTarget(encodeURIComponent(name)))}: ${describe(attachment)}`
   })
 
-  const sections: string[] = [`# ${oneLine(finding.title)}`]
+  // A closing run of `#` would be read as the heading's optional closing sequence and dropped.
+  const sections: string[] = [`# ${oneLine(finding.title).replace(/(^|\s)(#+)$/, '$1\\$2')}`]
   if (finding.severity) {
     sections.push(`**Severity:** ${finding.severity[0].toUpperCase()}${finding.severity.slice(1)}`)
   }
@@ -95,7 +96,8 @@ function block(text: string): string {
 /** A numbered list; blank steps are left out, and a step's later lines stay inside its item. */
 function steps(list: readonly string[]): string {
   return list
-    .map(block)
+    // A number or bullet the person typed would make a list inside the list.
+    .map((step) => block(step).replace(/^(?:\d{1,9}[.)]|[-*+])[ \t]+/, ''))
     .filter((step) => step !== '')
     .map((step, i) => {
       const marker = `${i + 1}. `
@@ -109,9 +111,10 @@ function link(text: string, target: string): string {
   return `[${text.replace(/[\\[\]]/g, '\\$&')}](${target})`
 }
 
-/** Characters that would end or break a Markdown link target. */
+/** Characters that would end, escape or break a Markdown link target. */
 function encodeTarget(target: string): string {
-  return target.replace(/[()<> ]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+  // oxlint-disable-next-line no-control-regex -- control characters are what this encodes
+  return target.replace(/[()<> \\\x00-\x1f\x7f]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 }
 
 function describe(attachment: Exclude<Attachment, { kind: 'trace-link' }>): string {
@@ -155,12 +158,15 @@ function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): stri
   let wanted: { has: string[]; add: string } | undefined
   if (attachment.kind === 'screenshot' || attachment.kind === 'annotated-image') {
     const type = /^data:image\/([a-z0-9.+-]+)/i.exec(attachment.dataUrl)?.[1]?.toLowerCase() ?? 'png'
-    const has = IMAGE_EXTENSIONS[type] ?? [type.replace(/[^a-z0-9]/g, '') || 'img']
+    const has = Object.hasOwn(IMAGE_EXTENSIONS, type)
+      ? IMAGE_EXTENSIONS[type]
+      : [type.replace(/[^a-z0-9]/g, '') || 'img']
     wanted = { has, add: has[0] }
   } else if (attachment.kind === 'har') {
     wanted = { has: ['har'], add: 'har' }
-  } else if (extension === undefined) {
-    wanted = { has: [], add: 'log' }
+  } else {
+    // A log is written as plain text, so it keeps only an extension that opens as text.
+    wanted = { has: ['log', 'txt', 'json'], add: 'log' }
   }
 
   const [stem, ext] =
@@ -169,7 +175,9 @@ function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): stri
       : extension !== undefined
         ? [name.slice(0, -extension.length - 1), name.slice(-extension.length)]
         : [name, '']
-  return `${stem.slice(0, MAX_STEM)}${ext ? `.${ext}` : ''}`
+  // By whole characters (not UTF-16 units, which can split one), then trimmed again.
+  const short = Array.from(stem).slice(0, MAX_STEM).join('').replace(/[-. ]+$/, '') || attachment.kind
+  return `${short}${ext ? `.${ext}` : ''}`
 }
 
 /** Gives each file a name no other has, ignoring case (a Mac's disk does): `a.log`, `a-2.log`. */

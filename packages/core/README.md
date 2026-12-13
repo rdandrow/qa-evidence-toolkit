@@ -14,7 +14,8 @@ Report, and Triage all read and write a `Finding`.
   every problem listed and each one given a path such as `attachments[0].url`. On success the
   finding is a fresh copy with only the known fields: unknown keys are dropped, and changing
   it never changes the input. Only plain JSON objects pass (not a `Map`, `Date`, or class
-  instance), and timestamps must be real calendar date-times (no Feb 31, no `24:00`). A
+  instance), timestamps must be real calendar date-times (no Feb 31, no `24:00`), and a
+  redaction's `ruleId` must look like a rule id (`email`, `url-token`), as it's printed in reports. A
   version 1 finding (from before `summary`) is upgraded first, so saved files keep opening;
   a later version is refused.
 
@@ -58,11 +59,14 @@ matching line by line:
   adds the counts to its `redactions`. It returns `{ finding, matches }`: a `RedactedFinding`,
   frozen and holding only the model's fields, and every match with the `field` it was in
   (`steps[1]`, `attachments[0].text`), for a preview. Timestamps, severity and image data are
-  left alone. `isRedactedFinding` is true only for a finding it returned, not a copy.
+  left alone, except that an image data URL loses its parameters (`;name=…`). A trace link is
+  redacted after its scheme; a redacted host (`http://[REDACTED:ipv4-1]:8080/trace`) still
+  validates, so an exported finding reads back. `isRedactedFinding` is true only for a finding it returned, not a copy.
 - **`exportMarkdown(finding)`** and **`exportJson(finding)`**: take only a `RedactedFinding`,
   by type and at run time. The Markdown is a report for Jira and GitHub; each image and text
   attachment comes back as a separate file (`files`), safely named (no path, no hidden file,
-  the right extension, unique ignoring case) and linked by that name, since Jira doesn't take
+  the right extension: a log keeps `.log`, `.txt` or `.json` and gets `.log` added otherwise,
+  unique ignoring case) and linked by that name, since Jira doesn't take
   embedded data URLs. The JSON is the whole finding, which `validateFinding` reads back.
 
 The AI provider interface will land here when the phase plan reaches it.
