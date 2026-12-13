@@ -1,13 +1,13 @@
 # Splitshot: A/B Screenshot Comparison Tool
 
-**Implementation handoff** | Originally the `splitshot` repo, now the **Compare** module of QA Evidence Toolkit (`rdandrow/qa-evidence-toolkit`, `apps/desktop`) | Platform: macOS | Status updated: December 7, 2026
+**Implementation handoff** | Originally the `splitshot` repo, now the **Compare** module of QA Evidence Toolkit (`rdandrow/qa-evidence-toolkit`, `apps/desktop`) | Platform: macOS | Status updated: December 12, 2026
 
 > **Status:** this is the original product spec, and it still defines what Compare does
-> (features, acceptance criteria, risks). Build steps 1 to 5 are done (section 8). Since
+> (features, acceptance criteria, risks). Build steps 1 to 6 are done (section 8), and step 7 except packaging. Since
 > Splitshot became one module of a suite, the [suite handoff](suite-handoff.md) takes
 > precedence where they differ. In particular, the remaining Compare work and its order
-> are in suite-handoff §7.1 and Phase 1 of §10, the shell is planned inside the
-> monorepo (suite-handoff §6; where exactly is an open decision in its §4), and testing adds Playwright
+> are in suite-handoff §7.1 and Phase 1 of §10, the shell is in the monorepo, in
+> `apps/desktop/electron` (suite-handoff §4 and §5.1), and testing adds Playwright
 > (suite-handoff §11).
 
 ## 1. Overview
@@ -27,7 +27,7 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 
 - Cloud sync, accounts, or shared team history.
 - Video comparison.
-- ~~Multi-image (more than two) comparison.~~ Moved into scope by the owner on 2026-12-04: comparing three or more images (for example a Figma mock with iOS and Android screenshots) is required before Compare is complete. See the suite handoff, section 7.1 and the Phase 1 note in section 10.
+- ~~Multi-image (more than two) comparison.~~ Moved into scope by the owner on 2026-12-04: comparing three or more images (for example a Figma mock with iOS and Android screenshots) is required before Compare is complete. Done since: see the suite handoff, section 7.1 and the Phase 1 note in section 10.
 - Full image editing (cropping tools, filters, retouching).
 
 ## 3. Core features (MVP)
@@ -94,8 +94,8 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 3. ✅ **Resize and layout (#2):** implement the normalization modes and the side-by-side canvas.
 4. ✅ **Annotation tools (#17, #19, #20):** shapes, text, freehand, numbered markers, selection and transform, color and stroke options.
 5. ✅ **Undo / redo (#21)** on top of the serializable store.
-6. **Export:** PNG file and copy to clipboard.
-7. **Wrap in the desktop shell:** native open/save dialogs, window behavior, packaging.
+6. ✅ **Export (#28):** PNG file and copy to clipboard.
+7. **Wrap in the desktop shell:** native open/save dialogs, window behavior, packaging. Done in #35 except packaging (suite-handoff §12).
 8. **Desktop extras:** global capture hotkey, auto-update, code signing.
 9. **Post-MVP:** diff mode, overlay slider, metadata stamping, project save/load.
 
@@ -125,4 +125,4 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 
 ## 12. Next step for the implementer
 
-~~Start with steps 1 to 3 of the build order to get a working paste-resize-view loop before investing in annotation tooling.~~ Done. The paste-resize-view loop works. Annotation tooling and undo and redo (steps 4 and 5) are done too. What's next, and in what order, is in the suite handoff's section 10.
+~~Start with steps 1 to 3 of the build order to get a working paste-resize-view loop before investing in annotation tooling.~~ Done. The paste-resize-view loop works. Annotation tooling, undo and redo, export and the desktop shell (steps 4 to 7, except packaging) are done too. What's next, and in what order, is in the suite handoff's section 10.

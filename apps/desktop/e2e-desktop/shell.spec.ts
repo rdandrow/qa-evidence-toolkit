@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { pair, trio } from '../e2e/data/samples'
 import { pngSize } from '../e2e/support/pixels'
 import { expect, test } from './fixtures'
@@ -166,14 +166,20 @@ for (const before of ['never exported', 'already exported once'] as const) {
     // Writing to a pipe waits until someone reads it: a save as slow as the test likes.
     const pipe = testInfo.outputPath('slow.png')
     execFileSync('mkfifo', [pipe])
-    await shell.answerCloseQuestion('cancel')
-    await shell.openSaveDialog(() => compare.exportButton.click(), pipe)
+    let png: Buffer
+    try {
+      await shell.answerCloseQuestion('cancel')
+      await shell.openSaveDialog(() => compare.exportButton.click(), pipe)
 
-    const ended = shell.ended()
-    await shell.leave('quit')
-    await expect.poll(() => shell.stayedOpen()).toBe(true)
-    const png = await readFile(pipe)
-    await ended
+      const ended = shell.ended()
+      await shell.leave('quit')
+      await expect.poll(() => shell.stayedOpen()).toBe(true)
+      png = await readFile(pipe)
+      await ended
+    } finally {
+      // CI uploads the output folder, and the upload warns about a pipe it finds there.
+      await rm(pipe, { force: true })
+    }
 
     expect(pngSize(png)).toEqual(layout?.canvas)
     // The last bytes of every PNG: the file is whole.

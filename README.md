@@ -7,9 +7,9 @@ A suite of QA tools built around one workflow: **capture, document, diagnose**.
 | Module | Status | Where |
 |---|---|---|
 | **Compare** (Splitshot): paste two to four screenshots, normalize, annotate, export a side-by-side PNG | In progress | `apps/desktop` |
-| **Report**: turn evidence into a redacted, Jira-ready bug report | Planned | `apps/desktop` |
+| **Report**: turn evidence into a redacted, Jira-ready bug report | In progress: redaction and the exporters are in Core, the screen is next | `apps/desktop` |
 | **Triage**: find flaky tests and cluster CI failures | Planned | `packages/triage` |
-| **Core**: the shared evidence model (`Finding`) the modules exchange | In progress | `packages/core` |
+| **Core**: the shared evidence model (`Finding`) the modules exchange, redaction, and the Markdown and JSON exporters | In progress | `packages/core` |
 
 ## Known limits (Compare)
 
