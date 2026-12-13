@@ -82,6 +82,7 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | The Markdown template | Decided 2026-12-13: as built in 11(a) (`exportMarkdown`) |
 | Images in a report | Decided 2026-12-13: every image attachment is drawn again as a PNG on export, which drops its metadata and turns an SVG into pixels; the redaction review says that text in screenshots isn't redacted |
 | How a report is exported | Decided 2026-12-13: the desktop app writes a folder (`report-YYYY-MM-DD-HHMM/`) holding `report.md` and each attachment; a browser downloads the same files as one `.zip` |
+| What Report keeps unredacted | Decided 2026-12-13: everything a rule finds is redacted by default, and the redaction review offers Keep or Redact for each match, kept everywhere in that report (`redactFinding`'s `allow`). An "Always keep" list, saved in the app, holds exact values or email domains (test accounts, a staging server's IP, a test phone number) that are never redacted and show in the review as kept. Tokens, keys, passwords, cookies and authorization values can be kept per report but never saved to the list. URLs are already kept whole: only a secret query value and a password in a URL go |
 | How Triage's cluster data fits `Finding` | Decide before step 12: a schema version 3 (version 2 is taken: it added `summary` at step 11(a)) with an optional source block (signature, representative error, affected tests), or carry it in `notes` and attachments |
 
 ## 5. Current state of the repo
@@ -347,7 +348,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
    - ✅ **11(a) Report's core (done).** In `packages/core`, test-first: `Finding` version 2 with `summary` and a migration from version 1; `redactTexts` (one numbering across a report's fields); `redactFinding`, the only way to a `RedactedFinding`; and the Markdown and JSON exporters, which take nothing else. This settles the second half of the "done when" in core: an exporter can't be reached with unredacted text, by type or at run time.
    - **11(b) The Report UI (next).** The screen, the redaction preview, environment auto-fill, writing the files, and the Playwright flow from Compare to an exported report. Settled with the owner on 2026-12-13 (section 4): the layout, the HAR fields, the template, images, export, and the preview. Three PRs, one at a time (owner's choice):
      - ✅ **11(b)1 The Report tab (done).** Compare and Report tabs in the header; the fields (title, summary, severity, environment, steps, expected, actual, notes, attachments); "Start report" in Compare, which carries the comparison across; environment auto-fill; the live preview; Copy Markdown.
-     - **11(b)2 Redactions and attachments (next).** The redaction review (keep or redact each match, with the count beside Export); adding logs and HARs, the HAR trimmed first; images re-encoded as PNG; the note that screenshots aren't redacted.
+     - **11(b)2 Redactions and attachments (next).** The redaction review (keep or redact each match, with the count beside Export), and the saved "Always keep" list (section 4); adding logs and HARs, the HAR trimmed first; images re-encoded as PNG; the note that screenshots aren't redacted.
      - **11(b)3 Export.** Writing the report and its files, and the Playwright flow from Compare to an exported report.
 
 **Phase 3: Triage**

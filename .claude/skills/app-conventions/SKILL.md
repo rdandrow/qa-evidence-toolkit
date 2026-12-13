@@ -120,7 +120,14 @@ only by eye: `scrollHeight <= clientHeight` on the preview (`ReportPage.previewS
 
 From section 4 of the suite handoff; read it there before building:
 - The redaction review sits beside the preview, with the match count beside Export in the
-  bottom bar; each match can be kept or redacted (`redactFinding`'s `allow`).
+  bottom bar; each match can be kept or redacted (`redactFinding`'s `allow`), and a kept
+  value is kept everywhere in that report.
+- An **"Always keep" list**, saved in the app (so it outlives a report: not in the report
+  store, and kept as plain data), holds exact values or email domains: test accounts, a
+  staging server's IP, a test phone number. They're never redacted, and show in the review
+  as kept. Credentials (`*-key`, `*-token`, `jwt`, `bearer-token`, `authorization`,
+  `cookie`, `url-password`, `url-token`) can be kept for one report but never saved to the
+  list. URLs are already kept whole: only a secret query value and a password in a URL go.
 - HAR files: keep each entry's method, URL, status, timings, content types and sizes; no
   headers but `Content-Type`, no cookies, no bodies; redaction runs on what's left.
 - Every image attachment is drawn again as a PNG on export (drops metadata, flattens SVG),
