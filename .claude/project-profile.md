@@ -13,7 +13,8 @@ npm-workspaces monorepo (`apps/*`, `packages/*`) for a suite of QA tools: Compar
 and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) is the Compare UI: Vite 8,
 React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `react-konva`,
 and Zustand. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
-(`Finding` and `validateFinding`) and the redaction engine (`redact`): source-only TypeScript with no build step, imported by
+(`Finding` and `validateFinding`), the redaction engine (`redact`), and the Markdown and JSON exporters
+(behind `redactFinding`): source-only TypeScript with no build step, imported by
 workspace name. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
 from `.nvmrc` (26). There's no backend and no auth. The Vite dev
 server is the whole app in a browser; Electron 45 wraps the built page as a macOS app
