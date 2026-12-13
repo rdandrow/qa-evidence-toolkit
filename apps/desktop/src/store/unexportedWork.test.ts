@@ -6,6 +6,7 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+import { useReportStore } from './report'
 import { currentWork, hasUnexportedWork, markExported, useExportedStore, watchUnexportedWork } from './unexportedWork'
 
 const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
@@ -20,6 +21,7 @@ describe('unexported work', () => {
     useAnnotationsStore.setState({ annotations: [note], selectedId: null })
     useTextEditorStore.setState({ editing: null, draft: '' })
     markExported(null)
+    useReportStore.setState({ draft: null, sent: null })
   })
 
   it('is none without an image, whatever else was set', () => {
@@ -104,6 +106,43 @@ describe('unexported work', () => {
   it('does not hold on to the images that were exported', () => {
     markExported(currentWork())
     expect(JSON.stringify(currentWork())).not.toContain(image.dataUrl)
+  })
+
+  describe('a report', () => {
+    beforeEach(() => {
+      markExported(currentWork())
+    })
+
+    it('is none while the report is as it was started', () => {
+      useReportStore.getState().startBlank('report-1', new Date())
+      expect(hasUnexportedWork()).toBe(false)
+    })
+
+    it('is there once something is written in it, until it is copied or exported', () => {
+      const report = useReportStore.getState()
+      report.startBlank('report-1', new Date())
+      report.update({ title: 'Save button moves' })
+      expect(hasUnexportedWork()).toBe(true)
+
+      useReportStore.getState().markSent(useReportStore.getState().draft)
+      expect(hasUnexportedWork()).toBe(false)
+    })
+
+    it('is there without an image in Compare', () => {
+      useImageSlotsStore.setState({ slots: { A: null, B: null } })
+      useReportStore.getState().startBlank('report-1', new Date())
+      useReportStore.getState().update({ summary: 'It jumps' })
+      expect(hasUnexportedWork()).toBe(true)
+    })
+
+    it('is told to a watcher', () => {
+      const told = vi.fn<(unexported: boolean) => void>()
+      useReportStore.getState().startBlank('report-1', new Date())
+      const stop = watchUnexportedWork(told)
+      useReportStore.getState().update({ title: 'Save button moves' })
+      stop()
+      expect(told.mock.calls).toEqual([[false], [true]])
+    })
   })
 
   describe('watching it', () => {

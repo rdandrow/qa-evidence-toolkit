@@ -1,6 +1,5 @@
 import Konva from 'konva'
 import { useCallback } from 'react'
-import { flushSync } from 'react-dom'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import type { NormalizationMode } from '../lib/layout'
@@ -11,15 +10,14 @@ import { EmptyState } from './EmptyState'
 import { Select } from './Select'
 import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
-import { desktopApp } from '../lib/desktopApp'
-import { openIntoSlots } from '../lib/openImages'
-import { SLOT_IDS } from '../lib/slots'
+import { openImagesFromMenu } from '../lib/openImages'
 import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
 import { useMenuCommands } from '../lib/useMenuCommands'
 import { copyComparison, markupLeftOut, saveComparison } from '../store/comparisonExport'
 import { useNoticeStore } from '../store/notice'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { ExportControls } from './ExportControls'
+import { StartReportButton } from './StartReportButton'
 
 function deleteSelected() {
   const { selectedId, remove } = useAnnotationsStore.getState()
@@ -54,26 +52,6 @@ function report<T>(output: Promise<T>, done: (result: T) => string | null, faile
       if (message !== null) show(`${message}${leftOut}`, 'info')
     },
     (error: unknown) => show(`${failed}: ${reason(error)}`, 'error'),
-  )
-}
-
-/** Asks for image files (desktop app) and puts them in the slots. */
-async function openImages() {
-  const opened = await desktopApp()?.openImages(SLOT_IDS.length)
-  if (!opened || opened.files.length === 0) return
-  const files = opened.files.map(({ name, type, bytes }) => new File([bytes], name, { type }))
-  const { show, clear } = useNoticeStore.getState()
-  clear()
-  const left = opened.leftOut + files.length - openIntoSlots(files, flushSync)
-  if (left > 0) {
-    const were = left === 1 ? 'was' : 'were'
-    show(`A comparison holds ${SLOT_IDS.length} images, so ${left} of the files ${were} left out.`, 'error')
-  }
-}
-
-function openFromMenu() {
-  openImages().catch((error: unknown) =>
-    useNoticeStore.getState().show(`Couldn't open the images: ${reason(error)}`, 'error'),
   )
 }
 
@@ -117,7 +95,7 @@ export function ComparisonView() {
   })
 
   useMenuCommands({
-    onOpen: openFromMenu,
+    onOpen: openImagesFromMenu,
     onExport: fromMenu(exportImage),
     onCopy: fromMenu(copyImage),
     onUndo: fromMenu(undo),
@@ -141,6 +119,7 @@ export function ComparisonView() {
             ))}
           </Select>
         </label>
+        <StartReportButton />
         <ExportControls onExport={exportImage} onCopy={copyImage} />
       </AnnotationToolbar>
       <div className="px-6 py-4">

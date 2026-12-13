@@ -5,6 +5,7 @@ import type { DesktopApp, MenuCommand } from '../lib/desktopApp'
 export function fakeDesktopApp() {
   const handlers = new Set<(command: MenuCommand) => void>()
   const app = {
+    systemVersion: '26.1.0',
     saveImage: vi.fn<DesktopApp['saveImage']>(() => Promise.resolve({ status: 'cancelled' })),
     openImages: vi.fn<DesktopApp['openImages']>(() => Promise.resolve({ files: [], leftOut: 0 })),
     setHasImage: vi.fn<DesktopApp['setHasImage']>(),

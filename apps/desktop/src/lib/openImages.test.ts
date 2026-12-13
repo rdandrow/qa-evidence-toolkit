@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openIntoSlots } from './openImages'
+import { openImagesFromMenu, openIntoSlots } from './openImages'
+import { fakeDesktopApp } from '../test/fakeDesktopApp'
+import { useAppViewStore } from '../store/appView'
 import { takeDrops } from './slotDrop'
 import { SLOT_IDS, type SlotId } from './slots'
 import { useActiveSlotStore } from '../store/activeSlot'
@@ -74,5 +76,22 @@ describe('openIntoSlots', () => {
 
     expect(mounted).toHaveBeenCalledTimes(1)
     expect(taken).toEqual([['C', '1.png']])
+  })
+})
+
+describe('openImagesFromMenu', () => {
+  it('shows Compare before asking for the images, so its slots are there to take them', async () => {
+    const app = fakeDesktopApp()
+    let viewWhenAsked: string | undefined
+    app.openImages.mockImplementation(() => {
+      viewWhenAsked = useAppViewStore.getState().view
+      return Promise.resolve({ files: [], leftOut: 0 })
+    })
+    useAppViewStore.setState({ view: 'report' })
+
+    openImagesFromMenu()
+    await vi.waitFor(() => expect(app.openImages).toHaveBeenCalledWith(SLOT_IDS.length))
+
+    expect(viewWhenAsked).toBe('compare')
   })
 })

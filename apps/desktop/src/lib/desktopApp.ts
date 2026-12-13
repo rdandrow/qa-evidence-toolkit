@@ -27,6 +27,8 @@ export interface OpenedFiles {
 }
 
 export interface DesktopApp {
+  /** The OS version, such as `26.1.0` on macOS: for a report's environment. */
+  systemVersion: string
   /** Asks where to save a PNG, starting from `name`, and writes it there. */
   saveImage: (name: string, png: Uint8Array<ArrayBuffer>) => Promise<SaveResult>
   /** Asks for image files and reads `most` of them at most. None when the dialog is cancelled. */

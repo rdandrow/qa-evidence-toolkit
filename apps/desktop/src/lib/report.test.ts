@@ -1,0 +1,121 @@
+import { FINDING_SCHEMA_VERSION, validateFinding, type Finding } from '@qa-evidence-toolkit/core'
+import { describe, expect, it } from 'vitest'
+import { blankReport, fillEnvironment, previewSegments, reportPreview, withComparison } from './report'
+
+const now = new Date('2026-12-13T10:42:00.000Z')
+
+const screenshot = (name: string) =>
+  ({ kind: 'screenshot', name, dataUrl: 'data:image/png;base64,QUJD', width: 10, height: 20 }) as const
+
+function stub(overrides: Partial<Finding> = {}): Finding {
+  return {
+    ...blankReport('stub-1', now),
+    title: 'Expected vs Actual',
+    attachments: [
+      screenshot('expected.png'),
+      screenshot('actual.png'),
+      { kind: 'annotated-image', name: 'comparison.png', dataUrl: 'data:image/png;base64,REVG', width: 20, height: 20 },
+    ],
+    ...overrides,
+  }
+}
+
+describe('blankReport', () => {
+  it('is a valid finding with nothing written in it yet', () => {
+    const report = blankReport('report-1', now)
+
+    expect(report).toEqual({
+      schemaVersion: FINDING_SCHEMA_VERSION,
+      id: 'report-1',
+      title: '',
+      summary: '',
+      createdAt: '2026-12-13T10:42:00.000Z',
+      updatedAt: '2026-12-13T10:42:00.000Z',
+      environment: {},
+      steps: [],
+      expected: '',
+      actual: '',
+      notes: '',
+      attachments: [],
+      redactions: [],
+    })
+  })
+})
+
+describe('withComparison', () => {
+  it('replaces the images that came from Compare and keeps everything written', () => {
+    const draft: Finding = {
+      ...stub(),
+      title: 'Save button moves',
+      summary: 'It jumps right',
+      steps: ['Open settings'],
+      attachments: [
+        screenshot('old.png'),
+        { kind: 'log', name: 'console.log', text: 'boom' },
+        { kind: 'annotated-image', name: 'old-comparison.png', dataUrl: 'data:image/png;base64,T0xE', width: 5, height: 5 },
+      ],
+    }
+
+    const next = withComparison(draft, stub())
+
+    expect(next.title).toBe('Save button moves')
+    expect(next.summary).toBe('It jumps right')
+    expect(next.steps).toEqual(['Open settings'])
+    expect(next.id).toBe(draft.id)
+    expect(next.attachments.map((a) => a.name)).toEqual(['expected.png', 'actual.png', 'comparison.png', 'console.log'])
+  })
+
+  it("takes the comparison's title while the report has none", () => {
+    expect(withComparison({ ...stub(), title: '  ' }, stub({ title: 'Figma vs iOS' })).title).toBe('Figma vs iOS')
+  })
+})
+
+describe('fillEnvironment', () => {
+  it('fills only the fields that are empty', () => {
+    expect(fillEnvironment({ os: 'macOS 15', browser: ' ' }, { os: 'macOS 26.1', browser: 'Chrome 145' })).toEqual({
+      os: 'macOS 15',
+      browser: 'Chrome 145',
+    })
+  })
+
+  it('returns the same object when nothing is filled', () => {
+    const environment = { os: 'macOS 15' }
+
+    expect(fillEnvironment(environment, { os: 'macOS 26.1' })).toBe(environment)
+    expect(fillEnvironment(environment, {})).toBe(environment)
+  })
+})
+
+describe('reportPreview', () => {
+  it('is the redacted Markdown, with the number of matches', () => {
+    const preview = reportPreview({ ...stub(), title: 'Login fails for qa@example.com', actual: 'Mail qa@example.com' })
+
+    expect(preview.markdown).toMatch(/^# Login fails for \[REDACTED:email-1\]\n/)
+    expect(preview.markdown).toContain('Mail [REDACTED:email-1]')
+    expect(preview.markdown).not.toContain('qa@example.com')
+    expect(preview.matches).toBe(2)
+  })
+
+  it('names a report with no title, which the model requires, as untitled', () => {
+    const preview = reportPreview(blankReport('report-1', now))
+
+    expect(preview.markdown).toMatch(/^# Untitled report\n/)
+    expect(validateFinding(blankReport('report-1', now)).ok).toBe(false)
+  })
+})
+
+describe('previewSegments', () => {
+  it('marks each placeholder so the preview can highlight it', () => {
+    expect(previewSegments('Mail [REDACTED:email-1] or [REDACTED:ip-2].')).toEqual([
+      { text: 'Mail ', redacted: false },
+      { text: '[REDACTED:email-1]', redacted: true },
+      { text: ' or ', redacted: false },
+      { text: '[REDACTED:ip-2]', redacted: true },
+      { text: '.', redacted: false },
+    ])
+  })
+
+  it('is one plain segment when nothing was redacted', () => {
+    expect(previewSegments('# Title\n')).toEqual([{ text: '# Title\n', redacted: false }])
+  })
+})

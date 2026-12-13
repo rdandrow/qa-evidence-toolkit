@@ -39,7 +39,7 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 
 ## Repo layout
 
-- `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare now, Report later);
+- `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare and Report, as tabs);
   and the Electron shell that makes it a macOS app (see **Desktop shell**). Its `vite.config.ts` is also its Vitest project config.
 - `packages/core/` — `@qa-evidence-toolkit/core`: the shared evidence model (`Finding`,
   `validateFinding`), the redaction engine (`redact`), and the exporters, which take only a

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, test as base } from '@playwright/test'
 import { ComparePage } from '../e2e/pages/ComparePage'
+import { ReportPage } from '../e2e/pages/ReportPage'
 import { DesktopShell } from './DesktopShell'
 
 interface Fixtures {
@@ -10,6 +11,8 @@ interface Fixtures {
   shell: DesktopShell
   /** The page in its window, driven as in the browser specs. */
   compare: ComparePage
+  /** The Report tab, in the same window. */
+  report: ReportPage
 }
 
 const APP_FOLDER = path.resolve(import.meta.dirname, '..')
@@ -54,6 +57,11 @@ export const test = base.extend<Fixtures>({
     const compare = new ComparePage(shell.window)
     await compare.main.waitFor()
     await provide(compare)
+  },
+  report: async ({ shell, compare }, provide) => {
+    // `compare` waits for the page.
+    void compare
+    await provide(new ReportPage(shell.window))
   },
 })
 

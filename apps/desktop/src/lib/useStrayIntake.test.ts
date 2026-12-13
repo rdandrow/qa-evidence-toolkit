@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEvent, fireEvent, renderHook } from '@testing-library/react'
 import { STILL_LOADING, useActiveSlotStore } from '../store/activeSlot'
+import { useAppViewStore } from '../store/appView'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useLayoutModeStore } from '../store/layoutMode'
 import { useNoticeStore } from '../store/notice'
-import { NO_IMAGE_TO_PASTE, NO_SLOT_FOR_DROP, NO_SLOT_FOR_PASTE, useStrayIntake } from './useStrayIntake'
+import { NO_IMAGE_TO_PASTE, NO_SLOT_FOR_DROP, NO_SLOT_FOR_PASTE, SCREENSHOTS_GO_IN_COMPARE, useStrayIntake } from './useStrayIntake'
 
 const image = { name: 'shot.png', dataUrl: 'data:image/png;base64,abc', width: 100, height: 50 }
 const file = new File(['bytes'], 'pasted.png', { type: 'image/png' })
@@ -38,6 +39,38 @@ describe('useStrayIntake', () => {
     useImageSlotsStore.setState({ slots: { A: image, B: image } })
     useActiveSlotStore.setState({ active: null, loading: [] })
     useNoticeStore.setState({ notice: null })
+    useAppViewStore.setState({ view: 'compare' })
+  })
+
+  describe('while Report shows', () => {
+    beforeEach(() => {
+      useImageSlotsStore.setState({ slots: { A: null, B: null } })
+      useAppViewStore.setState({ view: 'report' })
+    })
+
+    it('says that a pasted screenshot goes in Compare, even with a slot free', () => {
+      renderHook(() => useStrayIntake())
+
+      paste([imageItem])
+
+      expect(notice()).toMatchObject({ message: SCREENSHOTS_GO_IN_COMPARE, tone: 'error' })
+    })
+
+    it('says the same of a dropped file, and keeps it from replacing the page', () => {
+      renderHook(() => useStrayIntake())
+
+      expect(drag('drop', ['Files']).defaultPrevented).toBe(true)
+
+      expect(notice()).toMatchObject({ message: SCREENSHOTS_GO_IN_COMPARE, tone: 'error' })
+    })
+
+    it('leaves text pasted in a field to the field', () => {
+      renderHook(() => useStrayIntake())
+
+      paste([textItem], textField())
+
+      expect(notice()).toBeNull()
+    })
   })
 
   describe('a drop no slot takes', () => {

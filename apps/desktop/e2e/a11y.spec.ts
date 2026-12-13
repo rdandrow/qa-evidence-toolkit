@@ -21,6 +21,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await scanA11y()).toEqual([])
     })
 
+    test('the Report tab, before and with a report, has no detectable problems', async ({ compare, report, scanA11y }) => {
+      await compare.loadPair(pair)
+      await report.reportTab.click()
+      await expect(report.goToCompareButton).toBeVisible()
+      expect(await scanA11y()).toEqual([])
+
+      await report.goToCompareButton.click()
+      await report.startReportButton.click()
+      await report.write('Actual', 'Mail qa@example.com')
+      await report.addStep(1, 'Open settings')
+      await expect(report.redactions).toHaveCount(1)
+
+      expect(await scanA11y()).toEqual([])
+    })
+
     test('the shortcuts panel and a problem in the header have no detectable problems', async ({ compare, scanA11y }) => {
       await compare.loadPair(pair)
       await compare.dropOnPage(pair.actual)
