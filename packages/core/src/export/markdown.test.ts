@@ -167,7 +167,9 @@ describe('exportMarkdown: text that Markdown would read differently', () => {
     ['Crash on #', '# Crash on \\#'],
     ['#', '# \\#'],
     ['Fails ##  ', '# Fails \\##'],
+    ['Fails\t#', '# Fails\t\\#'],
     ['C# compiler', '# C# compiler'],
+    ['Ends in C#', '# Ends in C#'],
     ['Issue #42 is back', '# Issue #42 is back'],
   ])('keeps a closing # in the title %j', (title, heading) => {
     expect(exportMarkdown(redacted({ title })).markdown.split('\n')[0]).toBe(heading)
@@ -332,5 +334,26 @@ describe('exportJson', () => {
     expect(json).toContain('\n  "title": "Checkout button is misaligned",\n')
     expect(validateFinding(JSON.parse(json))).toEqual({ ok: true, finding: out })
     expect(json).toContain('mail [REDACTED:email-1]')
+  })
+})
+
+describe('exportMarkdown: long hostile input stays fast', () => {
+  const n = 100_000
+  const hostile: Record<string, Partial<Finding>> = {
+    'spaces in the title': { title: `${' '.repeat(n)}x` },
+    'spaces around line breaks in the title': { title: `a${' \n'.repeat(n / 2)} x` },
+    'hashes in the title': { title: `${'#'.repeat(n)}x` },
+    'spaces after hashes in the title': { title: `x ${'# '.repeat(n / 2)}x` },
+    'spaces in an environment value': { environment: { os: `${' '.repeat(n)}x` } },
+    'spaces in an attachment name': { attachments: [{ kind: 'log', name: `a${' '.repeat(n)}x`, text: '' }] },
+    'dots and hyphens in an attachment name': { attachments: [{ kind: 'log', name: `a${'.-'.repeat(n / 2)}x`, text: '' }] },
+    'markers in a step': { steps: ['1. '.repeat(n / 3)] },
+  }
+
+  it.each(Object.entries(hostile))('%s', (_name, overrides) => {
+    const out = redacted(overrides)
+    const started = Date.now()
+    exportMarkdown(out)
+    expect(Date.now() - started).toBeLessThan(1000)
   })
 })

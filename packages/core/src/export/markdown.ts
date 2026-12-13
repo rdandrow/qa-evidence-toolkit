@@ -52,8 +52,7 @@ export function exportMarkdown(finding: RedactedFinding): MarkdownExport {
     return `- ${link(name, encodeTarget(encodeURIComponent(name)))}: ${describe(attachment)}`
   })
 
-  // A closing run of `#` would be read as the heading's optional closing sequence and dropped.
-  const sections: string[] = [`# ${oneLine(finding.title).replace(/(^|\s)(#+)$/, '$1\\$2')}`]
+  const sections: string[] = [`# ${escapeClosingHashes(oneLine(finding.title))}`]
   if (finding.severity) {
     sections.push(`**Severity:** ${finding.severity[0].toUpperCase()}${finding.severity.slice(1)}`)
   }
@@ -83,9 +82,33 @@ function section(heading: string, body: string): string {
   return `## ${heading}\n\n${body}`
 }
 
+// Text from a finding is untrusted and can be long: the helpers below avoid regular expressions
+// that backtrack (a `\s*` or `[-. ]+$` that can start at every position is quadratic).
+
 /** Text that must stay on one line (a heading, a list item): line breaks become spaces. */
 function oneLine(text: string): string {
-  return text.replace(/\s*[\r\n]+\s*/g, ' ').trim()
+  return text
+    .split(/[\r\n]/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .join(' ')
+}
+
+/** A closing run of `#` would be read as a heading's closing sequence and dropped: escape it. */
+function escapeClosingHashes(heading: string): string {
+  let start = heading.length
+  while (start > 0 && heading[start - 1] === '#') start--
+  if (start === heading.length || (start > 0 && !/\s/.test(heading[start - 1]))) return heading
+  return `${heading.slice(0, start)}\\${heading.slice(start)}`
+}
+
+/** `text` without any of `chars` at its start or end. */
+function trimChars(text: string, chars: string): string {
+  let start = 0
+  let end = text.length
+  while (start < end && chars.includes(text[start])) start++
+  while (end > start && chars.includes(text[end - 1])) end--
+  return text.slice(start, end)
 }
 
 /** Free text, kept as the person wrote it (it may be Markdown), with `\n` line ends. */
@@ -151,9 +174,7 @@ const MAX_STEM_BYTES = 200
  * outside the folder or hide itself; with the extension its kind needs.
  */
 function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): string {
-  const cleaned = attachment.name
-    .replace(/[^\p{L}\p{N} ._()-]+/gu, '-')
-    .replace(/^[-. ]+|[-. ]+$/g, '')
+  const cleaned = trimChars(attachment.name.replace(/[^\p{L}\p{N} ._()-]+/gu, '-'), '-. ')
   const name = cleaned || attachment.kind
   const extension = /\.([\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*)$/u.exec(name)?.[1]?.toLowerCase()
 
@@ -178,7 +199,7 @@ function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): stri
         ? [name.slice(0, -extension.length - 1), name.slice(-extension.length)]
         : [name, '']
   // By whole characters (not UTF-16 units, which can split one), then trimmed again.
-  const short = truncate(stem).replace(/[-. ]+$/, '') || attachment.kind
+  const short = trimChars(truncate(stem), '-. ') || attachment.kind
   return `${short}${ext ? `.${ext}` : ''}`
 }
 
