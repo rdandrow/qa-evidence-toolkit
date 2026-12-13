@@ -53,9 +53,23 @@ interface Candidate {
 }
 
 export function redact(text: string, options: RedactOptions = {}): RedactionResult {
+  return redactTexts([text], options)[0]
+}
+
+/**
+ * Redacts several texts (the fields of a report) as one: each is read on its own, so a match
+ * never spans two, but they share one numbering, so a value reads the same in all of them and a
+ * number a placeholder holds in any of them isn't given again. Numbers are given in order:
+ * the first text first, and by position within it.
+ */
+export function redactTexts(texts: readonly string[], options: RedactOptions = {}): RedactionResult[] {
   const rules = [...BUILT_IN_RULES, ...denyRules(options.deny ?? [])]
   const allowed = allowTest(options.allow ?? [])
+  const numbers = new Numbering(texts)
+  return texts.map((text) => replace(text, find(text, rules, allowed), numbers))
+}
 
+function find(text: string, rules: readonly RedactionRule[], allowed: (value: string) => boolean): Candidate[] {
   const placeholders = [...text.matchAll(PLACEHOLDER)].map((m): Range => [m.index, m.index + m[0].length])
 
   // Redacting can change what a rule sees: a header value ends at a quote, and when that quote
@@ -70,8 +84,10 @@ export function redact(text: string, options: RedactOptions = {}): RedactionResu
     if (more.length === 0) break
     found = [...found, ...more].sort((a, b) => a.start - b.start)
   }
+  return found
+}
 
-  const numbers = new Numbering(text)
+function replace(text: string, found: readonly Candidate[], numbers: Numbering): RedactionResult {
   const matches = found.map(({ ruleId, start, end }): RedactionMatch => {
     const value = text.slice(start, end)
     return { ruleId, start, end, value, placeholder: numbers.placeholder(ruleId, value) }
@@ -218,13 +234,15 @@ function merge(candidates: Candidate[]): Candidate[] {
   return merged
 }
 
-/** Numbers each rule's values from 1 in order, skipping numbers already in the text. */
+/** Numbers each rule's values from 1 in order, skipping numbers already in the texts. */
 class Numbering {
   private readonly taken = new Map<string, Set<number>>()
   private readonly given = new Map<string, Map<string, number>>()
 
-  constructor(text: string) {
-    for (const [, label, n] of text.matchAll(PLACEHOLDER)) this.takenFor(label).add(Number(n))
+  constructor(texts: readonly string[]) {
+    for (const text of texts) {
+      for (const [, label, n] of text.matchAll(PLACEHOLDER)) this.takenFor(label).add(Number(n))
+    }
   }
 
   placeholder(ruleId: string, value: string): string {

@@ -8,6 +8,7 @@ function validFinding(overrides: Record<string, unknown> = {}): Record<string, u
     schemaVersion: FINDING_SCHEMA_VERSION,
     id: 'f-1',
     title: 'Checkout button is misaligned',
+    summary: 'The Checkout button sits below the order total on narrow windows.',
     createdAt: '2026-11-29T10:00:00.000Z',
     updatedAt: '2026-11-29T10:05:00Z',
     environment: { os: 'macOS 26', browser: 'Chrome 140', build: '1.3.0' },
@@ -58,21 +59,63 @@ describe('validateFinding', () => {
   })
 
   describe('schema version', () => {
+    it('is version 2', () => {
+      expect(FINDING_SCHEMA_VERSION).toBe(2)
+    })
+
     it('rejects a missing schemaVersion', () => {
       expect(errorPaths(validFinding({ schemaVersion: undefined }))).toEqual(['schemaVersion'])
     })
 
-    it('rejects a newer schemaVersion with a message naming both versions', () => {
-      const result = validateFinding(validFinding({ schemaVersion: FINDING_SCHEMA_VERSION + 1 }))
+    it.each([FINDING_SCHEMA_VERSION + 1, 0, 1.5])('rejects version %s with a message naming what this build reads', (version) => {
+      const result = validateFinding(validFinding({ schemaVersion: version }))
 
       expect(result.ok).toBe(false)
       if (result.ok) return
       expect(result.errors).toEqual([
         {
           path: 'schemaVersion',
-          message: `unsupported schema version ${FINDING_SCHEMA_VERSION + 1} (this build reads ${FINDING_SCHEMA_VERSION})`,
+          message: `unsupported schema version ${version} (this build reads 1 to ${FINDING_SCHEMA_VERSION})`,
         },
       ])
+    })
+  })
+
+  describe('migration from version 1', () => {
+    function versionOne(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+      const { summary: _summary, ...rest } = validFinding()
+      return { ...rest, schemaVersion: 1, ...overrides }
+    }
+
+    it('reads a version 1 finding as version 2 with an empty summary', () => {
+      const result = validateFinding(versionOne())
+
+      expect(result).toEqual({ ok: true, finding: { ...validFinding(), schemaVersion: 2, summary: '' } })
+    })
+
+    it('reads a version 1 finding saved as JSON', () => {
+      const result = validateFinding(JSON.parse(JSON.stringify(versionOne({ severity: 'minor' }))))
+
+      expect(result).toEqual({ ok: true, finding: { ...validFinding({ severity: 'minor' }), summary: '' } })
+    })
+
+    it('drops a summary key on a version 1 finding, which version 1 never had', () => {
+      const result = validateFinding(versionOne({ summary: 'from somewhere else' }))
+
+      expect(result.ok && result.finding.summary).toBe('')
+    })
+
+    it('leaves the version 1 input untouched', () => {
+      const input = versionOne()
+      const before: unknown = JSON.parse(JSON.stringify(input))
+
+      validateFinding(input)
+
+      expect(input).toEqual(before)
+    })
+
+    it('reports a version 1 finding\'s problems at their own paths', () => {
+      expect(errorPaths(versionOne({ title: '', steps: [1] }))).toEqual(['title', 'steps[0]'])
     })
   })
 
@@ -83,7 +126,7 @@ describe('validateFinding', () => {
       expect(errorPaths(validFinding({ [field]: '   ' }))).toEqual([field])
     })
 
-    it.each(['expected', 'actual', 'notes'])('requires %s to be a string (empty is allowed)', (field) => {
+    it.each(['summary', 'expected', 'actual', 'notes'])('requires %s to be a string (empty is allowed)', (field) => {
       expect(errorPaths(validFinding({ [field]: undefined }))).toEqual([field])
       expect(errorPaths(validFinding({ [field]: ['not', 'a', 'string'] }))).toEqual([field])
     })
@@ -181,6 +224,27 @@ describe('validateFinding', () => {
       }
     })
 
+    it('accepts a trace link that redaction changed, so an exported finding reads back', () => {
+      const link = { kind: 'trace-link', name: 'trace' }
+
+      for (const url of [
+        'http://[REDACTED:ipv4-1]:8080/trace',
+        'https://ci.[REDACTED:custom-1].test/t',
+        'http://host.test:[REDACTED:custom-1]/trace',
+        '[REDACTED:custom-1]/trace',
+        '[REDACTED:custom-1]://ci.example.test/trace',
+        // `deny` can cut into the scheme or the slashes: what's left is still no other scheme.
+        'https:[REDACTED:custom-1]/trace',
+        'h[REDACTED:custom-1]s://ci.example.test/trace',
+        'https[REDACTED:custom-1]//ci.example.test/trace',
+      ]) {
+        expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual([])
+      }
+      for (const url of ['https://[nope]/t', 'javascript:[REDACTED:ipv4-1]', 'https://a b/[REDACTED:custom-1]', 'data:x[REDACTED:custom-1]', '\u0001javascript:[REDACTED:custom-1]', 'x']) {
+        expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual(['attachments[0].url'])
+      }
+    })
+
     it('requires every attachment to have a non-blank name', () => {
       expect(errorPaths(validFinding({ attachments: [{ kind: 'log', name: '', text: 'x' }] }))).toEqual([
         'attachments[0].name',
@@ -196,6 +260,15 @@ describe('validateFinding', () => {
   })
 
   describe('redactions', () => {
+    it('requires a ruleId in the rule id format, so it is safe to print in a report', () => {
+      for (const ruleId of ['email', 'url-token', 'custom']) {
+        expect(errorPaths(validFinding({ redactions: [{ ruleId, count: 1 }] })), ruleId).toEqual([])
+      }
+      for (const ruleId of ['alice@example.test\n## Injected', 'Email', 'a--b', '-a', 'a'.repeat(65)]) {
+        expect(errorPaths(validFinding({ redactions: [{ ruleId, count: 1 }] })), ruleId).toEqual(['redactions[0].ruleId'])
+      }
+    })
+
     it('requires entries with a ruleId and a positive integer count', () => {
       expect(errorPaths(validFinding({ redactions: undefined }))).toEqual(['redactions'])
       expect(errorPaths(validFinding({ redactions: [{ ruleId: '', count: 0 }, 'email'] }))).toEqual([

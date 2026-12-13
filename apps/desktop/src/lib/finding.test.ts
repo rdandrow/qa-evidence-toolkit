@@ -30,6 +30,7 @@ describe('toScreenshotAttachment', () => {
       schemaVersion: FINDING_SCHEMA_VERSION,
       id: 'f-1',
       title: 'Header overlaps the hero image',
+      summary: '',
       createdAt: '2026-11-29T10:00:00Z',
       updatedAt: '2026-11-29T10:00:00Z',
       environment: {},
@@ -61,11 +62,12 @@ describe('buildFindingStub', () => {
       annotated,
     })
 
-  it('builds a whole version-1 finding from the comparison, with blanks for Report to fill', () => {
+  it('builds a whole finding of the current version from the comparison, with blanks for Report to fill', () => {
     expect(stub()).toEqual({
       schemaVersion: FINDING_SCHEMA_VERSION,
       id: 'finding-1',
       title: 'Expected vs Build 1.3',
+      summary: '',
       createdAt: '2026-12-08T14:30:05.123Z',
       updatedAt: '2026-12-08T14:30:05.123Z',
       environment: {},

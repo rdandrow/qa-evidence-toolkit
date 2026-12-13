@@ -5,8 +5,8 @@ Report, and Triage all read and write a `Finding`.
 
 ## What's here
 
-- **`Finding`**: a versioned (`schemaVersion: 1`), plain, JSON-serializable bug-evidence
-  record: id, title, ISO 8601 timestamps, environment (`os`, `browser`, `appVersion`, `build`,
+- **`Finding`**: a versioned (`schemaVersion: 2`), plain, JSON-serializable bug-evidence
+  record: id, title, summary (may be empty), ISO 8601 timestamps, environment (`os`, `browser`, `appVersion`, `build`,
   `url`), steps, expected, actual, optional severity, notes, attachments (`screenshot`,
   `annotated-image`, `log`, `har`, `trace-link`), and the redactions applied.
 - **`validateFinding(input: unknown)`**: checks untrusted input, such as a saved file or
@@ -14,7 +14,10 @@ Report, and Triage all read and write a `Finding`.
   every problem listed and each one given a path such as `attachments[0].url`. On success the
   finding is a fresh copy with only the known fields: unknown keys are dropped, and changing
   it never changes the input. Only plain JSON objects pass (not a `Map`, `Date`, or class
-  instance), and timestamps must be real calendar date-times (no Feb 31, no `24:00`).
+  instance), timestamps must be real calendar date-times (no Feb 31, no `24:00`), and a
+  redaction's `ruleId` must look like a rule id (`email`, `url-token`), as it's printed in reports. A
+  version 1 finding (from before `summary`) is upgraded first, so saved files keep opening;
+  a later version is refused.
 
 - **`redact(text, options?)`**: the redaction engine (suite handoff, section 8). It returns
   `{ text, matches }`: the text with each secret replaced by a placeholder such as
@@ -22,7 +25,8 @@ Report, and Triage all read and write a `Finding`.
   rule, its position in the original text, the value, and the placeholder, so a preview can show
   each one. `allow` lists values to leave alone (a string must equal the value, a pattern is
   tested against it); `deny` adds text to redact, labelled `custom`. `summarizeRedactions`
-  turns the matches into a `Finding`'s `redactions`.
+  turns the matches into a `Finding`'s `redactions`. `redactTexts(texts, options?)` does the
+  same for several texts with one numbering, so a value reads the same in all of them.
 - **`BUILT_IN_RULES`**: what `redact` looks for, in priority order (`src/redaction/rules.ts`):
   AWS, GitHub, Stripe, Slack, Google, OpenAI and Anthropic keys by their prefixes, JWTs, bearer
   tokens, Authorization and Cookie headers, tokens in URL query strings, passwords in URLs
@@ -49,8 +53,29 @@ matching line by line:
 - `allow` is checked against each match on its own: an allowed value inside a larger match (an
   allowed email inside a `Cookie` header) is still redacted with it.
 
-Exporters and the AI provider interface will land here when the phase plan reaches them, and
-only once a second consumer needs them.
+- **`redactFinding(finding, options?)`**: the only way into an exporter. It checks the finding
+  (as `validateFinding` does), redacts every text field (id, title, summary, environment, steps,
+  expected, actual, notes, and each attachment's name, text and link) with one numbering, and
+  adds the counts to its `redactions`. It returns `{ finding, matches }`: a `RedactedFinding`,
+  frozen and holding only the model's fields, and every match with the `field` it was in
+  (`steps[1]`, `attachments[0].text`), for a preview. Timestamps, severity and image data are
+  left alone, except for the text before an image data URL's payload: its parameters are dropped
+  (`;name=…`, not counted as matches), and its type is read by the rules and written as
+  `x-redacted` when one matches (listed as a match in `attachments[0].dataUrl`), since
+  `data:image/<an access key>` is a valid data URL. **Images aren't redacted:** text drawn in a screenshot, the text inside an SVG (or any payload that isn't base64, which is plain text), and
+  metadata such as EXIF go out as they came in. A trace link is redacted like any text, and
+  `validateFinding` accepts the result (`http://[REDACTED:ipv4-1]:8080/trace`) as long as it
+  holds no whitespace and starts with `http:`, `https:` or no scheme at all (a `deny` can cut
+  into the scheme: `h[REDACTED:custom-1]s://…`), so an exported finding reads back and is
+  never a `javascript:` link. `isRedactedFinding` is true only for a finding it returned, not a copy.
+- **`exportMarkdown(finding)`** and **`exportJson(finding)`**: take only a `RedactedFinding`,
+  by type and at run time. The Markdown is a report for Jira and GitHub; each image and text
+  attachment comes back as a separate file (`files`), safely named (no path, no hidden file,
+  the right extension: a log keeps `.log`, `.txt` or `.json` and gets `.log` added otherwise,
+  at most 100 characters and 200 bytes before it, in Unicode's composed form, unique ignoring case) and linked by that name, since Jira doesn't take
+  embedded data URLs. The JSON is the whole finding, which `validateFinding` reads back.
+
+The AI provider interface will land here when the phase plan reaches it.
 
 ## Conventions
 

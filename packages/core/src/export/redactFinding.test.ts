@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest'
+import { FINDING_SCHEMA_VERSION, isRedactedFinding, redactFinding, validateFinding, type Finding } from '../index.ts'
+
+const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo='
+
+function finding(overrides: Partial<Finding> = {}): Finding {
+  return {
+    schemaVersion: FINDING_SCHEMA_VERSION,
+    id: 'f-1',
+    title: 'Login fails for alice@example.test',
+    summary: 'Seen by alice@example.test and bob@example.test',
+    createdAt: '2026-12-12T10:00:00.000Z',
+    updatedAt: '2026-12-12T10:05:00.000Z',
+    environment: { os: 'macOS 26', url: 'https://app.example.test/login?token=abc123def456' },
+    steps: ['Sign in as bob@example.test', 'Open 203.0.113.7'],
+    expected: 'Dashboard',
+    actual: 'Error for alice@example.test',
+    severity: 'major',
+    notes: 'none',
+    attachments: [
+      { kind: 'screenshot', name: 'alice@example.test screenshot.png', dataUrl: PNG_DATA_URL, width: 10, height: 20 },
+      { kind: 'log', name: 'console.log', text: 'GET /api from 203.0.113.7' },
+      { kind: 'trace-link', name: 'trace', url: 'https://ci.example.test/trace?token=abc123def456' },
+    ],
+    redactions: [],
+    ...overrides,
+  }
+}
+
+describe('redactFinding', () => {
+  it('redacts every field a person or a file can put text in, numbering across all of them', () => {
+    const { finding: out } = redactFinding(finding())
+
+    expect(out).toEqual({
+      ...finding(),
+      title: 'Login fails for [REDACTED:email-1]',
+      summary: 'Seen by [REDACTED:email-1] and [REDACTED:email-2]',
+      environment: { os: 'macOS 26', url: 'https://app.example.test/login?token=[REDACTED:url-token-1]' },
+      steps: ['Sign in as [REDACTED:email-2]', 'Open [REDACTED:ipv4-1]'],
+      actual: 'Error for [REDACTED:email-1]',
+      attachments: [
+        { kind: 'screenshot', name: '[REDACTED:email-1] screenshot.png', dataUrl: PNG_DATA_URL, width: 10, height: 20 },
+        { kind: 'log', name: 'console.log', text: 'GET /api from [REDACTED:ipv4-1]' },
+        { kind: 'trace-link', name: 'trace', url: 'https://ci.example.test/trace?token=[REDACTED:url-token-1]' },
+      ],
+      redactions: [
+        { ruleId: 'email', count: 6 },
+        { ruleId: 'url-token', count: 2 },
+        { ruleId: 'ipv4', count: 2 },
+      ],
+    })
+  })
+
+  it('lists every match with the field it was in', () => {
+    const { matches } = redactFinding(finding())
+
+    expect(matches.map((m) => [m.field, m.value, m.placeholder])).toEqual([
+      ['title', 'alice@example.test', '[REDACTED:email-1]'],
+      ['summary', 'alice@example.test', '[REDACTED:email-1]'],
+      ['summary', 'bob@example.test', '[REDACTED:email-2]'],
+      ['environment.url', 'abc123def456', '[REDACTED:url-token-1]'],
+      ['steps[0]', 'bob@example.test', '[REDACTED:email-2]'],
+      ['steps[1]', '203.0.113.7', '[REDACTED:ipv4-1]'],
+      ['actual', 'alice@example.test', '[REDACTED:email-1]'],
+      ['attachments[0].name', 'alice@example.test', '[REDACTED:email-1]'],
+      ['attachments[1].text', '203.0.113.7', '[REDACTED:ipv4-1]'],
+      ['attachments[2].url', 'abc123def456', '[REDACTED:url-token-1]'],
+    ])
+    expect(matches[3]).toMatchObject({ start: 37, end: 49 })
+  })
+
+  it('redacts the id too, and leaves the timestamps, severity and image data alone', () => {
+    const { finding: out } = redactFinding(finding({ id: 'alice@example.test' }))
+
+    expect(out.id).toBe('[REDACTED:email-1]')
+    expect(out.createdAt).toBe('2026-12-12T10:00:00.000Z')
+    expect(out.severity).toBe('major')
+    expect(out.attachments[0]).toMatchObject({ dataUrl: PNG_DATA_URL, width: 10, height: 20 })
+  })
+
+  it('passes allow and deny through to the engine', () => {
+    const { finding: out } = redactFinding(finding({ notes: 'ticket SEC-1' }), {
+      allow: ['bob@example.test'],
+      deny: ['SEC-1'],
+    })
+
+    expect(out.summary).toBe('Seen by [REDACTED:email-1] and bob@example.test')
+    expect(out.notes).toBe('ticket [REDACTED:custom-1]')
+  })
+
+  it('adds its counts to the redactions the finding already records', () => {
+    const { finding: out } = redactFinding(
+      finding({ redactions: [{ ruleId: 'bearer', count: 1 }, { ruleId: 'email', count: 2 }] }),
+    )
+
+    expect(out.redactions).toEqual([
+      { ruleId: 'bearer', count: 1 },
+      { ruleId: 'email', count: 8 },
+      { ruleId: 'url-token', count: 2 },
+      { ruleId: 'ipv4', count: 2 },
+    ])
+  })
+
+  it('gives the same finding back, with no matches, when run on its own output', () => {
+    const once = redactFinding(finding())
+    const twice = redactFinding(once.finding)
+
+    expect(twice.finding).toEqual(once.finding)
+    expect(twice.matches).toEqual([])
+  })
+
+  it('keeps only the known fields, so text in an unknown key never reaches an export', () => {
+    const input = { ...finding(), leak: 'alice@example.test' } as Finding
+
+    expect(redactFinding(input).finding).not.toHaveProperty('leak')
+  })
+
+  it('reads a version 1 finding, as validateFinding does', () => {
+    const { summary: _summary, ...rest } = finding()
+
+    const { finding: out } = redactFinding({ ...rest, schemaVersion: 1 } as unknown as Finding)
+
+    expect(out.schemaVersion).toBe(FINDING_SCHEMA_VERSION)
+    expect(out.summary).toBe('')
+  })
+
+  it('refuses a finding that does not validate, naming the problems', () => {
+    expect(() => redactFinding(finding({ title: '' }))).toThrow(/title: must be a non-empty string/)
+  })
+
+  it('leaves its input untouched', () => {
+    const input = finding()
+
+    redactFinding(input)
+
+    expect(input).toEqual(finding())
+  })
+
+  it('returns a finding that cannot be changed afterwards, at any depth', () => {
+    const { finding: out } = redactFinding(finding())
+    const loose = out as unknown as {
+      title: string
+      steps: string[]
+      environment: Record<string, string>
+      attachments: { name: string }[]
+    }
+
+    expect(() => (loose.title = 'alice@example.test')).toThrow(TypeError)
+    expect(() => loose.steps.push('alice@example.test')).toThrow(TypeError)
+    expect(() => (loose.environment.os = 'alice@example.test')).toThrow(TypeError)
+    expect(() => (loose.attachments[1].name = 'alice@example.test')).toThrow(TypeError)
+  })
+})
+
+describe('redactFinding: links and image data', () => {
+  it('redacts a trace link like any other text, and a redacted host still reads back', () => {
+    const { finding: out, matches } = redactFinding(
+      finding({ attachments: [{ kind: 'trace-link', name: 'trace', url: 'http://192.168.1.20:8080/trace' }] }),
+    )
+
+    expect(out.attachments[0]).toMatchObject({ url: 'http://[REDACTED:ipv4-2]:8080/trace' })
+    expect(matches.find((m) => m.field === 'attachments[0].url')).toMatchObject({ start: 7, end: 19, value: '192.168.1.20' })
+    expect(validateFinding(JSON.parse(JSON.stringify(out)))).toEqual({ ok: true, finding: out })
+  })
+
+  it.each([
+    ['https://internal.example.test', 'https://internal.example.test/trace', '[REDACTED:custom-1]/trace'],
+    ['8080', 'http://host.test:8080/trace', 'http://host.test:[REDACTED:custom-1]/trace'],
+    ['https', 'https://ci.example.test/trace', '[REDACTED:custom-1]://ci.example.test/trace'],
+    ['//ci.example.test', 'https://ci.example.test/trace', 'https:[REDACTED:custom-1]/trace'],
+    ['ttp', 'https://ci.example.test/trace', 'h[REDACTED:custom-1]s://ci.example.test/trace'],
+    [':', 'https://ci.example.test/trace', 'https[REDACTED:custom-1]//ci.example.test/trace'],
+  ])('applies deny %j to a trace link as to any field, and the result reads back', (deny, url, redactedUrl) => {
+    const { finding: out } = redactFinding(finding({ attachments: [{ kind: 'trace-link', name: 'trace', url }] }), {
+      deny: [deny],
+    })
+
+    expect(out.attachments[0]).toMatchObject({ url: redactedUrl })
+    expect(validateFinding(JSON.parse(JSON.stringify(out)))).toEqual({ ok: true, finding: out })
+  })
+
+  it('drops the parameters of an image data URL, which can carry text, and keeps the image', () => {
+    const { finding: out } = redactFinding(
+      finding({
+        attachments: [
+          { kind: 'screenshot', name: 'a.png', dataUrl: 'data:image/png;name=alice@example.test;base64,iVBORw0KGgo=', width: 1, height: 1 },
+          { kind: 'screenshot', name: 'b.svg', dataUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E', width: 1, height: 1 },
+        ],
+      }),
+    )
+
+    expect(out.attachments.map((a) => (a.kind === 'screenshot' ? a.dataUrl : ''))).toEqual([
+      'data:image/png;base64,iVBORw0KGgo=',
+      'data:image/svg+xml,%3Csvg%2F%3E',
+    ])
+  })
+
+  it('redacts a secret written as an image data URL\'s type, which is text a file can supply', () => {
+    const image = (dataUrl: string) => ({ kind: 'screenshot' as const, name: 'a', dataUrl, width: 1, height: 1 })
+    const { finding: out, matches } = redactFinding(
+      finding({
+        attachments: [
+          image('data:image/AKIAIOSFODNN7EXAMPLE;name=x;base64,iVBORw0KGgo='),
+          image('data:image/vnd.microsoft.icon;base64,AAAB'),
+          image('data:image/svg+xml,%3Csvg%2F%3E'),
+        ],
+      }),
+    )
+
+    expect(out.attachments.map((a) => (a.kind === 'screenshot' ? a.dataUrl : ''))).toEqual([
+      'data:image/x-redacted;base64,iVBORw0KGgo=',
+      'data:image/vnd.microsoft.icon;base64,AAAB',
+      'data:image/svg+xml,%3Csvg%2F%3E',
+    ])
+    // Positions are in the data URL, like any field's.
+    expect(matches.filter((m) => m.field.startsWith('attachments'))).toEqual([
+      { field: 'attachments[0].dataUrl', ruleId: 'aws-access-key', start: 11, end: 31, value: 'AKIAIOSFODNN7EXAMPLE', placeholder: '[REDACTED:aws-access-key-1]' },
+    ])
+    expect(out.redactions).toContainEqual({ ruleId: 'aws-access-key', count: 1 })
+    expect(validateFinding(JSON.parse(JSON.stringify(out)))).toEqual({ ok: true, finding: out })
+    expect(redactFinding(JSON.parse(JSON.stringify(out)) as Finding).matches).toEqual([])
+  })
+})
+
+describe('isRedactedFinding', () => {
+  it('is true only for a finding redactFinding returned', () => {
+    const { finding: out } = redactFinding(finding())
+
+    expect(isRedactedFinding(out)).toBe(true)
+    expect(isRedactedFinding(finding())).toBe(false)
+    expect(isRedactedFinding({ ...out })).toBe(false)
+    expect(isRedactedFinding(JSON.parse(JSON.stringify(out)))).toBe(false)
+    expect(isRedactedFinding(null)).toBe(false)
+  })
+})

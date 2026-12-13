@@ -2,11 +2,13 @@
  * The evidence model shared by Compare, Report, and Triage (suite handoff, section 8).
  *
  * A Finding is plain, JSON-serializable data. `schemaVersion` lets saved files be migrated
- * when the shape changes: bump FINDING_SCHEMA_VERSION and add a migration rather than
- * changing what version 1 means.
+ * when the shape changes: bump FINDING_SCHEMA_VERSION and add a migration to MIGRATIONS
+ * rather than changing what an earlier version means.
+ *
+ * Version 2 (Report, step 11) added `summary`.
  */
 
-export const FINDING_SCHEMA_VERSION = 1
+export const FINDING_SCHEMA_VERSION = 2
 
 export const SEVERITIES = ['critical', 'major', 'minor', 'trivial'] as const
 export type Severity = (typeof SEVERITIES)[number]
@@ -48,6 +50,8 @@ export interface Finding {
   schemaVersion: typeof FINDING_SCHEMA_VERSION
   id: string
   title: string
+  /** A short description for the report; may be empty (Report then falls back to the title). */
+  summary: string
   /** ISO 8601 date-time, e.g. `2026-11-29T10:00:00.000Z`. */
   createdAt: string
   /** ISO 8601 date-time. */
@@ -81,6 +85,15 @@ const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,.+$/i
 // and an optional path/query/fragment. Core stays free of DOM/Node globals such as `URL`.
 const HTTP_URL =
   /^https?:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?(?:[/?#]\S*)?$/i
+// A link `redactFinding` changed: anywhere (host, port, even the scheme or its slashes, under
+// `deny`), so the http(s) shape can't be required of it. It must hold a placeholder and no
+// whitespace, and start with `http:` or `https:` or with no scheme at all (what's left of a
+// scheme a placeholder cut into isn't one), so it's still never a `javascript:` or other link.
+// A browser skips control characters before a scheme, so they don't hide one here either.
+const REDACTED_URL =
+  /^(?:https?:|(?!\p{Cc}*[a-z][a-z0-9+.-]*:))(?=\S*\[REDACTED:[a-z0-9-]{1,64}-\d{1,9}\])\S*$/iu
+// What the redaction engine names its rules (and `custom`): safe to print in a report as it is.
+const RULE_ID = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 const ATTACHMENT_KINDS: readonly Attachment['kind'][] = ['screenshot', 'annotated-image', 'log', 'har', 'trace-link']
 
@@ -150,7 +163,7 @@ function validateAttachment(value: unknown, path: string, fail: Fail): void {
       if (typeof value.text !== 'string') fail(`${path}.text`, 'must be a string')
       return
     case 'trace-link':
-      if (typeof value.url !== 'string' || !HTTP_URL.test(value.url)) {
+      if (typeof value.url !== 'string' || !(HTTP_URL.test(value.url) || REDACTED_URL.test(value.url))) {
         fail(`${path}.url`, 'must be an http(s) URL with a valid host and no credentials')
       }
   }
@@ -186,6 +199,7 @@ function pickFinding(input: Finding): Finding {
     schemaVersion: input.schemaVersion,
     id: input.id,
     title: input.title,
+    summary: input.summary,
     createdAt: input.createdAt,
     updatedAt: input.updatedAt,
     environment,
@@ -200,15 +214,35 @@ function pickFinding(input: Finding): Finding {
 }
 
 /**
+ * Upgrades a finding saved by an earlier version by one version: `MIGRATIONS[n]` turns version
+ * `n` into version `n + 1`. Each returns a new object and leaves its input alone. They run before
+ * validation, so they can't assume their input is well formed.
+ */
+const MIGRATIONS: Record<number, (input: Json) => Json> = {
+  // Version 1 had no summary: any `summary` key on one was unknown, and dropped.
+  1: (input) => ({ ...input, schemaVersion: 2, summary: '' }),
+}
+
+function migrate(input: Json): Json {
+  let current = input
+  while (typeof current.schemaVersion === 'number' && current.schemaVersion in MIGRATIONS) {
+    current = MIGRATIONS[current.schemaVersion](current)
+  }
+  return current
+}
+
+/**
  * Checks that untrusted input (a saved file, another module's output) is a valid Finding.
  * Reports every problem it finds, each with a path, so a UI can show them all at once. On
  * success it returns a fresh copy holding only the known fields: unknown keys are dropped,
- * and changing the result never changes the input.
+ * and changing the result never changes the input. A finding saved by an earlier version is
+ * upgraded to this one first.
  */
-export function validateFinding(input: unknown): ValidationResult {
-  if (!isObject(input)) {
+export function validateFinding(raw: unknown): ValidationResult {
+  if (!isObject(raw)) {
     return { ok: false, errors: [{ path: '', message: 'must be an object' }] }
   }
+  const input = migrate(raw)
   const errors: ValidationError[] = []
   const fail: Fail = (path, message) => errors.push({ path, message })
 
@@ -216,7 +250,7 @@ export function validateFinding(input: unknown): ValidationResult {
     fail(
       'schemaVersion',
       typeof input.schemaVersion === 'number'
-        ? `unsupported schema version ${input.schemaVersion} (this build reads ${FINDING_SCHEMA_VERSION})`
+        ? `unsupported schema version ${input.schemaVersion} (this build reads 1 to ${FINDING_SCHEMA_VERSION})`
         : `must be ${FINDING_SCHEMA_VERSION}`,
     )
   }
@@ -245,7 +279,7 @@ export function validateFinding(input: unknown): ValidationResult {
     })
   }
 
-  for (const field of ['expected', 'actual'] as const) {
+  for (const field of ['summary', 'expected', 'actual'] as const) {
     if (typeof input[field] !== 'string') fail(field, 'must be a string')
   }
 
@@ -270,7 +304,9 @@ export function validateFinding(input: unknown): ValidationResult {
         fail(path, 'must be an object')
         return
       }
-      if (!isNonBlankString(record.ruleId)) fail(`${path}.ruleId`, 'must be a non-empty string')
+      if (typeof record.ruleId !== 'string' || !RULE_ID.test(record.ruleId)) {
+        fail(`${path}.ruleId`, 'must be a rule id: lowercase letters and digits, joined by single hyphens')
+      }
       if (!isPositiveInteger(record.count)) fail(`${path}.count`, 'must be a positive integer')
     })
   }

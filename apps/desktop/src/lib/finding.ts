@@ -26,7 +26,7 @@ export interface FindingStubInput {
 /**
  * The finding Compare hands to Report (suite handoff, step 7(c)): titled after the labels,
  * with each screenshot and the annotated comparison attached. Everything a person writes
- * (steps, expected, actual, notes, environment) is left blank for Report to fill in.
+ * (summary, steps, expected, actual, notes, environment) is left blank for Report to fill in.
  */
 export function buildFindingStub({ id, now, images, annotated }: FindingStubInput): Finding {
   const time = now.toISOString()
@@ -34,6 +34,7 @@ export function buildFindingStub({ id, now, images, annotated }: FindingStubInpu
     schemaVersion: FINDING_SCHEMA_VERSION,
     id,
     title: images.map(({ label }) => label.trim()).join(' vs '),
+    summary: '',
     createdAt: time,
     updatedAt: time,
     environment: {},
