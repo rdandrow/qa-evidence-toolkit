@@ -31,3 +31,5 @@ export {
   type RedactedFinding,
   type RedactedReport,
 } from './export/redactFinding.ts'
+export { exportJson } from './export/json.ts'
+export { exportMarkdown, type ExportFile, type MarkdownExport } from './export/markdown.ts'

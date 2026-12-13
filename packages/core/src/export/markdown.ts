@@ -1,0 +1,187 @@
+/**
+ * The Markdown exporter (suite handoff, sections 7.2 and 8): a report for Jira and GitHub, with
+ * each image and text attachment written as a file of its own and linked by name, because Jira
+ * doesn't take images embedded as data URLs. It takes only a `RedactedFinding`.
+ */
+
+import { ENVIRONMENT_FIELDS, type Attachment, type Environment } from '../finding.ts'
+import { requireRedacted, type RedactedFinding } from './redactFinding.ts'
+
+export type ExportFile =
+  | { kind: 'image'; name: string; dataUrl: string }
+  | { kind: 'text'; name: string; mediaType: string; text: string }
+
+export interface MarkdownExport {
+  /** The report, with `\n` line ends and a final newline. */
+  markdown: string
+  /** The attachments to write beside it, named as the Markdown links them. */
+  files: ExportFile[]
+}
+
+const ENVIRONMENT_LABELS: Record<keyof Environment, string> = {
+  os: 'OS',
+  browser: 'Browser',
+  appVersion: 'App version',
+  build: 'Build',
+  url: 'URL',
+}
+
+const NONE = '_None given._'
+
+const MEDIA_TYPES = { log: 'text/plain', har: 'application/json' } as const
+
+export function exportMarkdown(finding: RedactedFinding): MarkdownExport {
+  requireRedacted(finding, 'exportMarkdown')
+
+  const names = new FileNames()
+  const files: ExportFile[] = []
+  const attachmentLines = finding.attachments.map((attachment) => {
+    if (attachment.kind === 'trace-link') {
+      return `- ${link(oneLine(attachment.name), encodeTarget(attachment.url))}: trace link`
+    }
+    const name = names.claim(fileName(attachment))
+    switch (attachment.kind) {
+      case 'log':
+      case 'har':
+        files.push({ kind: 'text', name, mediaType: MEDIA_TYPES[attachment.kind], text: attachment.text })
+        break
+      case 'screenshot':
+      case 'annotated-image':
+        files.push({ kind: 'image', name, dataUrl: attachment.dataUrl })
+    }
+    return `- ${link(name, encodeTarget(encodeURIComponent(name)))}: ${describe(attachment)}`
+  })
+
+  const sections: string[] = [`# ${oneLine(finding.title)}`]
+  if (finding.severity) {
+    sections.push(`**Severity:** ${finding.severity[0].toUpperCase()}${finding.severity.slice(1)}`)
+  }
+  sections.push(section('Summary', block(finding.summary) || oneLine(finding.title)))
+
+  const environment = ENVIRONMENT_FIELDS.flatMap((field) => {
+    const value = oneLine(finding.environment[field] ?? '')
+    return value ? [`- **${ENVIRONMENT_LABELS[field]}:** ${value}`] : []
+  })
+  sections.push(section('Environment', environment.join('\n') || '_Not recorded._'))
+
+  sections.push(section('Steps to reproduce', steps(finding.steps) || NONE))
+  sections.push(section('Expected', block(finding.expected) || NONE))
+  sections.push(section('Actual', block(finding.actual) || NONE))
+  const notes = block(finding.notes)
+  if (notes) sections.push(section('Notes', notes))
+  if (attachmentLines.length > 0) sections.push(section('Attachments', attachmentLines.join('\n')))
+  if (finding.redactions.length > 0) {
+    const counts = finding.redactions.map(({ ruleId, count }) => `${ruleId} (${count})`).join(', ')
+    sections.push(section('Redactions', `Redacted before export: ${counts}.`))
+  }
+
+  return { markdown: `${sections.join('\n\n')}\n`, files }
+}
+
+function section(heading: string, body: string): string {
+  return `## ${heading}\n\n${body}`
+}
+
+/** Text that must stay on one line (a heading, a list item): line breaks become spaces. */
+function oneLine(text: string): string {
+  return text.replace(/\s*[\r\n]+\s*/g, ' ').trim()
+}
+
+/** Free text, kept as the person wrote it (it may be Markdown), with `\n` line ends. */
+function block(text: string): string {
+  return text.replace(/\r\n?/g, '\n').trim()
+}
+
+/** A numbered list; blank steps are left out, and a step's later lines stay inside its item. */
+function steps(list: readonly string[]): string {
+  return list
+    .map(block)
+    .filter((step) => step !== '')
+    .map((step, i) => {
+      const marker = `${i + 1}. `
+      const indent = ' '.repeat(marker.length)
+      return marker + step.split('\n').map((line, j) => (j === 0 || line === '' ? line : indent + line)).join('\n')
+    })
+    .join('\n')
+}
+
+function link(text: string, target: string): string {
+  return `[${text.replace(/[\\[\]]/g, '\\$&')}](${target})`
+}
+
+/** Characters that would end or break a Markdown link target. */
+function encodeTarget(target: string): string {
+  return target.replace(/[()<> ]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+}
+
+function describe(attachment: Exclude<Attachment, { kind: 'trace-link' }>): string {
+  switch (attachment.kind) {
+    case 'screenshot':
+      return `screenshot, ${attachment.width} × ${attachment.height}`
+    case 'annotated-image':
+      return `annotated comparison, ${attachment.width} × ${attachment.height}`
+    case 'log':
+      return 'log'
+    case 'har':
+      return 'HAR'
+  }
+}
+
+// Image types and the extensions that may already name them; the first is the one added.
+const IMAGE_EXTENSIONS: Record<string, string[]> = {
+  png: ['png'],
+  jpeg: ['jpg', 'jpeg'],
+  gif: ['gif'],
+  webp: ['webp'],
+  avif: ['avif'],
+  bmp: ['bmp'],
+  'svg+xml': ['svg'],
+}
+
+const MAX_STEM = 100
+
+/**
+ * A safe file name from an attachment's name: letters, digits, spaces, `.`, `_`, `-` and
+ * parentheses, with anything else (`/`, `:`, brackets) turned into `-`, so a name can't reach
+ * outside the folder or hide itself; with the extension its kind needs.
+ */
+function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): string {
+  const cleaned = attachment.name
+    .replace(/[^\p{L}\p{N} ._()-]+/gu, '-')
+    .replace(/^[-. ]+|[-. ]+$/g, '')
+  const name = cleaned || attachment.kind
+  const extension = /\.([\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*)$/u.exec(name)?.[1]?.toLowerCase()
+
+  let wanted: { has: string[]; add: string } | undefined
+  if (attachment.kind === 'screenshot' || attachment.kind === 'annotated-image') {
+    const type = /^data:image\/([a-z0-9.+-]+)/i.exec(attachment.dataUrl)?.[1]?.toLowerCase() ?? 'png'
+    const has = IMAGE_EXTENSIONS[type] ?? [type.replace(/[^a-z0-9]/g, '') || 'img']
+    wanted = { has, add: has[0] }
+  } else if (attachment.kind === 'har') {
+    wanted = { has: ['har'], add: 'har' }
+  } else if (extension === undefined) {
+    wanted = { has: [], add: 'log' }
+  }
+
+  const [stem, ext] =
+    wanted && !(extension !== undefined && wanted.has.includes(extension))
+      ? [name, wanted.add]
+      : extension !== undefined
+        ? [name.slice(0, -extension.length - 1), name.slice(-extension.length)]
+        : [name, '']
+  return `${stem.slice(0, MAX_STEM)}${ext ? `.${ext}` : ''}`
+}
+
+/** Gives each file a name no other has, ignoring case (a Mac's disk does): `a.log`, `a-2.log`. */
+class FileNames {
+  private readonly taken = new Set<string>()
+
+  claim(name: string): string {
+    const dot = name.lastIndexOf('.')
+    const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+    let candidate = name
+    for (let n = 2; this.taken.has(candidate.toLowerCase()); n++) candidate = `${stem}-${n}${ext}`
+    this.taken.add(candidate.toLowerCase())
+    return candidate
+  }
+}
