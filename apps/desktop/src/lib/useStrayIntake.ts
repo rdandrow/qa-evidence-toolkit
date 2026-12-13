@@ -72,6 +72,9 @@ export function useStrayIntake(): void {
     // mode"), so it goes when the user changes them. An image that was already on the way
     // arriving isn't that: it would take away a message nobody has read yet.
     const stops = [
+      // A problem is also about the tab it was shown on: "switch to the Compare tab" has been
+      // done once Compare shows.
+      useAppViewStore.subscribe(clearProblem),
       useLayoutModeStore.subscribe(clearProblem),
       useImageSlotsStore.subscribe((now, before) => {
         const emptied = SLOT_IDS.some((id) => now.slots[id] !== before.slots[id] && !now.slots[id])

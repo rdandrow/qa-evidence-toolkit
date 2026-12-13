@@ -29,6 +29,8 @@ building step 11(b)1; the "Traps" section records what went wrong along the way.
     cancelled dialog leaves the person where they were).
   - **Stray intake knows the view** (`useStrayIntake`): a screenshot pasted or dropped on
     Report says it goes in Compare. A new view decides what a paste or drop means there.
+    A problem in the header goes when the tab changes (a confirmation stays): "switch to the
+    Compare tab" was still shown in Compare (found by an audit of #39).
   - State lives in stores, so switching tabs loses nothing. Never keep a view's state in
     component state if it must survive a switch, and never let an **unmount cleanup**
     cancel work: a card unmounts on every tab switch, not only when it's removed. Slot

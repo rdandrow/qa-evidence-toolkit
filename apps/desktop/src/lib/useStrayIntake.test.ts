@@ -64,6 +64,24 @@ describe('useStrayIntake', () => {
       expect(notice()).toMatchObject({ message: SCREENSHOTS_GO_IN_COMPARE, tone: 'error' })
     })
 
+    it('takes the problem away once Compare shows: it said to switch there', () => {
+      renderHook(() => useStrayIntake())
+      paste([imageItem])
+
+      useAppViewStore.getState().setView('compare')
+
+      expect(notice()).toBeNull()
+    })
+
+    it('leaves a confirmation in the header when the tab changes', () => {
+      renderHook(() => useStrayIntake())
+      useNoticeStore.getState().show('Copied the report as Markdown', 'info')
+
+      useAppViewStore.getState().setView('compare')
+
+      expect(notice()).toMatchObject({ message: 'Copied the report as Markdown' })
+    })
+
     it('leaves text pasted in a field to the field', () => {
       renderHook(() => useStrayIntake())
 
