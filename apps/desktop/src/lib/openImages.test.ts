@@ -80,18 +80,27 @@ describe('openIntoSlots', () => {
 })
 
 describe('openImagesFromMenu', () => {
-  it('shows Compare before asking for the images, so its slots are there to take them', async () => {
+  it('stays on Report when the dialog is cancelled', async () => {
     const app = fakeDesktopApp()
-    let viewWhenAsked: string | undefined
-    app.openImages.mockImplementation(() => {
-      viewWhenAsked = useAppViewStore.getState().view
-      return Promise.resolve({ files: [], leftOut: 0 })
-    })
     useAppViewStore.setState({ view: 'report' })
 
     openImagesFromMenu()
     await vi.waitFor(() => expect(app.openImages).toHaveBeenCalledWith(SLOT_IDS.length))
+    await Promise.resolve()
 
-    expect(viewWhenAsked).toBe('compare')
+    expect(useAppViewStore.getState().view).toBe('report')
+  })
+
+  it('shows Compare once images are chosen, so its slots are there to take them', async () => {
+    const app = fakeDesktopApp()
+    app.openImages.mockResolvedValue({
+      files: [{ name: 'shot.png', type: 'image/png', bytes: new Uint8Array([1]) }],
+      leftOut: 0,
+    })
+    useAppViewStore.setState({ view: 'report' })
+
+    openImagesFromMenu()
+
+    await vi.waitFor(() => expect(useAppViewStore.getState().view).toBe('compare'))
   })
 })

@@ -1,12 +1,12 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, type ChangeEvent, type DragEvent, type PointerEvent } from 'react'
 import { useImageSlotsStore, type SlotId } from '../store/imageSlots'
-import { loadImageFile } from '../lib/image'
 import { EMPTY_SLOT_PROMPT, isRemovable } from '../lib/slots'
 import { getImageFileFromDataTransfer } from '../lib/dragDrop'
 import { takeDrops, type DroppedFiles } from '../lib/slotDrop'
 import { useSlotPaste } from '../lib/useSlotPaste'
 import { isTyping } from '../lib/useAnnotationKeyboard'
 import { useActiveSlotStore } from '../store/activeSlot'
+import { abandonSlotLoad, loadIntoSlot, NOT_AN_IMAGE, refuseForSlot, useSlotErrorsStore } from '../store/slotLoads'
 import { DEFAULT_LABELS, LABEL_COUNTER_FROM, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
 import { Button } from './Button'
 import { CloseIcon, ImageIcon } from './icons'
@@ -25,75 +25,29 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
   // What assistive technology calls this slot: its label, or its usual name while that's blank.
   const name = label.trim() || DEFAULT_LABELS[slot]
   const image = useImageSlotsStore((state) => state.slots[slot])
-  const setSlotImage = useImageSlotsStore((state) => state.setSlotImage)
   const clearSlot = useImageSlotsStore((state) => state.clearSlot)
-  const [error, setError] = useState<string | null>(null)
+  const error = useSlotErrorsStore((state) => state.errors[slot] ?? null)
+  const setError = useSlotErrorsStore((state) => state.setError)
   const isActive = useActiveSlotStore((state) => state.active === slot)
   const loading = useActiveSlotStore((state) => state.loading.includes(slot))
   const setActive = useActiveSlotStore((state) => state.setActive)
-  const setLoading = useActiveSlotStore((state) => state.setLoading)
   const removable = isRemovable(slot) && onRemove !== undefined
   const nearLimit = label.length >= LABEL_COUNTER_FROM
   const counterId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const zoneRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLInputElement>(null)
-  // Counts attempts (and clears), so a load that finishes after a newer one is ignored.
-  const latestAttempt = useRef(0)
-
   useEffect(() => {
     if (!focusLabel) return
     labelRef.current?.focus()
     labelRef.current?.select()
   }, [focusLabel])
 
-  // A removed slot ignores a load still on the way, and is no longer loading or the paste
-  // target: a paste aimed at it would go nowhere.
-  useEffect(
-    () => () => {
-      latestAttempt.current += 1
-      const { active, setActive, setLoading } = useActiveSlotStore.getState()
-      setLoading(slot, false)
-      if (active === slot) setActive(null)
-    },
-    [slot],
-  )
-
-  /** Drops any load still on the way: its result is ignored, and the slot counts as free again. */
-  function abandonLoad() {
-    latestAttempt.current += 1
-    setLoading(slot, false)
-  }
-
-  function reject(message: string) {
-    abandonLoad()
-    setError(message)
-  }
-
-  async function acceptFile(file: File | null) {
-    if (!file) return
-
-    if (!file.type.startsWith('image/')) {
-      reject('That file is not an image.')
-      return
-    }
-
-    const attempt = ++latestAttempt.current
-    setError(null)
-    setLoading(slot, true)
-    try {
-      const loaded = await loadImageFile(file)
-      if (attempt === latestAttempt.current) {
-        setSlotImage(slot, loaded)
-        // This slot has had its turn: the next paste goes to the next empty slot, not over this
-        // one. A failed load leaves it active, so a retry lands here.
-        if (useActiveSlotStore.getState().active === slot) setActive(null)
-      }
-    } catch {
-      if (attempt === latestAttempt.current) setError('Could not load that file as an image.')
-    } finally {
-      if (attempt === latestAttempt.current) setLoading(slot, false)
-    }
+  // The card can leave the page while its slot stays (another tab is shown): a load on the way
+  // and a refusal are the slot's (`store/slotLoads.ts`), and outlive it. Removing the slot
+  // forgets them (`SlotList`).
+  function acceptFile(file: File | null) {
+    if (file) void loadIntoSlot(slot, file)
   }
 
   // The slot claims only drags that carry files. Text dragged onto its label field is the
@@ -107,11 +61,11 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
   function acceptDrop(data: DroppedFiles) {
     const imageFile = getImageFileFromDataTransfer(data)
     if (!imageFile) {
-      reject('That file is not an image.')
+      refuseForSlot(slot, NOT_AN_IMAGE)
       return
     }
 
-    void acceptFile(imageFile)
+    acceptFile(imageFile)
   }
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
@@ -125,10 +79,10 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
   })
   useEffect(() => takeDrops(slot, (data) => latestAcceptDrop.current(data)), [slot])
 
-  useSlotPaste(slot, zoneRef, (file) => void acceptFile(file))
+  useSlotPaste(slot, zoneRef, acceptFile)
 
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
-    void acceptFile(event.target.files?.[0] ?? null)
+    acceptFile(event.target.files?.[0] ?? null)
     event.target.value = ''
   }
 
@@ -139,9 +93,9 @@ export function ImageSlot({ slot, focusLabel = false, onRemove }: ImageSlotProps
   }
 
   function handleClear() {
-    abandonLoad()
+    abandonSlotLoad(slot)
     clearSlot(slot)
-    setError(null)
+    setError(slot, null)
   }
 
   return (

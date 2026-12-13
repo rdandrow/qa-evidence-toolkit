@@ -5,17 +5,18 @@ import { previewSegments, type ReportPreview as Preview } from '../lib/report'
  * highlighted. It's never rendered as HTML, so nothing a report holds can run in the app.
  */
 export function ReportPreview({ preview }: { preview: Preview | Error }) {
+  const segments = preview instanceof Error ? null : previewSegments(preview.markdown)
+  const highlights = segments?.filter((segment) => segment.redacted).length ?? 0
   return (
     <section aria-labelledby="report-preview-heading" className="flex flex-col gap-2 min-[1100px]:min-h-0">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="report-preview-heading" className="text-ui font-semibold">
           Preview
         </h2>
-        {!(preview instanceof Error) && (
+        {segments && (
           <span className="text-note text-ink-muted">
-            {preview.matches === 0
-              ? 'Nothing redacted'
-              : `${preview.matches} ${preview.matches === 1 ? 'item' : 'items'} redacted`}
+            {/* The highlights it shows: the summary repeating the title repeats its placeholders. */}
+            {highlights === 0 ? 'Nothing redacted' : `${highlights} ${highlights === 1 ? 'item' : 'items'} redacted`}
           </span>
         )}
       </div>
@@ -28,7 +29,7 @@ export function ReportPreview({ preview }: { preview: Preview | Error }) {
           data-testid="report-markdown"
           className="rounded-card border min-[1100px]:min-h-0 min-[1100px]:flex-1 min-[1100px]:overflow-auto border-line bg-raised p-3 font-mono text-note whitespace-pre-wrap break-words text-ink"
         >
-          {previewSegments(preview.markdown).map((segment, i) =>
+          {segments?.map((segment, i) =>
             segment.redacted ? (
               <mark key={i} className="rounded-sm bg-accent px-0.5 text-on-accent">
                 {segment.text}

@@ -57,7 +57,9 @@ export function ReportView() {
   })
 
   // Typing stays quick with large images attached: the preview catches up between key presses.
-  const deferred = useDeferredValue(draft)
+  // A report just started has no deferred copy yet: it's shown from the draft itself, so the
+  // empty state doesn't come back for a render.
+  const deferred = useDeferredValue(draft) ?? draft
   const preview = useMemo(() => {
     if (!deferred) return null
     try {

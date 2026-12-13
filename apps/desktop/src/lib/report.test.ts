@@ -115,6 +115,14 @@ describe('previewSegments', () => {
     ])
   })
 
+  it('marks a placeholder that link text escaped', () => {
+    expect(previewSegments('[trace for \\[REDACTED:email-1\\]](x)')).toEqual([
+      { text: '[trace for ', redacted: false },
+      { text: '\\[REDACTED:email-1\\]', redacted: true },
+      { text: '](x)', redacted: false },
+    ])
+  })
+
   it('is one plain segment when nothing was redacted', () => {
     expect(previewSegments('# Title\n')).toEqual([{ text: '# Title\n', redacted: false }])
   })

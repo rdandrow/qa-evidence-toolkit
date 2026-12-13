@@ -1,5 +1,6 @@
 import type { Environment, Finding, Severity } from '@qa-evidence-toolkit/core'
 import { create } from 'zustand'
+import { samePlainData } from '../lib/history'
 import { blankReport, fillEnvironment, withComparison } from '../lib/report'
 
 /** The fields a person writes in, as one change. */
@@ -56,7 +57,8 @@ export const useReportStore = create<ReportState>((set) => {
       set((state) => {
         if (!state.draft) return { draft: comparison, sent: comparison }
         const draft = withComparison(state.draft, comparison)
-        return { draft, sent: state.sent === state.draft ? draft : state.sent }
+        // By content, as the close check compares: an edit undone by hand isn't unsent work.
+        return { draft, sent: samePlainData(state.sent, state.draft) ? draft : state.sent }
       }),
 
     startBlank: (id, now) => {

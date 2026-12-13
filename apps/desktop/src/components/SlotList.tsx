@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { dropOnSlot } from '../lib/slotDrop'
 import { SLOT_IDS, slotIds, type SlotId } from '../lib/slots'
 import { useImageSlotsStore } from '../store/imageSlots'
+import { forgetSlot } from '../store/slotLoads'
 import { DEFAULT_LABELS, useSlotLabelsStore } from '../store/slotLabels'
 import { Button } from './Button'
 import { ImageSlot } from './ImageSlot'
@@ -40,6 +41,8 @@ export function SlotList() {
   function remove(slot: SlotId) {
     // Rendered at once, so there's an Add button to take the focus from the one that goes.
     flushSync(() => {
+      // No load lands in it, it's no longer the paste target, and its error goes.
+      forgetSlot(slot)
       removeSlot(slot)
       setLabel(slot, DEFAULT_LABELS[slot])
       setAdded(null)

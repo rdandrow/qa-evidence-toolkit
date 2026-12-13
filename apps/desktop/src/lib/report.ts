@@ -78,8 +78,9 @@ export interface PreviewSegment {
   redacted: boolean
 }
 
-// What the redaction engine writes in place of a secret (`redact.ts`).
-const PLACEHOLDER = /\[REDACTED:[a-z0-9-]{1,64}-\d{1,9}\]/g
+// What the redaction engine writes in place of a secret (`redact.ts`), with the backslashes
+// Markdown link text puts before its brackets (an attachment's name).
+const PLACEHOLDER = /\\?\[REDACTED:[a-z0-9-]{1,64}-\d{1,9}\\?\]/g
 
 /** `markdown` cut into plain text and placeholders, for the preview to highlight. */
 export function previewSegments(markdown: string): PreviewSegment[] {

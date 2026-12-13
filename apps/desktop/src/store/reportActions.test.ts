@@ -4,10 +4,11 @@ import { blankReport } from '../lib/report'
 import { useAppViewStore } from './appView'
 import { useNoticeStore } from './notice'
 import { useReportStore } from './report'
-import { copyReportMarkdown, NO_COMPARISON, startBlankReport, startReportFromComparison } from './reportActions'
+import { copyReportMarkdown, MARKUP_LEFT_OUT_OF_REPORT, NO_COMPARISON, startBlankReport, startReportFromComparison } from './reportActions'
 
 const comparisonFindingStub = vi.hoisted(() => vi.fn<() => Finding | null>())
-vi.mock('./comparisonExport', () => ({ comparisonFindingStub }))
+const markupLeftOut = vi.hoisted(() => vi.fn(() => false))
+vi.mock('./comparisonExport', () => ({ comparisonFindingStub, markupLeftOut }))
 
 const now = new Date('2026-12-13T10:42:00.000Z')
 const stub: Finding = { ...blankReport('stub-1', now), title: 'Expected vs Actual' }
@@ -16,6 +17,7 @@ const detected = { os: 'macOS 26.1', browser: 'Chrome 145' }
 describe('starting a report', () => {
   beforeEach(() => {
     comparisonFindingStub.mockReset()
+    markupLeftOut.mockReset().mockReturnValue(false)
     useReportStore.setState({ draft: null, sent: null })
     useAppViewStore.setState({ view: 'compare' })
     useNoticeStore.getState().clear()
@@ -47,6 +49,16 @@ describe('starting a report', () => {
     await startReportFromComparison(() => Promise.resolve(detected))
 
     expect(useReportStore.getState().draft?.environment).toEqual({ os: 'macOS 26.1' })
+  })
+
+  it('says when markup on an empty panel was left out of the image, as an export does', async () => {
+    comparisonFindingStub.mockReturnValue(stub)
+    markupLeftOut.mockReturnValue(true)
+
+    await startReportFromComparison(() => Promise.resolve(detected))
+
+    expect(useReportStore.getState().draft).not.toBeNull()
+    expect(useNoticeStore.getState().notice).toMatchObject({ message: MARKUP_LEFT_OUT_OF_REPORT, tone: 'info' })
   })
 
   it('stays in Compare and says why when there is no comparison to take', async () => {

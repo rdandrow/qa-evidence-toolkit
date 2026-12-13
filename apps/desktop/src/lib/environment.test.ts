@@ -32,6 +32,14 @@ describe('describeEnvironment', () => {
     expect(describeEnvironment({ userAgent: FIREFOX_LINUX }).os).toBe('Linux')
   })
 
+  it('gives no Windows version for a client hint below 1 (Windows 7 and 8)', () => {
+    expect(describeEnvironment({ userAgent: EDGE_WINDOWS, platformVersion: '0.3.0' }).os).toBe('Windows')
+  })
+
+  it("uses the desktop app's system version for macOS only, whose format it knows", () => {
+    expect(describeEnvironment({ userAgent: EDGE_WINDOWS, systemVersion: '10.0.22631' }).os).toBe('Windows')
+  })
+
   it("leaves the browser out in the desktop app, whose own browser isn't the one being tested", () => {
     expect(describeEnvironment({ userAgent: ELECTRON_MAC, systemVersion: '26.1.0' })).toEqual({ os: 'macOS 26.1' })
   })

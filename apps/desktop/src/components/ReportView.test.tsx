@@ -137,6 +137,14 @@ describe('ReportView', () => {
     expect(screen.getByText('2 items redacted')).toBeInTheDocument()
   })
 
+  it('counts the highlights it shows, the summary repeating the title included', () => {
+    startWith({ title: 'Login fails for qa@example.com' })
+    render(<ReportView />)
+
+    expect(within(markdown()).getAllByText('[REDACTED:email-1]')).toHaveLength(2)
+    expect(screen.getByText('2 items redacted')).toBeInTheDocument()
+  })
+
   it('names a report with no title in the preview', () => {
     startWith()
     render(<ReportView />)

@@ -25,11 +25,17 @@ building step 11(b)1; the "Traps" section records what went wrong along the way.
   - **Every view registers its own menu listener** (`useMenuCommands`). Without one, the
     desktop menu's Undo and Redo don't reach a text field in that view. A view with no
     canvas passes `hasImage: false` (Export and Copy go grey) and no-ops for canvas commands;
-    `onOpen` is `openImagesFromMenu`, which shows Compare first.
+    `onOpen` is `openImagesFromMenu`, which shows Compare once files are chosen (a
+    cancelled dialog leaves the person where they were).
   - **Stray intake knows the view** (`useStrayIntake`): a screenshot pasted or dropped on
     Report says it goes in Compare. A new view decides what a paste or drop means there.
   - State lives in stores, so switching tabs loses nothing. Never keep a view's state in
-    component state if it must survive a switch.
+    component state if it must survive a switch, and never let an **unmount cleanup**
+    cancel work: a card unmounts on every tab switch, not only when it's removed. Slot
+    loads and refusals live in `store/slotLoads.ts` (`loadIntoSlot`); only clearing a slot
+    (`abandonSlotLoad`) or removing it (`forgetSlot`, in `SlotList`) drops a load. Before
+    the tabs, `ImageSlot`'s unmount cleanup discarded a load on the way, and a screenshot
+    pasted just before switching to Report vanished (found by `/code-review`).
 - The page title follows the view: `<View> - QA Evidence Toolkit` (`App`'s effect). The
   `h1` is the suite's name; the selected tab names the module.
 - **A new module** = an `AppView` value, a tab, a view component with its own menu
@@ -62,6 +68,11 @@ from, read **before** any await. Add each new store to `watchUnexportedWork`'s l
 - "Start report" in Compare: a new report from the stub, or `withComparison` into the one
   started: the comparison's images replace those from Compare, everything written (title
   included, unless blank) and every other attachment stays, and the environment is kept.
+- "Start report" says when markup on an empty panel was left out of the annotated image,
+  as Export and Copy do (`markupLeftOut()`, asked after the stub is drawn).
+- The preview's count is of the highlights it shows (the summary repeating the title
+  repeats its placeholders), and a placeholder in link text is escaped (`\[REDACTED:…\]`):
+  `previewSegments` matches both forms.
 - Placeholders are numbered per rule and appear in the template's order: title, summary
   (the title again while the summary is empty), environment, steps, expected, actual, notes.
 

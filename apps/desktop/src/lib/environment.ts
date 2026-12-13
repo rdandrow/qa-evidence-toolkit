@@ -31,7 +31,11 @@ function osName(userAgent: string): string | undefined {
 function osVersion(os: string, version: string | undefined): string | undefined {
   if (!version?.trim()) return undefined
   // Windows reports 13 or later for Windows 11, and 1 to 10 for Windows 10.
-  if (os === 'Windows') return Number.parseInt(version, 10) >= 13 ? '11' : '10'
+  // Windows 7 and 8 report 0.x.
+  if (os === 'Windows') {
+    const major = Number.parseInt(version, 10)
+    return major >= 13 ? '11' : major >= 1 ? '10' : undefined
+  }
   if (os === 'macOS') return short(version)
   return undefined
 }
@@ -58,7 +62,9 @@ export function describeEnvironment({ userAgent, platformVersion, systemVersion 
   const environment: Environment = {}
   const os = osName(userAgent)
   if (os) {
-    const version = osVersion(os, systemVersion ?? platformVersion)
+    // The desktop app's version is used for macOS only: on Windows it's the kernel's
+    // (10.0.22631 on Windows 11), which the client hint's rule would misread.
+    const version = osVersion(os, os === 'macOS' && systemVersion !== undefined ? systemVersion : platformVersion)
     environment.os = version ? `${os} ${version}` : os
   }
   const browser = systemVersion === undefined ? browserName(userAgent) : undefined

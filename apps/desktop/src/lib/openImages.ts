@@ -33,12 +33,12 @@ export function openIntoSlots(files: readonly File[], render: (change: () => voi
   return placed
 }
 
-/** Asks for image files (desktop app) and puts them in the slots, in Compare, which it shows first. */
+/** Asks for image files (desktop app) and puts them in the slots, showing Compare once some are chosen. */
 async function openImages() {
-  // The slots' cards have to be there to take the files.
-  flushSync(() => useAppViewStore.getState().setView('compare'))
   const opened = await desktopApp()?.openImages(SLOT_IDS.length)
   if (!opened || opened.files.length === 0) return
+  // The slots' cards have to be there to take the files.
+  flushSync(() => useAppViewStore.getState().setView('compare'))
   const files = opened.files.map(({ name, type, bytes }) => new File([bytes], name, { type }))
   const { show, clear } = useNoticeStore.getState()
   clear()

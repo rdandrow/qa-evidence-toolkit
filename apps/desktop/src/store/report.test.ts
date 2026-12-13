@@ -127,6 +127,17 @@ describe('useReportStore', () => {
     expect(notifies(() => markSent(draft()))).toBe(false)
   })
 
+  it('keeps a report counted as sent through an edit undone by hand, when the comparison comes again', () => {
+    const { start, update } = useReportStore.getState()
+    start(comparison())
+    update({ title: 'x' })
+    update({ title: 'Expected vs Actual' })
+
+    start(comparison('Figma vs iOS'))
+
+    expect(useReportStore.getState().sent).toBe(draft())
+  })
+
   it('discards the report', () => {
     const { start, discard } = useReportStore.getState()
     start(comparison())
