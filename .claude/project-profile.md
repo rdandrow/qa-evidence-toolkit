@@ -243,6 +243,38 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
     return 200 through `curl`; the dev log shows no errors. Say plainly that no visual
     check was done.
 
+## Audit
+
+This repo's facts for the `audit-pr` skill (local until the kit has it).
+
+- **Gates:** the **Baseline** line in **Test**. An audit that skips `npm run e2e` or
+  `npm run e2e:desktop` says so.
+- **Lenses this repo has added** (each from a finding):
+  - **Each tab, both ways.** Only the shown module is mounted. For anything in the header or
+    a store (a notice, the active slot, a load on the way), switch tabs with it there and
+    look again. Found: "Switch to the Compare tab" stayed in the header in Compare (#39).
+  - **Desktop-only paths from every tab.** A menu command reaches whichever view is mounted:
+    run it from Compare and from Report (see the faked bridge below).
+  - **Redaction seams.** Anything that reads the Markdown back (the preview's highlights,
+    counts) depends on the exact placeholder form `redact.ts` and `markdown.ts` write: give
+    it pasted placeholders, escaped ones, and secrets in attachment names and link targets.
+- **Probes:**
+  - **Core and `src/lib`, in plain Node:** a scratch `.mts` that imports
+    `packages/core/src/index.ts` and a framework-free file such as
+    `apps/desktop/src/lib/report.ts` by absolute path runs with
+    `node --experimental-strip-types <file>` from the repo root (the workspace name
+    resolves there). Used to push edge-case drafts through `reportPreview`.
+  - **The desktop bridge, faked in a browser:** with the dev server running, give the page
+    a `window.desktopApp` before it loads, through the Playwright MCP server's run-code
+    tool: `page.addInitScript` that sets a `Proxy` whose known members are the ones under
+    test (`openImages` returning `{ files: [{ name, type, bytes }], leftOut: 0 }`,
+    `systemVersion`, and `onCommand: (fn) => { window.__cmd = fn; return () => {} }`) and
+    whose other members are no-ops; then `page.goto`, and choose a menu item with
+    `page.evaluate(() => window.__cmd('open'))`. Each view registers its own listener on
+    mount, so `__cmd` is always the shown view's. This checks the page's side only; the
+    shell's side is `npm run e2e:desktop`.
+- **Report:** as a PR comment headed "Audit report", once the owner says to post it.
+
 ## CI
 
 - **Workflows:** `.github/workflows/ci.yml` runs on PRs and pushes to `main`, with three
