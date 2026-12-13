@@ -44,8 +44,9 @@ export function requireRedacted(value: unknown, exporter: string): asserts value
  * Redacts every field a person or a file puts text in (the id, title, summary, environment,
  * steps, expected, actual, notes, and each attachment's name, text and link), as one text for
  * numbering: a value reads the same everywhere in the report. Timestamps, severity and image
- * data are left as they are (text redaction can't see into a screenshot). The new counts are
- * added to the redactions the finding already records.
+ * data are left as they are (text redaction can't see into a screenshot); an image's type is
+ * read too, and becomes `x-redacted` when a rule matches in it. The new counts are added to the
+ * redactions the finding already records.
  *
  * The input is checked with `validateFinding` first (a version 1 finding is upgraded), and an
  * invalid one is refused with an error that lists the problems.
@@ -61,7 +62,7 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   // Every text field, as a path and a way to write its redacted text back into `finding`,
   // which is validateFinding's own copy.
   const fields: Field[] = []
-  const add: Add = (path, text, set) => fields.push({ path, text, set })
+  const add: Add = (path, text, set, offset = 0) => fields.push({ path, text, set, offset })
 
   add('id', finding.id, (t) => (finding.id = t))
   add('title', finding.title, (t) => (finding.title = t))
@@ -82,7 +83,8 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   const matches: FieldMatch[] = []
   results.forEach((result, i) => {
     fields[i].set(result.text)
-    for (const m of result.matches) matches.push({ field: fields[i].path, ...m })
+    const { path, offset } = fields[i]
+    for (const m of result.matches) matches.push({ field: path, ...m, start: m.start + offset, end: m.end + offset })
   })
   finding.redactions = addCounts(finding.redactions, summarizeRedactions(matches))
 
@@ -91,13 +93,21 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   return { finding: out, matches }
 }
 
-/** A text field: its path, its text, and how to write the redacted text back. */
+/**
+ * A text field: its path, its text, and how to write the redacted text back. `offset` is where
+ * the text starts in the field, when it's only a part of it (an image's type in its data URL).
+ */
 interface Field {
   path: string
   text: string
   set: (text: string) => void
+  offset: number
 }
-type Add = (path: string, text: string, set: (text: string) => void) => void
+type Add = (path: string, text: string, set: (text: string) => void, offset?: number) => void
+
+const IMAGE_PREFIX = 'data:image/'
+/** What an image's type becomes when a rule matched in it: a placeholder isn't a media type. */
+const REDACTED_IMAGE_TYPE = 'x-redacted'
 
 function addAttachment(attachment: Attachment, path: string, add: Add): void {
   add(`${path}.name`, attachment.name, (t) => (attachment.name = t))
@@ -112,13 +122,24 @@ function addAttachment(attachment: Attachment, path: string, add: Add): void {
       add(`${path}.url`, attachment.url, (t) => (attachment.url = t))
       return
     case 'screenshot':
-    case 'annotated-image':
-      // Parameters (`;name=…`) are text no rule reads; keep only the type and the encoding. They
-      // aren't counted as matches. The image itself isn't redacted (see the README).
-      attachment.dataUrl = attachment.dataUrl.replace(
-        /^(data:image\/[a-z0-9.+-]+)(;[^,]*)?,/i,
-        (_, type: string, params = '') => `${type}${/;base64$/i.test(params) ? ';base64' : ''},`,
+    case 'annotated-image': {
+      // Everything before the payload is text a file can supply. Parameters (`;name=…`) are
+      // dropped, all but the encoding, and aren't counted as matches. The type is read by the
+      // rules like any field (`data:image/<an access key>` is a valid data URL), and replaced
+      // whole when one matches. The image itself isn't redacted (see the README).
+      const comma = attachment.dataUrl.indexOf(',')
+      const [type, ...params] = attachment.dataUrl.slice(IMAGE_PREFIX.length, comma).split(';')
+      const rest = `${params.at(-1)?.toLowerCase() === 'base64' ? ';base64' : ''}${attachment.dataUrl.slice(comma)}`
+      attachment.dataUrl = `${IMAGE_PREFIX}${type}${rest}`
+      add(
+        `${path}.dataUrl`,
+        type,
+        (t) => {
+          if (t !== type) attachment.dataUrl = `${IMAGE_PREFIX}${REDACTED_IMAGE_TYPE}${rest}`
+        },
+        IMAGE_PREFIX.length,
       )
+    }
   }
 }
 

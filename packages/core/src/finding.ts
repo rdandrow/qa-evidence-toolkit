@@ -85,10 +85,13 @@ const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,.+$/i
 // and an optional path/query/fragment. Core stays free of DOM/Node globals such as `URL`.
 const HTTP_URL =
   /^https?:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?(?:[/?#]\S*)?$/i
-// A link `redactFinding` changed: anywhere (host, port, even the scheme, under `deny`), so the
-// http(s) shape can't be required of it. It must hold a placeholder and no whitespace, and
-// start with `http(s)://` or a placeholder, so it's still never a `javascript:` or other link.
-const REDACTED_URL = /^(?:https?:\/\/|(?=\[REDACTED:))(?=\S*\[REDACTED:[a-z0-9-]{1,64}-\d{1,9}\])\S*$/i
+// A link `redactFinding` changed: anywhere (host, port, even the scheme or its slashes, under
+// `deny`), so the http(s) shape can't be required of it. It must hold a placeholder and no
+// whitespace, and start with `http:` or `https:` or with no scheme at all (what's left of a
+// scheme a placeholder cut into isn't one), so it's still never a `javascript:` or other link.
+// A browser skips control characters before a scheme, so they don't hide one here either.
+const REDACTED_URL =
+  /^(?:https?:|(?!\p{Cc}*[a-z][a-z0-9+.-]*:))(?=\S*\[REDACTED:[a-z0-9-]{1,64}-\d{1,9}\])\S*$/iu
 // What the redaction engine names its rules (and `custom`): safe to print in a report as it is.
 const RULE_ID = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
 

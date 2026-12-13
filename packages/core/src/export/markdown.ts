@@ -167,14 +167,18 @@ const IMAGE_EXTENSIONS: Record<string, string[]> = {
 // File systems allow 255 bytes a name: room left for the extension and a `-N` suffix.
 const MAX_STEM = 100
 const MAX_STEM_BYTES = 200
+// For an image type this build doesn't know, whose name becomes the extension.
+const MAX_EXTENSION = 16
 
 /**
- * A safe file name from an attachment's name: letters, digits, spaces, `.`, `_`, `-` and
- * parentheses, with anything else (`/`, `:`, brackets) turned into `-`, so a name can't reach
- * outside the folder or hide itself; with the extension its kind needs.
+ * A safe file name from an attachment's name: letters (with their combining marks), digits,
+ * spaces, `.`, `_`, `-` and parentheses, with anything else (`/`, `:`, brackets) turned into `-`,
+ * so a name can't reach outside the folder or hide itself; with the extension its kind needs.
+ * In Unicode's composed form (NFC): a Mac's disk reads `é` written as one character or as two as
+ * the same name, so two attachments must not differ only in that.
  */
 function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): string {
-  const cleaned = trimChars(attachment.name.replace(/[^\p{L}\p{N} ._()-]+/gu, '-'), '-. ')
+  const cleaned = trimChars(attachment.name.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ._()-]+/gu, '-'), '-. ')
   const name = cleaned || attachment.kind
   const extension = /\.([\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*)$/u.exec(name)?.[1]?.toLowerCase()
 
@@ -183,7 +187,7 @@ function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): stri
     const type = /^data:image\/([a-z0-9.+-]+)/i.exec(attachment.dataUrl)?.[1]?.toLowerCase() ?? 'png'
     const has = Object.hasOwn(IMAGE_EXTENSIONS, type)
       ? IMAGE_EXTENSIONS[type]
-      : [type.replace(/[^a-z0-9]/g, '') || 'img']
+      : [type.replace(/[^a-z0-9]/g, '').slice(0, MAX_EXTENSION) || 'img']
     wanted = { has, add: has[0] }
   } else if (attachment.kind === 'har') {
     wanted = { has: ['har'], add: 'har' }

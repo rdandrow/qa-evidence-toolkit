@@ -167,6 +167,9 @@ describe('redactFinding: links and image data', () => {
     ['https://internal.example.test', 'https://internal.example.test/trace', '[REDACTED:custom-1]/trace'],
     ['8080', 'http://host.test:8080/trace', 'http://host.test:[REDACTED:custom-1]/trace'],
     ['https', 'https://ci.example.test/trace', '[REDACTED:custom-1]://ci.example.test/trace'],
+    ['//ci.example.test', 'https://ci.example.test/trace', 'https:[REDACTED:custom-1]/trace'],
+    ['ttp', 'https://ci.example.test/trace', 'h[REDACTED:custom-1]s://ci.example.test/trace'],
+    [':', 'https://ci.example.test/trace', 'https[REDACTED:custom-1]//ci.example.test/trace'],
   ])('applies deny %j to a trace link as to any field, and the result reads back', (deny, url, redactedUrl) => {
     const { finding: out } = redactFinding(finding({ attachments: [{ kind: 'trace-link', name: 'trace', url }] }), {
       deny: [deny],
@@ -190,6 +193,32 @@ describe('redactFinding: links and image data', () => {
       'data:image/png;base64,iVBORw0KGgo=',
       'data:image/svg+xml,%3Csvg%2F%3E',
     ])
+  })
+
+  it('redacts a secret written as an image data URL\'s type, which is text a file can supply', () => {
+    const image = (dataUrl: string) => ({ kind: 'screenshot' as const, name: 'a', dataUrl, width: 1, height: 1 })
+    const { finding: out, matches } = redactFinding(
+      finding({
+        attachments: [
+          image('data:image/AKIAIOSFODNN7EXAMPLE;name=x;base64,iVBORw0KGgo='),
+          image('data:image/vnd.microsoft.icon;base64,AAAB'),
+          image('data:image/svg+xml,%3Csvg%2F%3E'),
+        ],
+      }),
+    )
+
+    expect(out.attachments.map((a) => (a.kind === 'screenshot' ? a.dataUrl : ''))).toEqual([
+      'data:image/x-redacted;base64,iVBORw0KGgo=',
+      'data:image/vnd.microsoft.icon;base64,AAAB',
+      'data:image/svg+xml,%3Csvg%2F%3E',
+    ])
+    // Positions are in the data URL, like any field's.
+    expect(matches.filter((m) => m.field.startsWith('attachments'))).toEqual([
+      { field: 'attachments[0].dataUrl', ruleId: 'aws-access-key', start: 11, end: 31, value: 'AKIAIOSFODNN7EXAMPLE', placeholder: '[REDACTED:aws-access-key-1]' },
+    ])
+    expect(out.redactions).toContainEqual({ ruleId: 'aws-access-key', count: 1 })
+    expect(validateFinding(JSON.parse(JSON.stringify(out)))).toEqual({ ok: true, finding: out })
+    expect(redactFinding(JSON.parse(JSON.stringify(out)) as Finding).matches).toEqual([])
   })
 })
 

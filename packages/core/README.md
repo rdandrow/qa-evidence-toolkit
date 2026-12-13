@@ -59,17 +59,20 @@ matching line by line:
   adds the counts to its `redactions`. It returns `{ finding, matches }`: a `RedactedFinding`,
   frozen and holding only the model's fields, and every match with the `field` it was in
   (`steps[1]`, `attachments[0].text`), for a preview. Timestamps, severity and image data are
-  left alone, except that an image data URL loses its parameters (`;name=…`, not counted as
-  matches). **Images aren't redacted:** text drawn in a screenshot, the text inside an SVG, and
+  left alone, except for the text before an image data URL's payload: its parameters are dropped
+  (`;name=…`, not counted as matches), and its type is read by the rules and written as
+  `x-redacted` when one matches (listed as a match in `attachments[0].dataUrl`), since
+  `data:image/<an access key>` is a valid data URL. **Images aren't redacted:** text drawn in a screenshot, the text inside an SVG (or any payload that isn't base64, which is plain text), and
   metadata such as EXIF go out as they came in. A trace link is redacted like any text, and
   `validateFinding` accepts the result (`http://[REDACTED:ipv4-1]:8080/trace`) as long as it
-  starts with `http(s)://` or a placeholder and holds no whitespace, so an exported finding
-  reads back. `isRedactedFinding` is true only for a finding it returned, not a copy.
+  holds no whitespace and starts with `http:`, `https:` or no scheme at all (a `deny` can cut
+  into the scheme: `h[REDACTED:custom-1]s://…`), so an exported finding reads back and is
+  never a `javascript:` link. `isRedactedFinding` is true only for a finding it returned, not a copy.
 - **`exportMarkdown(finding)`** and **`exportJson(finding)`**: take only a `RedactedFinding`,
   by type and at run time. The Markdown is a report for Jira and GitHub; each image and text
   attachment comes back as a separate file (`files`), safely named (no path, no hidden file,
   the right extension: a log keeps `.log`, `.txt` or `.json` and gets `.log` added otherwise,
-  at most 100 characters and 200 bytes before it, unique ignoring case) and linked by that name, since Jira doesn't take
+  at most 100 characters and 200 bytes before it, in Unicode's composed form, unique ignoring case) and linked by that name, since Jira doesn't take
   embedded data URLs. The JSON is the whole finding, which `validateFinding` reads back.
 
 The AI provider interface will land here when the phase plan reaches it.

@@ -223,6 +223,9 @@ describe('exportMarkdown: attachment files', () => {
     ['log', 'Été naïve.log', '', 'Été naïve.log'],
     ['log', '...', '', 'log.log'],
     ['har', '[REDACTED:email-1].har', '', 'REDACTED-email-1.har'],
+    ['log', 'Cafe\u0301 re\u0301sume\u0301.log', '', 'Caf\u00e9 r\u00e9sum\u00e9.log'],
+    ['log', '\u0939\u093f\u0902\u0926\u0940.log', '', '\u0939\u093f\u0902\u0926\u0940.log'],
+    ['screenshot', 'shot', `data:image/${'a'.repeat(400)},abc`, `shot.${'a'.repeat(16)}`],
   ])('names a %s called %j safely: %j', (kind, name, dataUrl, expected) => {
     const attachment =
       kind === 'screenshot'
@@ -269,6 +272,19 @@ describe('exportMarkdown: attachment files', () => {
 
     expect(files.map((f) => f.name)).toEqual(['app.log', 'APP-2.log', 'app-2-2.log', 'app-3.log'])
     expect(markdown).toContain('- [APP-2.log](APP-2.log): log')
+  })
+
+  it('gives one name written two ways in Unicode different file names: a Mac\'s disk reads them as one', () => {
+    const { files } = exportMarkdown(
+      redacted({
+        attachments: [
+          { kind: 'log', name: 'Caf\u00e9.log', text: '1' },
+          { kind: 'log', name: 'Cafe\u0301.log', text: '2' },
+        ],
+      }),
+    )
+
+    expect(files.map((f) => f.name)).toEqual(['Caf\u00e9.log', 'Caf\u00e9-2.log'])
   })
 })
 
@@ -321,6 +337,27 @@ describe('exported files hold no known secret', () => {
       exportJson(out),
     ]
     for (const output of outputs) expect(output).not.toContain(secret)
+  })
+})
+
+describe('exported files hold no known secret: an image data URL\'s type', () => {
+  // The type is text a file can supply, in a small alphabet: every sample that fits it.
+  const typed = [...new Set(SECRET_SAMPLES.map((s) => s.secret))].filter(
+    (secret) => /^[a-z0-9.+-]+$/i.test(secret) && redactFinding(finding({ title: secret })).matches.length > 0,
+  )
+
+  it('has samples that can be written as a type', () => {
+    expect(typed.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each(typed)('%s', (secret) => {
+    const out = redacted({
+      attachments: [{ kind: 'screenshot', name: 'shot', dataUrl: `data:image/${secret};base64,iVBORw0KGgo=`, width: 1, height: 1 }],
+    })
+
+    const md = exportMarkdown(out)
+    const outputs = [md.markdown, ...md.files.map((f) => f.name), ...md.files.map((f) => (f.kind === 'text' ? f.text : f.dataUrl)), exportJson(out)]
+    for (const output of outputs) expect(output.toLowerCase()).not.toContain(secret.toLowerCase())
   })
 })
 

@@ -233,10 +233,14 @@ describe('validateFinding', () => {
         'http://host.test:[REDACTED:custom-1]/trace',
         '[REDACTED:custom-1]/trace',
         '[REDACTED:custom-1]://ci.example.test/trace',
+        // `deny` can cut into the scheme or the slashes: what's left is still no other scheme.
+        'https:[REDACTED:custom-1]/trace',
+        'h[REDACTED:custom-1]s://ci.example.test/trace',
+        'https[REDACTED:custom-1]//ci.example.test/trace',
       ]) {
         expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual([])
       }
-      for (const url of ['https://[nope]/t', 'javascript:[REDACTED:ipv4-1]', 'https://a b/[REDACTED:custom-1]', 'x[REDACTED:custom-1]']) {
+      for (const url of ['https://[nope]/t', 'javascript:[REDACTED:ipv4-1]', 'https://a b/[REDACTED:custom-1]', 'data:x[REDACTED:custom-1]', '\u0001javascript:[REDACTED:custom-1]', 'x']) {
         expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual(['attachments[0].url'])
       }
     })
