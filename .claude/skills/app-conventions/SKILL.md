@@ -101,7 +101,7 @@ from, read **before** any await. Add each new store to `watchUnexportedWork`'s l
 - Fields: `TextInput` and `TextArea` (`components/TextField.tsx`), `Select`, `Button`, all
   on the design tokens. Label every field with a wrapping `<label>` or `aria-label`.
 - **A group's name**: a `<fieldset>` is named by a `<legend>` only when the legend is its
-  **first child**. To put an action beside the title (Environment's "Fill from this
+  **first child**. To put an action beside the title (Environment's "Use this
   machine"), name the fieldset with `aria-labelledby` on a heading-row `span` instead, so
   the action stays outside the name. Test a group by `getByRole('group', { name })`: axe
   doesn't flag an unnamed fieldset.
