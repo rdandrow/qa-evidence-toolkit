@@ -7,10 +7,12 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+import { useReportStore } from './report'
 
 /**
  * Whether closing the app would lose something: the comparison has changed since it was last
- * exported or copied. The desktop app asks before closing then.
+ * exported or copied, or the report since it was started, copied or exported. The desktop app
+ * asks before closing then.
  */
 
 /** Everything an export shows, to compare one moment with another. */
@@ -58,7 +60,14 @@ function textBeingTyped(): boolean {
   return draft.trimEnd() !== (existing?.kind === 'text' ? existing.text : '')
 }
 
+/** Whether the report has changed since it last went out. */
+function reportUnsent(): boolean {
+  const { draft, sent } = useReportStore.getState()
+  return draft !== null && draft !== sent && !samePlainData(draft, sent)
+}
+
 export function hasUnexportedWork(): boolean {
+  if (reportUnsent()) return true
   const now = currentWork()
   if (!now) return false
   return !sameWork(useExportedStore.getState().work, now) || textBeingTyped()
@@ -81,6 +90,7 @@ export function watchUnexportedWork(tell: (unexported: boolean) => void): () => 
     useSlotLabelsStore,
     useAnnotationsStore,
     useTextEditorStore,
+    useReportStore,
   ].map((store) => store.subscribe(onChange))
   return () => stops.forEach((stop) => stop())
 }

@@ -21,9 +21,12 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-ci:dependency-upgrades`: dependency PRs and audit fixes.
 - `kit-dev:wrap-up`: end of a session: clean up, record lessons, hand off.
 - `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
+- `audit-pr` (local, until the kit has it): when asked to audit a PR or branch another agent
+  wrote. Load it first: the lenses to look through, reproduce before fixing, fixes on the
+  audited branch, and the report's form. This repo's lenses and probes: the profile's **Audit**.
 - `canvas-check` (local): verify a canvas, annotation, or toolbar change in the browser by
   Konva numbers and screenshots (the Compare version of `browser-check`).
-- `canvas-e2e` (local): before adding or changing a Playwright spec, the page object, e2e helpers,
+- `canvas-e2e` (local): before adding or changing a Playwright spec (Compare or Report), a page object, e2e helpers,
   or `store/testState.ts` (this repo's test state, helpers, samples, mutation table, and traps).
   Load `kit-testing:playwright-e2e` first. To review e2e changes, run `kit-testing:review-tests`
   (it reads its e2e checklist for Playwright specs) with `canvas-e2e`'s **Reviewing** checks.
@@ -31,6 +34,9 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
   their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,
   the shortcuts list, Transformer).
+- `app-conventions` (local): before changing anything around the canvas: `App`, the header and
+  module tabs, a view's menu or paste handling, the close check, forms, or the Report module
+  and its stores (the redaction gate, the preview, environment auto-fill, copy and export).
 
 ## Stack
 
@@ -39,7 +45,7 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 
 ## Repo layout
 
-- `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare now, Report later);
+- `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare and Report, as tabs);
   and the Electron shell that makes it a macOS app (see **Desktop shell**). Its `vite.config.ts` is also its Vitest project config.
 - `packages/core/` — `@qa-evidence-toolkit/core`: the shared evidence model (`Finding`,
   `validateFinding`), the redaction engine (`redact`), and the exporters, which take only a

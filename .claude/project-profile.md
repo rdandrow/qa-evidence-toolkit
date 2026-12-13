@@ -129,8 +129,10 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 - **Done when:** each step's "done when" in section 10.
 - **Conventions skill:** `vite-conventions` (config, env vars, assets, aliases, plugins),
   `canvas-conventions` (the Compare canvas and annotations: coordinates and display scale,
-  sizes, Preview-style selection, Transformer settings), plus the TDD and Konva rules in
-  `CLAUDE.md`.
+  sizes, Preview-style selection, Transformer settings), `app-conventions` (everything
+  around the canvas: the module tabs and what each view mounts, the menu and stray pastes per
+  view, the close check, forms, the two-column layout, and the Report module with its
+  redaction gate), plus the TDD and Konva rules in `CLAUDE.md`.
 
 ## Branching
 
@@ -198,6 +200,18 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
      annotation's node (`getClientRect()`, `text()`, `fontSize()`, `visible()`), and
      `findOne('Transformer').nodes()` the selection. Compare an overlay (the text
      editor) with the node it covers by their bounding rects.
+- **Report check** (any change to Report or the tabs; the rules are in `app-conventions`):
+  1. Load the sample pair in Compare, draw one shape, and press "Start report" in the
+     toolbar. Report shows, the title is "Expected vs Actual", the OS field is filled, and
+     the attachments list both screenshots and the annotated comparison.
+  2. Fill the fields with a secret in them (an email in a step, `?token=` in the URL). The
+     preview shows each as a highlighted `[REDACTED:…]`, with the count above it, and never
+     the value.
+  3. Read screenshots at 1440x900 and 900x700, light and dark. At 900 the preview sits under
+     the fields at its full height: `() => { const p = document.querySelector('[data-testid=report-markdown]'); return p.scrollHeight <= p.clientHeight + 1 }`
+     is true. Look at each group's heading row: its action stays beside the title.
+  4. Switch back to Compare: the canvas and the shape are there, and the button reads
+     "Update report". The console has no errors.
 - **Owner confirmation:** the browser tools are an extra check, not a replacement. The
   owner also confirms user-visible changes by eye before the PR is opened, so list what
   to look at, with the dev server left running.
@@ -228,6 +242,38 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
     `/src/main.tsx`, `/src/App.tsx` and `/src/components/ComparisonCanvas.tsx` each
     return 200 through `curl`; the dev log shows no errors. Say plainly that no visual
     check was done.
+
+## Audit
+
+This repo's facts for the `audit-pr` skill (local until the kit has it).
+
+- **Gates:** the **Baseline** line in **Test**. An audit that skips `npm run e2e` or
+  `npm run e2e:desktop` says so.
+- **Lenses this repo has added** (each from a finding):
+  - **Each tab, both ways.** Only the shown module is mounted. For anything in the header or
+    a store (a notice, the active slot, a load on the way), switch tabs with it there and
+    look again. Found: "Switch to the Compare tab" stayed in the header in Compare (#39).
+  - **Desktop-only paths from every tab.** A menu command reaches whichever view is mounted:
+    run it from Compare and from Report (see the faked bridge below).
+  - **Redaction seams.** Anything that reads the Markdown back (the preview's highlights,
+    counts) depends on the exact placeholder form `redact.ts` and `markdown.ts` write: give
+    it pasted placeholders, escaped ones, and secrets in attachment names and link targets.
+- **Probes:**
+  - **Core and `src/lib`, in plain Node:** a scratch `.mts` that imports
+    `packages/core/src/index.ts` and a framework-free file such as
+    `apps/desktop/src/lib/report.ts` by absolute path runs with
+    `node --experimental-strip-types <file>` from the repo root (the workspace name
+    resolves there). Used to push edge-case drafts through `reportPreview`.
+  - **The desktop bridge, faked in a browser:** with the dev server running, give the page
+    a `window.desktopApp` before it loads, through the Playwright MCP server's run-code
+    tool: `page.addInitScript` that sets a `Proxy` whose known members are the ones under
+    test (`openImages` returning `{ files: [{ name, type, bytes }], leftOut: 0 }`,
+    `systemVersion`, and `onCommand: (fn) => { window.__cmd = fn; return () => {} }`) and
+    whose other members are no-ops; then `page.goto`, and choose a menu item with
+    `page.evaluate(() => window.__cmd('open'))`. Each view registers its own listener on
+    mount, so `__cmd` is always the shown view's. This checks the page's side only; the
+    shell's side is `npm run e2e:desktop`.
+- **Report:** as a PR comment headed "Audit report", once the owner says to post it.
 
 ## CI
 

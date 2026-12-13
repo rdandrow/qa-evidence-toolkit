@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openIntoSlots } from './openImages'
+import { openImagesFromMenu, openIntoSlots } from './openImages'
+import { fakeDesktopApp } from '../test/fakeDesktopApp'
+import { useAppViewStore } from '../store/appView'
 import { takeDrops } from './slotDrop'
 import { SLOT_IDS, type SlotId } from './slots'
 import { useActiveSlotStore } from '../store/activeSlot'
@@ -74,5 +76,31 @@ describe('openIntoSlots', () => {
 
     expect(mounted).toHaveBeenCalledTimes(1)
     expect(taken).toEqual([['C', '1.png']])
+  })
+})
+
+describe('openImagesFromMenu', () => {
+  it('stays on Report when the dialog is cancelled', async () => {
+    const app = fakeDesktopApp()
+    useAppViewStore.setState({ view: 'report' })
+
+    openImagesFromMenu()
+    await vi.waitFor(() => expect(app.openImages).toHaveBeenCalledWith(SLOT_IDS.length))
+    await Promise.resolve()
+
+    expect(useAppViewStore.getState().view).toBe('report')
+  })
+
+  it('shows Compare once images are chosen, so its slots are there to take them', async () => {
+    const app = fakeDesktopApp()
+    app.openImages.mockResolvedValue({
+      files: [{ name: 'shot.png', type: 'image/png', bytes: new Uint8Array([1]) }],
+      leftOut: 0,
+    })
+    useAppViewStore.setState({ view: 'report' })
+
+    openImagesFromMenu()
+
+    await vi.waitFor(() => expect(useAppViewStore.getState().view).toBe('compare'))
   })
 })

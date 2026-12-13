@@ -198,3 +198,33 @@ test('copies the comparison and pastes it back as an image', { tag: '@clipboard'
 
   await expect.poll(async () => (await compare.state()).slots.B).toMatchObject({ ...layout!.canvas })
 })
+
+test('fills the report with the Mac’s own version, and undoes typing in it from the menu', async ({ shell, report }) => {
+  await report.reportTab.click()
+  await report.startBlankButton.click()
+  // The real version, from the preload: the user agent's is frozen at 10.15.7.
+  const version = execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim().replace(/(?:\.0)+$/, '')
+  await expect(report.field('OS')).toHaveValue(`macOS ${version}`)
+  await expect(report.field('Browser')).toHaveValue('')
+  await expect.poll(() => shell.menuItemEnabled('export')).toBe(false)
+  await report.write('OS', 'macOS 10.15')
+  await report.useThisMachineButton.click()
+  await expect(report.field('OS')).toHaveValue(`macOS ${version}`)
+
+  await report.field('Title').pressSequentially('Save moves')
+  await shell.chooseMenuItem('undo')
+
+  await expect(report.field('Title')).not.toHaveValue('Save moves')
+})
+
+test('asks before a close loses a report that was not copied', async ({ shell, report }) => {
+  await report.reportTab.click()
+  await report.startBlankButton.click()
+  await report.write('Title', 'Save button moves')
+  await shell.answerCloseQuestion('cancel')
+
+  await shell.leave('close')
+
+  await expect.poll(() => shell.timesAskedToClose()).toBe(1)
+  expect(await shell.windowCount()).toBe(1)
+})

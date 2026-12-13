@@ -4,6 +4,8 @@ import { CHANNELS } from './channels'
 
 /** Everything the page gets from the desktop app: these few calls, and nothing of Electron's. */
 const desktopApp: DesktopApp = {
+  // The real macOS version (`os.release()` gives the kernel's); a sandboxed preload has it.
+  systemVersion: process.getSystemVersion(),
   saveImage: (name, png) => ipcRenderer.invoke(CHANNELS.saveImage, name, png),
   openImages: (most) => ipcRenderer.invoke(CHANNELS.openImages, most),
   setHasImage: (hasImage) => ipcRenderer.send(CHANNELS.hasImage, hasImage),

@@ -5,6 +5,7 @@ import { ImageSlot } from './ImageSlot'
 import { dropOnSlot } from '../lib/slotDrop'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useActiveSlotStore } from '../store/activeSlot'
+import { useSlotErrorsStore } from '../store/slotLoads'
 import { DEFAULT_LABELS, LABEL_COUNTER_FROM, LABEL_MAX_LENGTH, useSlotLabelsStore } from '../store/slotLabels'
 
 /** Loads held back by the fake image (any WebP), for a test to finish in the order it wants. */
@@ -47,7 +48,44 @@ describe('ImageSlot', () => {
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
     useActiveSlotStore.setState({ active: null, loading: [] })
     useSlotLabelsStore.setState({ labels: { ...DEFAULT_LABELS } })
+    useSlotErrorsStore.setState({ errors: {} })
     heldLoads = []
+  })
+
+  describe('when its card leaves the page (another tab is shown) and comes back', () => {
+    it('still puts an image that was on the way in the slot', async () => {
+      const { unmount } = render(<ImageSlot slot="A" />)
+      fireDrop(screen.getByTestId('slot-A-dropzone'), [new File(['x'], 'big.webp', { type: 'image/webp' })])
+      await waitFor(() => expect(heldLoads).toHaveLength(1))
+
+      unmount()
+      heldLoads[0].width = 50
+      heldLoads[0].height = 50
+      heldLoads[0].onload?.()
+
+      await waitFor(() => expect(useImageSlotsStore.getState().slots.A?.name).toBe('big.webp'))
+      expect(useActiveSlotStore.getState().loading).toEqual([])
+    })
+
+    it('still says why the last file was refused', async () => {
+      const { unmount } = render(<ImageSlot slot="A" />)
+      fireDrop(screen.getByTestId('slot-A-dropzone'), [makeTextFile()])
+      expect(await screen.findByRole('alert')).toHaveTextContent('That file is not an image.')
+
+      unmount()
+      render(<ImageSlot slot="A" />)
+
+      expect(screen.getByRole('alert')).toHaveTextContent('That file is not an image.')
+    })
+
+    it('stays the paste target it was', () => {
+      useActiveSlotStore.setState({ active: 'A' })
+      const { unmount } = render(<ImageSlot slot="A" />)
+
+      unmount()
+
+      expect(useActiveSlotStore.getState().active).toBe('A')
+    })
   })
 
   afterEach(() => {

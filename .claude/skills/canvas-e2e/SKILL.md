@@ -1,6 +1,6 @@
 ---
 name: canvas-e2e
-description: Write, change, or review Playwright end-to-end tests for the Compare app in apps/desktop/e2e - this repo's test state, ComparePage helpers, samples, mutation table, pixel checks, and the traps met so far. Use before adding or editing any spec, the ComparePage page object, e2e support or data files, store/testState.ts, or a test id or accessible name a spec relies on; when a canvas, annotation, intake or toolbar change needs e2e coverage; and with kit-testing:review-tests on any branch that touches them.
+description: Write, change, or review Playwright end-to-end tests for the app in apps/desktop/e2e and e2e-desktop (Compare's canvas and the Report tab) - this repo's test state, the ComparePage and ReportPage page objects, samples, mutation table, pixel checks, and the traps met so far. Use before adding or editing any spec, a page object, e2e support or data files, store/testState.ts, or a test id or accessible name a spec relies on; when a canvas, annotation, intake or toolbar change needs e2e coverage; and with kit-testing:review-tests on any branch that touches them.
 ---
 
 The general rules are the kit's: load `kit-testing:playwright-e2e` first (page objects,
@@ -52,6 +52,21 @@ counts.
   the canvas appeared.
 - Poll after any action, then read once more for details:
   `await expect.poll(async () => (await compare.state()).annotations).toHaveLength(1)`.
+
+## The Report tab
+
+`ReportPage` (`e2e/pages/ReportPage.ts`, the `report` fixture in both suites) drives Report on
+the page `compare` opened. Report reads its result from the DOM (the fields, and the preview as
+text with `<mark>` placeholders), not from `TestState`.
+
+- **A report of the comparison starts in Compare** (`report.startReportButton`): the annotated
+  image is drawn from Compare's canvas, which isn't mounted while Report shows.
+- **Placeholders come in the template's order, numbered per rule**: the title, the summary (the
+  title again while it's empty), the steps, then Expected and Actual. `email-1` and
+  `url-token-1` in one report, not `url-token-2`.
+- **The environment differs by machine.** Playwright's Chromium device reports a Windows user
+  agent even on a Mac, so assert the OS field isn't empty, not what it says. The desktop suite
+  can check it exactly, against `sw_vers`.
 
 ## Driving the canvas
 
@@ -143,6 +158,12 @@ mutation takes a few seconds. Mutations that worked:
 | an oversized export is refused | delete the `fitsOneCanvas` check in `renderComparison` | says why when the image would be too large |
 | an export looks the same in both themes | a `matchMedia` color on the canvas background | exports the same image in the dark theme |
 | text cut at a panel is reported | `skipStroke: true` → a width of 0 in `markupLeftOut` | says when text that runs onto an empty panel |
+| a report keeps its writing when the comparison comes again | `if (true)` for `if (!state.draft)` in the `report` store's `start` | brings the comparison into the report again |
+| Copy Markdown copies the redacted report | write `draft.title` in `copyReportMarkdown` | shows the report redacted as it is written |
+| the preview's placeholders are legible | `text-ink-muted` for `text-on-accent` on the `<mark>` | the Report tab (a11y, both themes) |
+| the desktop app's real macOS version | `'10.15.7'` for `process.getSystemVersion()` in `preload.ts` | fills the report with the Mac's own version (`e2e:desktop`) |
+| the stacked preview at its full height | `min-h-0` on the preview's `<section>` at every width (and the `<pre>`'s `flex-1 overflow-auto`) | puts the preview under the fields, at its full height |
+| Report listens to the menu (its Undo reaches a field) | `void useMenuCommands.length; void ({` for `useMenuCommands({` in `ReportView` | the same desktop test |
 
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
 CI a test that passes only on a retry fails the run (`failOnFlakyTests`).
