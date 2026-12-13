@@ -93,6 +93,7 @@ export async function detectEnvironment(): Promise<Environment> {
   return describeEnvironment({
     userAgent: navigator.userAgent,
     systemVersion,
-    platformVersion: systemVersion === undefined ? await platformVersion() : undefined,
+    // Wanted everywhere but the desktop app on macOS: on Windows its system version is the kernel's.
+    platformVersion: await platformVersion(),
   })
 }

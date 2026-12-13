@@ -74,6 +74,18 @@ describe('detectEnvironment', () => {
     expect(await detectEnvironment()).toEqual({ os: 'macOS', browser: 'Safari 26.1' })
   })
 
+  it('asks for the platform version in the desktop app on Windows, where the system version is the kernel’s', async () => {
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Electron/45.6.1 Safari/537.36',
+      userAgentData: { getHighEntropyValues: () => Promise.resolve({ platformVersion: '19.0.0' }) },
+    })
+    const app = fakeDesktopApp()
+    Object.assign(window.desktopApp!, { systemVersion: '10.0.22631' })
+    void app
+
+    expect(await detectEnvironment()).toEqual({ os: 'Windows 11' })
+  })
+
   it("uses the desktop app's system version", async () => {
     vi.stubGlobal('navigator', { userAgent: ELECTRON_MAC })
     fakeDesktopApp()

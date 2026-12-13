@@ -64,12 +64,18 @@ export interface ReportPreview {
   markdown: string
   /** How many secrets were redacted in it. */
   matches: number
+  /** Each placeholder the redaction wrote, once: only these are highlighted. */
+  placeholders: string[]
 }
 
 /** The report as it would go out: redacted, then written as Markdown. */
 export function reportPreview(draft: Finding): ReportPreview {
   const { finding, matches } = redactFinding({ ...draft, title: draft.title.trim() ? draft.title : UNTITLED })
-  return { markdown: exportMarkdown(finding).markdown, matches: matches.length }
+  return {
+    markdown: exportMarkdown(finding).markdown,
+    matches: matches.length,
+    placeholders: [...new Set(matches.map((match) => match.placeholder))],
+  }
 }
 
 export interface PreviewSegment {
@@ -78,15 +84,21 @@ export interface PreviewSegment {
   redacted: boolean
 }
 
-// What the redaction engine writes in place of a secret (`redact.ts`), with the backslashes
-// Markdown link text puts before its brackets (an attachment's name).
-const PLACEHOLDER = /\\?\[REDACTED:[a-z0-9-]{1,64}-\d{1,9}\\?\]/g
+// What the redaction engine writes in place of a secret (`redact.ts`): as it is, or with both
+// brackets escaped, as Markdown link text has them (an attachment's name).
+const PLACEHOLDER = /\\\[(REDACTED:[a-z0-9-]{1,64}-\d{1,9})\\\]|\[(REDACTED:[a-z0-9-]{1,64}-\d{1,9})\]/g
 
-/** `markdown` cut into plain text and placeholders, for the preview to highlight. */
-export function previewSegments(markdown: string): PreviewSegment[] {
+/**
+ * `markdown` cut into plain text and the placeholders in `placeholders`, for the preview to
+ * highlight. Text shaped like a placeholder that the redaction didn't write (pasted from an
+ * earlier report) stays plain.
+ */
+export function previewSegments(markdown: string, placeholders: readonly string[]): PreviewSegment[] {
+  const written = new Set(placeholders)
   const segments: PreviewSegment[] = []
   let from = 0
   for (const match of markdown.matchAll(PLACEHOLDER)) {
+    if (!written.has(`[${match[1] ?? match[2]}]`)) continue
     if (match.index > from) segments.push({ text: markdown.slice(from, match.index), redacted: false })
     segments.push({ text: match[0], redacted: true })
     from = match.index + match[0].length

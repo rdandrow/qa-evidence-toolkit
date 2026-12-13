@@ -5,7 +5,7 @@ import { previewSegments, type ReportPreview as Preview } from '../lib/report'
  * highlighted. It's never rendered as HTML, so nothing a report holds can run in the app.
  */
 export function ReportPreview({ preview }: { preview: Preview | Error }) {
-  const segments = preview instanceof Error ? null : previewSegments(preview.markdown)
+  const segments = preview instanceof Error ? null : previewSegments(preview.markdown, preview.placeholders)
   const highlights = segments?.filter((segment) => segment.redacted).length ?? 0
   return (
     <section aria-labelledby="report-preview-heading" className="flex flex-col gap-2 min-[1100px]:min-h-0">

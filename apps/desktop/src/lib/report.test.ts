@@ -105,8 +105,10 @@ describe('reportPreview', () => {
 })
 
 describe('previewSegments', () => {
-  it('marks each placeholder so the preview can highlight it', () => {
-    expect(previewSegments('Mail [REDACTED:email-1] or [REDACTED:ip-2].')).toEqual([
+  const written = ['[REDACTED:email-1]', '[REDACTED:ip-2]']
+
+  it('marks each placeholder the redaction wrote, so the preview can highlight it', () => {
+    expect(previewSegments('Mail [REDACTED:email-1] or [REDACTED:ip-2].', written)).toEqual([
       { text: 'Mail ', redacted: false },
       { text: '[REDACTED:email-1]', redacted: true },
       { text: ' or ', redacted: false },
@@ -115,15 +117,37 @@ describe('previewSegments', () => {
     ])
   })
 
-  it('marks a placeholder that link text escaped', () => {
-    expect(previewSegments('[trace for \\[REDACTED:email-1\\]](x)')).toEqual([
+  it('marks a placeholder that link text escaped, both brackets and nothing more', () => {
+    expect(previewSegments('[trace for \\[REDACTED:email-1\\]](x)', written)).toEqual([
       { text: '[trace for ', redacted: false },
       { text: '\\[REDACTED:email-1\\]', redacted: true },
       { text: '](x)', redacted: false },
     ])
   })
 
+  it("leaves a backslash the person wrote outside the mark", () => {
+    expect(previewSegments('C:\\[REDACTED:email-1]', written)).toEqual([
+      { text: 'C:\\', redacted: false },
+      { text: '[REDACTED:email-1]', redacted: true },
+    ])
+  })
+
+  it('leaves text shaped like a placeholder alone when the redaction did not write it', () => {
+    expect(previewSegments('seen with [REDACTED:email-7]', written)).toEqual([
+      { text: 'seen with [REDACTED:email-7]', redacted: false },
+    ])
+  })
+
   it('is one plain segment when nothing was redacted', () => {
-    expect(previewSegments('# Title\n')).toEqual([{ text: '# Title\n', redacted: false }])
+    expect(previewSegments('# Title\n', [])).toEqual([{ text: '# Title\n', redacted: false }])
+  })
+})
+
+describe('reportPreview placeholders', () => {
+  it('lists the placeholders the redaction wrote, and not one the person pasted', () => {
+    const preview = reportPreview({ ...blankReport('r', now), title: 'Mail qa@example.com', notes: 'seen with [REDACTED:email-1]' })
+
+    expect(preview.placeholders).toEqual(['[REDACTED:email-2]'])
+    expect(preview.markdown).toContain('seen with [REDACTED:email-1]')
   })
 })

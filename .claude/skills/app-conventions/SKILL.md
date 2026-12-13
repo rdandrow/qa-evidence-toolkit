@@ -70,9 +70,12 @@ from, read **before** any await. Add each new store to `watchUnexportedWork`'s l
   included, unless blank) and every other attachment stays, and the environment is kept.
 - "Start report" says when markup on an empty panel was left out of the annotated image,
   as Export and Copy do (`markupLeftOut()`, asked after the stub is drawn).
-- The preview's count is of the highlights it shows (the summary repeating the title
-  repeats its placeholders), and a placeholder in link text is escaped (`\[REDACTED:…\]`):
-  `previewSegments` matches both forms.
+- The preview highlights and counts only the placeholders the redaction **wrote**
+  (`reportPreview(...).placeholders`): text shaped like one that the person pasted from an
+  earlier report stays plain. The count is of the highlights (the summary repeating the
+  title repeats its placeholders). Link text escapes both brackets (`\[REDACTED:…\]`), and
+  `previewSegments` takes that form only as a pair, so a backslash the person wrote before
+  a placeholder stays outside the mark.
 - Placeholders are numbered per rule and appear in the template's order: title, summary
   (the title again while the summary is empty), environment, steps, expected, actual, notes.
 

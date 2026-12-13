@@ -42,8 +42,14 @@ export async function startReportFromComparison(detect = detectEnvironment): Pro
     show(NO_COMPARISON, 'error')
     return
   }
-  // Asked now, as an export asks: drawing the stub committed any open text edit.
-  const leftOut = markupLeftOut()
+  // Asked now, as an export asks: drawing the stub committed any open text edit. Only a
+  // message hangs on it, so a failure to tell doesn't stop the report.
+  let leftOut = false
+  try {
+    leftOut = markupLeftOut()
+  } catch {
+    leftOut = false
+  }
   clear()
   begin(comparison, await detectOrNothing(detect))
   if (leftOut) show(MARKUP_LEFT_OUT_OF_REPORT, 'info')

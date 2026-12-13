@@ -61,6 +61,18 @@ describe('starting a report', () => {
     expect(useNoticeStore.getState().notice).toMatchObject({ message: MARKUP_LEFT_OUT_OF_REPORT, tone: 'info' })
   })
 
+  it('still starts the report when asking about left-out markup fails', async () => {
+    comparisonFindingStub.mockReturnValue(stub)
+    markupLeftOut.mockImplementation(() => {
+      throw new Error('stage torn down')
+    })
+
+    await startReportFromComparison(() => Promise.resolve(detected))
+
+    expect(useAppViewStore.getState().view).toBe('report')
+    expect(useReportStore.getState().draft).not.toBeNull()
+  })
+
   it('stays in Compare and says why when there is no comparison to take', async () => {
     comparisonFindingStub.mockReturnValue(null)
 

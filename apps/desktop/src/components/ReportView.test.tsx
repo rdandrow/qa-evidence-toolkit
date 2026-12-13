@@ -145,6 +145,14 @@ describe('ReportView', () => {
     expect(screen.getByText('2 items redacted')).toBeInTheDocument()
   })
 
+  it('does not count or mark placeholder text the person pasted in', () => {
+    startWith({ title: 'Save button moves', notes: 'seen with [REDACTED:email-1]' })
+    render(<ReportView />)
+
+    expect(within(markdown()).queryAllByText(/REDACTED/, { selector: 'mark' })).toEqual([])
+    expect(screen.getByText('Nothing redacted')).toBeInTheDocument()
+  })
+
   it('names a report with no title in the preview', () => {
     startWith()
     render(<ReportView />)
