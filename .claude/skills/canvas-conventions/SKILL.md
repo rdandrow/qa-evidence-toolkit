@@ -244,6 +244,8 @@ How it's built:
 
 ## The page around the canvas
 
+The module tabs, other views, forms and the Report module are in `app-conventions`.
+
 Settled with the owner in the UI polish pass (reference: macOS Preview):
 - One header (the suite's name, the module, messages, "?"), the slots as compact cards, one
   toolbar of icon buttons, then the canvas. Every icon button has an `aria-label` and a

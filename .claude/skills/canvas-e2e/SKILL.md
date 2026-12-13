@@ -1,6 +1,6 @@
 ---
 name: canvas-e2e
-description: Write, change, or review Playwright end-to-end tests for the Compare app in apps/desktop/e2e - this repo's test state, ComparePage helpers, samples, mutation table, pixel checks, and the traps met so far. Use before adding or editing any spec, the ComparePage page object, e2e support or data files, store/testState.ts, or a test id or accessible name a spec relies on; when a canvas, annotation, intake or toolbar change needs e2e coverage; and with kit-testing:review-tests on any branch that touches them.
+description: Write, change, or review Playwright end-to-end tests for the app in apps/desktop/e2e and e2e-desktop (Compare's canvas and the Report tab) - this repo's test state, the ComparePage and ReportPage page objects, samples, mutation table, pixel checks, and the traps met so far. Use before adding or editing any spec, a page object, e2e support or data files, store/testState.ts, or a test id or accessible name a spec relies on; when a canvas, annotation, intake or toolbar change needs e2e coverage; and with kit-testing:review-tests on any branch that touches them.
 ---
 
 The general rules are the kit's: load `kit-testing:playwright-e2e` first (page objects,

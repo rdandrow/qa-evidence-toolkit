@@ -129,8 +129,10 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 - **Done when:** each step's "done when" in section 10.
 - **Conventions skill:** `vite-conventions` (config, env vars, assets, aliases, plugins),
   `canvas-conventions` (the Compare canvas and annotations: coordinates and display scale,
-  sizes, Preview-style selection, Transformer settings), plus the TDD and Konva rules in
-  `CLAUDE.md`.
+  sizes, Preview-style selection, Transformer settings), `app-conventions` (everything
+  around the canvas: the module tabs and what each view mounts, the menu and stray pastes per
+  view, the close check, forms, the two-column layout, and the Report module with its
+  redaction gate), plus the TDD and Konva rules in `CLAUDE.md`.
 
 ## Branching
 
@@ -198,6 +200,18 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
      annotation's node (`getClientRect()`, `text()`, `fontSize()`, `visible()`), and
      `findOne('Transformer').nodes()` the selection. Compare an overlay (the text
      editor) with the node it covers by their bounding rects.
+- **Report check** (any change to Report or the tabs; the rules are in `app-conventions`):
+  1. Load the sample pair in Compare, draw one shape, and press "Start report" in the
+     toolbar. Report shows, the title is "Expected vs Actual", the OS field is filled, and
+     the attachments list both screenshots and the annotated comparison.
+  2. Fill the fields with a secret in them (an email in a step, `?token=` in the URL). The
+     preview shows each as a highlighted `[REDACTED:…]`, with the count above it, and never
+     the value.
+  3. Read screenshots at 1440x900 and 900x700, light and dark. At 900 the preview sits under
+     the fields at its full height: `() => { const p = document.querySelector('[data-testid=report-markdown]'); return p.scrollHeight <= p.clientHeight + 1 }`
+     is true. Look at each group's heading row: its action stays beside the title.
+  4. Switch back to Compare: the canvas and the shape are there, and the button reads
+     "Update report". The console has no errors.
 - **Owner confirmation:** the browser tools are an extra check, not a replacement. The
   owner also confirms user-visible changes by eye before the PR is opened, so list what
   to look at, with the dev server left running.
