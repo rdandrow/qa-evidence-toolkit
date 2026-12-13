@@ -224,13 +224,19 @@ describe('validateFinding', () => {
       }
     })
 
-    it('accepts a trace link whose host was redacted, so an exported finding reads back', () => {
+    it('accepts a trace link that redaction changed, so an exported finding reads back', () => {
       const link = { kind: 'trace-link', name: 'trace' }
 
-      for (const url of ['http://[REDACTED:ipv4-1]:8080/trace', 'https://ci.[REDACTED:custom-1].test/t', 'https://[REDACTED:custom-2]']) {
+      for (const url of [
+        'http://[REDACTED:ipv4-1]:8080/trace',
+        'https://ci.[REDACTED:custom-1].test/t',
+        'http://host.test:[REDACTED:custom-1]/trace',
+        '[REDACTED:custom-1]/trace',
+        '[REDACTED:custom-1]://ci.example.test/trace',
+      ]) {
         expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual([])
       }
-      for (const url of ['https://[nope]/t', 'https://[REDACTED:email-1]@ci.example.test/t', 'javascript://[REDACTED:ipv4-1]']) {
+      for (const url of ['https://[nope]/t', 'javascript:[REDACTED:ipv4-1]', 'https://a b/[REDACTED:custom-1]', 'x[REDACTED:custom-1]']) {
         expect(errorPaths(validFinding({ attachments: [{ ...link, url }] })), url).toEqual(['attachments[0].url'])
       }
     })

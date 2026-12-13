@@ -97,7 +97,7 @@ function block(text: string): string {
 function steps(list: readonly string[]): string {
   return list
     // A number or bullet the person typed would make a list inside the list.
-    .map((step) => block(step).replace(/^(?:\d{1,9}[.)]|[-*+])[ \t]+/, ''))
+    .map((step) => block(step).replace(/^(?:(?:\d{1,9}[.)]|[-*+])(?:[ \t]+|$))+/, ''))
     .filter((step) => step !== '')
     .map((step, i) => {
       const marker = `${i + 1}. `
@@ -141,7 +141,9 @@ const IMAGE_EXTENSIONS: Record<string, string[]> = {
   'svg+xml': ['svg'],
 }
 
+// File systems allow 255 bytes a name: room left for the extension and a `-N` suffix.
 const MAX_STEM = 100
+const MAX_STEM_BYTES = 200
 
 /**
  * A safe file name from an attachment's name: letters, digits, spaces, `.`, `_`, `-` and
@@ -176,8 +178,22 @@ function fileName(attachment: Exclude<Attachment, { kind: 'trace-link' }>): stri
         ? [name.slice(0, -extension.length - 1), name.slice(-extension.length)]
         : [name, '']
   // By whole characters (not UTF-16 units, which can split one), then trimmed again.
-  const short = Array.from(stem).slice(0, MAX_STEM).join('').replace(/[-. ]+$/, '') || attachment.kind
+  const short = truncate(stem).replace(/[-. ]+$/, '') || attachment.kind
   return `${short}${ext ? `.${ext}` : ''}`
+}
+
+/** At most MAX_STEM characters and MAX_STEM_BYTES bytes of UTF-8, cut between characters. */
+function truncate(stem: string): string {
+  let out = ''
+  let bytes = 0
+  let count = 0
+  for (const char of stem) {
+    const code = char.codePointAt(0) ?? 0
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+    if (++count > MAX_STEM || bytes > MAX_STEM_BYTES) break
+    out += char
+  }
+  return out
 }
 
 /** Gives each file a name no other has, ignoring case (a Mac's disk does): `a.log`, `a-2.log`. */

@@ -174,9 +174,13 @@ describe('exportMarkdown: text that Markdown would read differently', () => {
   })
 
   it('does not number steps twice when the person numbered or bulleted them', () => {
-    const { markdown } = exportMarkdown(redacted({ steps: ['1. Open the app', '2) Click Save', '- Close it', '10.5 MB upload'] }))
+    const { markdown } = exportMarkdown(
+      redacted({ steps: ['1. Open the app', '2) Click Save', '1.', '-', '3. - Close it', '10.5 MB upload', '-5 degrees'] }),
+    )
 
-    expect(markdown).toContain('## Steps to reproduce\n\n1. Open the app\n2. Click Save\n3. Close it\n4. 10.5 MB upload\n')
+    expect(markdown).toContain(
+      '## Steps to reproduce\n\n1. Open the app\n2. Click Save\n3. Close it\n4. 10.5 MB upload\n5. -5 degrees\n',
+    )
   })
 
   it('encodes a backslash and control characters in a link target', () => {
@@ -234,8 +238,8 @@ describe('exportMarkdown: attachment files', () => {
     )
   })
 
-  it('shortens by whole characters, and trims what the cut leaves at the end', () => {
-    const astral = '\u{20000}'.repeat(150)
+  it('shortens by whole characters to 200 UTF-8 bytes, and trims what the cut leaves at the end', () => {
+    const astral = '\u{20000}'.repeat(150) // 4 bytes each in UTF-8
     const spaced = `${'a'.repeat(99)} ${'b'.repeat(50)}`
     const names = exportMarkdown(
       redacted({
@@ -246,7 +250,7 @@ describe('exportMarkdown: attachment files', () => {
       }),
     ).files.map((f) => f.name)
 
-    expect(names).toEqual([`${'\u{20000}'.repeat(100)}.log`, `${'a'.repeat(99)}.log`])
+    expect(names).toEqual([`${'\u{20000}'.repeat(50)}.log`, `${'a'.repeat(99)}.log`])
   })
 
   it('gives two attachments with the same name (in any case) different file names', () => {

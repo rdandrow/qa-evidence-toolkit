@@ -59,14 +59,17 @@ matching line by line:
   adds the counts to its `redactions`. It returns `{ finding, matches }`: a `RedactedFinding`,
   frozen and holding only the model's fields, and every match with the `field` it was in
   (`steps[1]`, `attachments[0].text`), for a preview. Timestamps, severity and image data are
-  left alone, except that an image data URL loses its parameters (`;name=…`). A trace link is
-  redacted after its scheme; a redacted host (`http://[REDACTED:ipv4-1]:8080/trace`) still
-  validates, so an exported finding reads back. `isRedactedFinding` is true only for a finding it returned, not a copy.
+  left alone, except that an image data URL loses its parameters (`;name=…`, not counted as
+  matches). **Images aren't redacted:** text drawn in a screenshot, the text inside an SVG, and
+  metadata such as EXIF go out as they came in. A trace link is redacted like any text, and
+  `validateFinding` accepts the result (`http://[REDACTED:ipv4-1]:8080/trace`) as long as it
+  starts with `http(s)://` or a placeholder and holds no whitespace, so an exported finding
+  reads back. `isRedactedFinding` is true only for a finding it returned, not a copy.
 - **`exportMarkdown(finding)`** and **`exportJson(finding)`**: take only a `RedactedFinding`,
   by type and at run time. The Markdown is a report for Jira and GitHub; each image and text
   attachment comes back as a separate file (`files`), safely named (no path, no hidden file,
   the right extension: a log keeps `.log`, `.txt` or `.json` and gets `.log` added otherwise,
-  unique ignoring case) and linked by that name, since Jira doesn't take
+  at most 100 characters and 200 bytes before it, unique ignoring case) and linked by that name, since Jira doesn't take
   embedded data URLs. The JSON is the whole finding, which `validateFinding` reads back.
 
 The AI provider interface will land here when the phase plan reaches it.

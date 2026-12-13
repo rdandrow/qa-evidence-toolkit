@@ -153,7 +153,7 @@ describe('redactFinding', () => {
 })
 
 describe('redactFinding: links and image data', () => {
-  it('redacts a trace link after its scheme, so a redacted host still reads back', () => {
+  it('redacts a trace link like any other text, and a redacted host still reads back', () => {
     const { finding: out, matches } = redactFinding(
       finding({ attachments: [{ kind: 'trace-link', name: 'trace', url: 'http://192.168.1.20:8080/trace' }] }),
     )
@@ -163,14 +163,17 @@ describe('redactFinding: links and image data', () => {
     expect(validateFinding(JSON.parse(JSON.stringify(out)))).toEqual({ ok: true, finding: out })
   })
 
-  it('never redacts the scheme, even when deny matches it', () => {
-    const url = 'https://ci.example.test/trace'
-
+  it.each([
+    ['https://internal.example.test', 'https://internal.example.test/trace', '[REDACTED:custom-1]/trace'],
+    ['8080', 'http://host.test:8080/trace', 'http://host.test:[REDACTED:custom-1]/trace'],
+    ['https', 'https://ci.example.test/trace', '[REDACTED:custom-1]://ci.example.test/trace'],
+  ])('applies deny %j to a trace link as to any field, and the result reads back', (deny, url, redactedUrl) => {
     const { finding: out } = redactFinding(finding({ attachments: [{ kind: 'trace-link', name: 'trace', url }] }), {
-      deny: ['https'],
+      deny: [deny],
     })
 
-    expect(out.attachments[0]).toMatchObject({ url })
+    expect(out.attachments[0]).toMatchObject({ url: redactedUrl })
+    expect(validateFinding(JSON.parse(JSON.stringify(out)))).toEqual({ ok: true, finding: out })
   })
 
   it('drops the parameters of an image data URL, which can carry text, and keeps the image', () => {

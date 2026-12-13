@@ -61,7 +61,7 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   // Every text field, as a path and a way to write its redacted text back into `finding`,
   // which is validateFinding's own copy.
   const fields: Field[] = []
-  const add: Add = (path, text, set, offset = 0) => fields.push({ path, text, set, offset })
+  const add: Add = (path, text, set) => fields.push({ path, text, set })
 
   add('id', finding.id, (t) => (finding.id = t))
   add('title', finding.title, (t) => (finding.title = t))
@@ -82,8 +82,7 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   const matches: FieldMatch[] = []
   results.forEach((result, i) => {
     fields[i].set(result.text)
-    const { path, offset } = fields[i]
-    for (const m of result.matches) matches.push({ field: path, ...m, start: m.start + offset, end: m.end + offset })
+    for (const m of result.matches) matches.push({ field: fields[i].path, ...m })
   })
   finding.redactions = addCounts(finding.redactions, summarizeRedactions(matches))
 
@@ -92,15 +91,13 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   return { finding: out, matches }
 }
 
-/** A text field: its path, its text, how to write the redacted text back, and where it starts. */
+/** A text field: its path, its text, and how to write the redacted text back. */
 interface Field {
   path: string
   text: string
   set: (text: string) => void
-  /** How far into the field `text` starts: matches are given from the field's start. */
-  offset: number
 }
-type Add = (path: string, text: string, set: (text: string) => void, offset?: number) => void
+type Add = (path: string, text: string, set: (text: string) => void) => void
 
 function addAttachment(attachment: Attachment, path: string, add: Add): void {
   add(`${path}.name`, attachment.name, (t) => (attachment.name = t))
@@ -109,16 +106,15 @@ function addAttachment(attachment: Attachment, path: string, add: Add): void {
     case 'har':
       add(`${path}.text`, attachment.text, (t) => (attachment.text = t))
       return
-    case 'trace-link': {
-      // Everything after the scheme, which validateFinding has checked is http(s): the host can
-      // be a secret (an IP address), and a redacted one still reads back, but a scheme can't be.
-      const scheme = /^https?:\/\//i.exec(attachment.url)?.[0] ?? ''
-      add(`${path}.url`, attachment.url.slice(scheme.length), (t) => (attachment.url = scheme + t), scheme.length)
+    case 'trace-link':
+      // Like any text, so `deny` reaches it as it does every other field; validateFinding takes
+      // the result back however much of it was redacted.
+      add(`${path}.url`, attachment.url, (t) => (attachment.url = t))
       return
-    }
     case 'screenshot':
     case 'annotated-image':
-      // Parameters (`;name=…`) are text no rule reads; keep only the type and the encoding.
+      // Parameters (`;name=…`) are text no rule reads; keep only the type and the encoding. They
+      // aren't counted as matches. The image itself isn't redacted (see the README).
       attachment.dataUrl = attachment.dataUrl.replace(
         /^(data:image\/[a-z0-9.+-]+)(;[^,]*)?,/i,
         (_, type: string, params = '') => `${type}${/;base64$/i.test(params) ? ';base64' : ''},`,
