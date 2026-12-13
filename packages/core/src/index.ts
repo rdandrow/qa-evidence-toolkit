@@ -24,3 +24,10 @@ export {
   type RedactionResult,
 } from './redaction/redact.ts'
 export { BUILT_IN_RULES, type RedactionRule } from './redaction/rules.ts'
+export {
+  isRedactedFinding,
+  redactFinding,
+  type FieldMatch,
+  type RedactedFinding,
+  type RedactedReport,
+} from './export/redactFinding.ts'
