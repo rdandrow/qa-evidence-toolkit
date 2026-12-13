@@ -7,7 +7,7 @@
 > Splitshot became one module of a suite, the [suite handoff](suite-handoff.md) takes
 > precedence where they differ. In particular, the remaining Compare work and its order
 > are in suite-handoff §7.1 and Phase 1 of §10, the shell is in the monorepo, in
-> `apps/desktop/electron` (suite-handoff §6), and testing adds Playwright
+> `apps/desktop/electron` (suite-handoff §4 and §5.1), and testing adds Playwright
 > (suite-handoff §11).
 
 ## 1. Overview
@@ -27,7 +27,7 @@ Splitshot is a macOS desktop GUI app for QA teams. When a tester sees a discrepa
 
 - Cloud sync, accounts, or shared team history.
 - Video comparison.
-- ~~Multi-image (more than two) comparison.~~ Moved into scope by the owner on 2026-12-04: comparing three or more images (for example a Figma mock with iOS and Android screenshots) is required before Compare is complete. See the suite handoff, section 7.1 and the Phase 1 note in section 10.
+- ~~Multi-image (more than two) comparison.~~ Moved into scope by the owner on 2026-12-04: comparing three or more images (for example a Figma mock with iOS and Android screenshots) is required before Compare is complete. Done since: see the suite handoff, section 7.1 and the Phase 1 note in section 10.
 - Full image editing (cropping tools, filters, retouching).
 
 ## 3. Core features (MVP)

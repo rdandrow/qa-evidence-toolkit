@@ -129,7 +129,7 @@ mutation takes a few seconds. Mutations that worked:
 | an open text edit is in the export | drop `KonvaRenderer.flushSyncFromReconciler` around the commit | the export matches the screen |
 | handles left out | drop `stage.find('Transformer')` from the hidden nodes | the export matches the screen |
 | a drawing in progress left out | drop `name={NOT_EXPORTED_NAME}` on the draft | leaves a shape still being drawn out |
-| white background | `BACKGROUND_COLOR = '#d4d4d4'` | the export matches the screen |
+| white background | `CANVAS_BACKGROUND = '#d4d4d4'` in `lib/canvasExport.ts` | the export matches the screen |
 | bold face bundled | drop `import '@fontsource/inter/700.css'` | loads the bundled canvas font |
 | copy writes a PNG | `'text/plain'` for `'image/png'` in the `ClipboardItem` | copies the image |
 | the canvas shows from the first image | `.every(Boolean)` for `.some(Boolean)` in `ComparisonView` | shows the canvas from the first image |

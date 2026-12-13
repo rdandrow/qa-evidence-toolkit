@@ -218,9 +218,10 @@ Settled with the owner in step 6:
   one. Specs read the app through `store/testState.ts`; add a field there when a spec
   needs to see something new, and never rename one without updating `e2e/`.
 - Rendering fidelity (crisp strokes, handles following the pointer, cursors) is still
-  checked by eye: `kit-dev:run-locally`, then `canvas-check`, or the profile's hand-off
-  checklist when no browser tools are available. One pixel check exists: an export
-  against the screen (`e2e/export.spec.ts`).
+  checked by eye: `kit-dev:run-locally`, then `canvas-check`, or the profile's fallback
+  (Browser → Tool quirks) when no browser tools are available. The pixel checks compare two
+  images from the same run: an export against the screen (`e2e/export.spec.ts`), two exports
+  (`multiImage.spec.ts`), and the label band before and after an edit (`labels.spec.ts`).
 
 ## Slots and empty panels
 
