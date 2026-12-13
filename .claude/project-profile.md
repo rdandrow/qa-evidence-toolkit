@@ -40,12 +40,12 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   `electron` bump, run `npm run electron:install` first.
 - **Services:** n/a
 - **Production build:** `npm run build`, which runs `tsc -b` and then each workspace's
-  `build` (the desktop one is `tsc -b && vite build`), so every build path type-checks.
+  `build` (the desktop one is `tsc -b && vite build && npm run build:electron`), so every build path type-checks.
   Plain `vite build` alone doesn't.
 - **Worktree setup:** nothing to generate. Install with `npm ci` from the worktree's
   root, and **never symlink `node_modules`** in: it holds the workspace links
   (`@qa-evidence-toolkit/* -> apps/*`, `packages/*`), so a worktree would import the main checkout's
-  sources. There's no `.env` today. If a gitignored `.env*.local` appears (see
+  sources. The only env file is the tracked `apps/desktop/.env.e2e` (the e2e build's mode), which a checkout already has. If a gitignored `.env*.local` appears (see
   `vite-conventions`), copy it from the main checkout first.
 - **Quirks:** the first boot after a `package.json` change re-optimizes dependencies and
   logs an extra line before `VITE vX ready`. That's not a failure.
@@ -98,7 +98,7 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
   `no-restricted-imports` against relative imports across workspaces (a path through
   `packages/` or `apps/`, or up and into another directory's `src`); no baseline or
-  suppressions file, and no inline suppressions). There's no formatter
+  suppressions file; inline suppressions only as `CLAUDE.md` allows, one today in `packages/core/src/export/markdown.ts`). There's no formatter
   script.
 - **Generated code:** n/a
 - **Mutation testing:** manual only (`kit-testing:review-tests`).
@@ -247,8 +247,8 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 - **CI quirks:** in CI (`process.env.CI`) Playwright forbids `test.only`, retries twice,
   and records a trace on the first retry; a test that passes only on retry is reported
   as flaky and is a bug to fix. The e2e job runs on Linux, where fonts differ from
-  macOS: no spec compares pixels yet, and the first one that does must pin its font
-  (suite handoff, section 7.1).
+  macOS: the pixel checks compare two images from the same run, never a stored image; the
+  first spec that compares with a stored image must pin its font (suite handoff, section 7.1).
 
 ## Dependencies
 
@@ -270,7 +270,8 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 - **Tooling traps:** a Vite config change can affect both dev and test, because the
   workspace `vite.config.ts` is shared. Run `npm test` after any change to it.
 - **Types packages:** `@types/node` follows the major in `.nvmrc`. Node types load only
-  in the `tsconfig.node.json` files (root and `apps/desktop`, for `vite.config.ts`); the
+  in the `tsconfig.node.json` files (root, for the Vitest configs; `apps/desktop`, for its Vite
+  configs), `apps/desktop/tsconfig.e2e.json` and `tsconfig.electron.json` (with `electron`); the
   app uses `vite/client` and `packages/core` uses `"types": []`. For a types bump, check
   that `npm ls <pkg> --all` dedupes to one version, and typecheck with `tsc -b --force`.
 - **Merge order for several open Dependabot PRs:** they all edit the one root
@@ -285,10 +286,11 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   it isn't approved and nothing needs it. Re-check when a new dependency is added.
 - **Test tiers for dependency PRs:** today the Baseline (lint, typecheck, Vitest unit and
   component tests through `coverage`, build, Node import) is every automated test
-  there is, plus the Playwright suite (`npm run e2e`), which drives the real canvas.
+  there is, plus the Playwright suites (`npm run e2e`, which drives the real canvas, and
+  `npm run e2e:desktop`, the Electron app).
   Rendering-affecting bumps (`konva`, `react-konva`, `react`, `vite`, `tailwindcss`) can
   change what the canvas draws, which jsdom can't see: the e2e suite checks behavior and
-  geometry, plus one pixel check: an export against a screenshot of the canvas
-  (`export.spec.ts`), which shows whether export and screen still agree, not whether
+  geometry, plus pixel checks within one run: an export against a screenshot of the canvas
+  (`export.spec.ts`; `multiImage.spec.ts` also compares two exports), which shows whether export and screen still agree, not whether
   both changed together, so still look at the canvas in the browser for those. A `@playwright/test` bump needs
   `npm run e2e:install` (new browser build) and a `--repeat-each 10` run.
