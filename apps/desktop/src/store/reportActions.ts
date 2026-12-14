@@ -73,21 +73,23 @@ export async function startBlankReport(
 
 /**
  * Copies the report as Markdown, redacted as the preview shows it. Made from the report as it is
- * now, not from the preview, which can be a key press behind.
+ * now, not from the preview, which can be a key press behind. Gives whether it was copied, for
+ * the button to say so.
  */
-export async function copyReportMarkdown(clipboard: Clipboard = navigator.clipboard) {
+export async function copyReportMarkdown(clipboard: Clipboard = navigator.clipboard): Promise<boolean> {
   const { show, clear } = useNoticeStore.getState()
   const { draft, kept, markSent } = useReportStore.getState()
-  if (!draft) return
+  if (!draft) return false
   clear()
   try {
     await clipboard.writeText(reportPreview(draft, { kept, list: savedList() }).markdown)
   } catch (error) {
     show(`Couldn't copy the report: ${reason(error)}`, 'error')
-    return
+    return false
   }
   markSent(draft, kept)
   show('Copied the report as Markdown', 'info')
+  return true
 }
 
 /**

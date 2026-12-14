@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, type DragEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { openImagesFromMenu } from '../lib/openImages'
 import { reportPreview } from '../lib/report'
 import { reportFileKind } from '../lib/reportFiles'
@@ -10,7 +10,7 @@ import { useReportStore } from '../store/report'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { addReportFiles, copyReportMarkdown, exportReport, startBlankReport } from '../store/reportActions'
 import { Button } from './Button'
-import { CopyIcon, ExportIcon } from './icons'
+import { CheckIcon, CopyIcon, ExportIcon } from './icons'
 import { ReportForm } from './ReportForm'
 import { RedactionReview } from './RedactionReview'
 import { ReportPreview } from './ReportPreview'
@@ -40,6 +40,40 @@ function ReportEmptyState() {
         </Button>
       </div>
     </section>
+  )
+}
+
+/** How long Copy Markdown says Copied: long enough to see, short enough to copy again. */
+export const COPIED_FOR_MS = 2000
+
+/**
+ * Copy Markdown, which says "Copied" on itself for a moment once the report is on the clipboard
+ * (owner, 2026-12-14): the header's notice, which still says it for screen readers, is across the
+ * window from the button and was missed. Its width doesn't change, so nothing beside it moves.
+ */
+function CopyButton({ disabled }: { disabled: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  async function copy() {
+    if (!(await copyReportMarkdown())) return
+    clearTimeout(timer.current)
+    setCopied(true)
+    timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS)
+  }
+
+  return (
+    <Button disabled={disabled} onClick={() => void copy()}>
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {/* Both labels share one cell, the hidden one keeping the width. */}
+      <span className="grid">
+        <span className="col-start-1 row-start-1">{copied ? 'Copied' : 'Copy Markdown'}</span>
+        <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+          Copy Markdown
+        </span>
+      </span>
+    </Button>
   )
 }
 
@@ -98,10 +132,7 @@ export function ReportView() {
           {items.length === 0 ? 'Nothing to redact' : `${redacted} redacted`}
           {items.length > redacted && `, ${items.length - redacted} kept`}
         </span>
-        <Button disabled={preview instanceof Error} onClick={() => void copyReportMarkdown()}>
-          <CopyIcon />
-          Copy Markdown
-        </Button>
+        <CopyButton disabled={preview instanceof Error} />
         <Button
           variant="primary"
           disabled={preview instanceof Error}

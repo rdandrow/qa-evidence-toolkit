@@ -94,6 +94,12 @@ export const CopyIcon = () => (
   </Icon>
 )
 
+export const CheckIcon = () => (
+  <Icon>
+    <path d="m3 8.5 3.25 3.25L13 5" />
+  </Icon>
+)
+
 export const ExportIcon = () => (
   <Icon>
     <path d="M8 10V2M5 4.75 8 2l3 2.75M4.5 7H3v6.5h10V7h-1.5" />

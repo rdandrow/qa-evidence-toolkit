@@ -1,5 +1,5 @@
 import type { Finding } from '@qa-evidence-toolkit/core'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as report from '../lib/report'
@@ -14,7 +14,7 @@ import { ReportView } from './ReportView'
 const actions = vi.hoisted(() => ({
   startReportFromComparison: vi.fn(() => Promise.resolve()),
   startBlankReport: vi.fn(() => Promise.resolve()),
-  copyReportMarkdown: vi.fn(() => Promise.resolve()),
+  copyReportMarkdown: vi.fn(() => Promise.resolve(true)),
   exportReport: vi.fn(() => Promise.resolve()),
   setEnvironmentFromMachine: vi.fn(() => Promise.resolve()),
   addReportFiles: vi.fn((_files: File[]) => Promise.resolve()),
@@ -174,6 +174,49 @@ describe('ReportView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
 
     expect(actions.copyReportMarkdown).toHaveBeenCalledOnce()
+  })
+
+  describe('the copy button', () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+    afterEach(() => vi.useRealTimers())
+    const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    it('says Copied for two seconds once the report is on the clipboard, then Copy Markdown again', async () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+
+      await user().click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(1900))
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(200))
+      expect(screen.getByRole('button', { name: 'Copy Markdown' })).toBeInTheDocument()
+    })
+
+    it('keeps saying Copy Markdown when the copy failed', async () => {
+      actions.copyReportMarkdown.mockResolvedValueOnce(false)
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+
+      await user().click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+      expect(actions.copyReportMarkdown).toHaveBeenCalledOnce()
+      expect(screen.getByRole('button', { name: 'Copy Markdown' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument()
+    })
+
+    it('starts its two seconds again when pressed again', async () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      await user().click(screen.getByRole('button', { name: 'Copy Markdown' }))
+      act(() => vi.advanceTimersByTime(1500))
+
+      await user().click(await screen.findByRole('button', { name: 'Copied' }))
+      act(() => vi.advanceTimersByTime(1500))
+
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    })
   })
 
   it('exports the report', async () => {

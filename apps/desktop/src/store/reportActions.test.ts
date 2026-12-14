@@ -130,7 +130,7 @@ describe('starting a report', () => {
       useReportStore.getState().update({ title: 'Login fails for qa@example.com' })
       const writeText = vi.fn((_text: string) => Promise.resolve())
 
-      await copyReportMarkdown(clipboard(writeText))
+      await expect(copyReportMarkdown(clipboard(writeText))).resolves.toBe(true)
 
       expect(writeText).toHaveBeenCalledOnce()
       expect(writeText.mock.calls[0][0]).toMatch(/^# Login fails for \[REDACTED:email-1\]\n/)
@@ -157,7 +157,9 @@ describe('starting a report', () => {
       useReportStore.getState().startBlank('report-1', now)
       useReportStore.getState().update({ title: 'Save button moves' })
 
-      await copyReportMarkdown(clipboard(() => Promise.reject(new Error('Write permission denied'))))
+      await expect(copyReportMarkdown(clipboard(() => Promise.reject(new Error('Write permission denied'))))).resolves.toBe(
+        false,
+      )
 
       expect(useReportStore.getState().sent).not.toBe(useReportStore.getState().draft)
       expect(useNoticeStore.getState().notice).toMatchObject({

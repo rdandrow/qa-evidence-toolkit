@@ -61,6 +61,11 @@ await. The saved safe list isn't report work: changing it asks nothing on close.
   `reportPreview(draft, choices)` (`lib/report.ts`): `redactReport`, then `exportMarkdown`.
   `choices` is this report's `kept` and the saved list (`savedList()`). Never format a draft
   any other way, and never show raw draft text as "the report".
+- **Copy Markdown says "Copied" on itself** for `COPIED_FOR_MS` (2 s) once the clipboard took it
+  (owner, 2026-12-14), only when `copyReportMarkdown` returns `true`, at the same width (both labels
+  share one grid cell). The header's notice still says it, for screen readers: alone, it was
+  across the window from the button and missed. Compare's Copy gets the same in the menu's
+  Export follow-up, so the two match.
 - **Copy and Export build from the store's draft at the moment of the click**, not from the
   rendered preview: the preview is deferred (`useDeferredValue`) and can be a key press
   behind.
