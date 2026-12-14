@@ -1,5 +1,5 @@
 import type { Finding } from '@qa-evidence-toolkit/core'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as report from '../lib/report'
@@ -7,6 +7,7 @@ import { blankReport } from '../lib/report'
 import { fakeDesktopApp } from '../test/fakeDesktopApp'
 import { useAppViewStore } from '../store/appView'
 import { useImageSlotsStore } from '../store/imageSlots'
+import { useKeepListStore } from '../store/keepList'
 import { useReportStore } from '../store/report'
 import { ReportView } from './ReportView'
 
@@ -15,6 +16,8 @@ const actions = vi.hoisted(() => ({
   startBlankReport: vi.fn(() => Promise.resolve()),
   copyReportMarkdown: vi.fn(() => Promise.resolve()),
   setEnvironmentFromMachine: vi.fn(() => Promise.resolve()),
+  addReportFiles: vi.fn((_files: File[]) => Promise.resolve()),
+  addPastedLog: vi.fn((_text: string) => true),
 }))
 vi.mock('../store/reportActions', () => actions)
 
@@ -30,8 +33,9 @@ function startWith(report: Partial<Finding> = {}) {
 
 describe('ReportView', () => {
   beforeEach(() => {
-    useReportStore.setState({ draft: null, sent: null })
+    useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
+    useKeepListStore.setState({ values: [], domains: [] })
     Object.values(actions).forEach((action) => action.mockClear())
   })
 
@@ -198,5 +202,167 @@ describe('ReportView', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('The preview can’t be shown: not a valid finding')
     expect(screen.getByRole('button', { name: 'Copy Markdown' })).toBeDisabled()
+  })
+
+  describe('the redaction review', () => {
+    const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJlLXZhbHVl'
+    const found = () => screen.getByRole('list', { name: 'Found in the report' })
+    const row = (text: string) => within(found()).getByText(text).closest('li') as HTMLElement
+
+    beforeEach(() =>
+      startWith({
+        title: 'Save fails for qa@example.test',
+        actual: `Server 10.0.0.12 got Bearer ${TOKEN}`,
+      }),
+    )
+
+    it('lists each value found, redacted, with its placeholder', () => {
+      render(<ReportView />)
+
+      expect(within(row('qa@example.test')).getByText('Email')).toBeInTheDocument()
+      expect(within(row('qa@example.test')).getByText('[REDACTED:email-1]')).toBeInTheDocument()
+      expect(within(row('10.0.0.12')).getByText('IP address')).toBeInTheDocument()
+      expect(screen.getByTestId('redaction-count')).toHaveTextContent('3 redacted')
+    })
+
+    it('keeps a value in this report, and redacts it again', async () => {
+      render(<ReportView />)
+
+      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Keep' }))
+
+      expect(useReportStore.getState().kept).toEqual(['qa@example.test'])
+      expect(markdown()).toHaveTextContent('# Save fails for qa@example.test')
+      expect(within(row('qa@example.test')).getByText('Kept in this report')).toBeInTheDocument()
+      expect(screen.getByTestId('redaction-count')).toHaveTextContent('2 redacted, 1 kept')
+
+      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Redact' }))
+      expect(useReportStore.getState().kept).toEqual([])
+    })
+
+    it('saves an address, or its domain, to the Always keep list, and takes it off again', async () => {
+      render(<ReportView />)
+
+      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Always keep' }))
+      expect(useKeepListStore.getState().values).toEqual(['10.0.0.12'])
+      expect(within(row('10.0.0.12')).getByText('Always kept')).toBeInTheDocument()
+      expect(within(row('10.0.0.12')).queryByRole('button', { name: 'Keep' })).not.toBeInTheDocument()
+
+      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Remove from the list' }))
+      expect(useKeepListStore.getState().values).toEqual([])
+
+      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Always keep @example.test' }))
+      expect(useKeepListStore.getState().domains).toEqual(['example.test'])
+      await userEvent.click(
+        within(row('qa@example.test')).getByRole('button', { name: 'Remove @example.test from the list' }),
+      )
+      expect(useKeepListStore.getState().domains).toEqual([])
+    })
+
+    it('shows a credential shortened until asked, and offers no Always keep for it', async () => {
+      render(<ReportView />)
+      const token = row('eyJhbG…bHVl')
+
+      expect(token).not.toHaveTextContent(TOKEN)
+      expect(within(token).queryByRole('button', { name: /Always keep/ })).not.toBeInTheDocument()
+
+      await userEvent.click(within(token).getByRole('button', { name: 'Show the whole value' }))
+      expect(token).toHaveTextContent(TOKEN)
+      expect(within(token).getByRole('button', { name: 'Hide the value' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('says text in screenshots isn’t redacted', () => {
+      render(<ReportView />)
+      expect(screen.getByText(/Text in screenshots isn’t/)).toBeInTheDocument()
+    })
+
+    it('shows the whole saved list, with entries this report doesn’t hold, and removes one', async () => {
+      useKeepListStore.setState({ values: ['192.0.2.1'], domains: ['example.test'] })
+      render(<ReportView />)
+
+      await userEvent.click(screen.getByText('Always keep list (2)'))
+      const list = screen.getByRole('list', { name: 'Always keep list' })
+      expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['192.0.2.1', '@example.test'])
+
+      await userEvent.click(within(list).getByRole('button', { name: 'Remove 192.0.2.1 from the list' }))
+      expect(useKeepListStore.getState().values).toEqual([])
+    })
+
+    it('says when nothing was found', () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      expect(screen.queryByRole('list', { name: 'Found in the report' })).not.toBeInTheDocument()
+      expect(screen.getByText('Nothing found')).toBeInTheDocument()
+      expect(screen.getByTestId('redaction-count')).toHaveTextContent('Nothing to redact')
+    })
+  })
+
+  describe('adding logs and HARs', () => {
+    beforeEach(() => startWith())
+
+    it('adds pasted text as a log, and closes the box once it’s added', async () => {
+      render(<ReportView />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add log' }))
+      const box = screen.getByRole('textbox', { name: 'Log text' })
+      expect(box).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+      await userEvent.type(box, 'Uncaught TypeError')
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+      expect(actions.addPastedLog).toHaveBeenCalledWith('Uncaught TypeError')
+      expect(screen.queryByRole('textbox', { name: 'Log text' })).not.toBeInTheDocument()
+    })
+
+    it('keeps the box open when the log can’t be added', async () => {
+      actions.addPastedLog.mockReturnValueOnce(false)
+      render(<ReportView />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add log' }))
+      await userEvent.type(screen.getByRole('textbox', { name: 'Log text' }), 'x')
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+      expect(screen.getByRole('textbox', { name: 'Log text' })).toHaveValue('x')
+    })
+
+    it('adds a chosen log file or HAR', async () => {
+      render(<ReportView />)
+      const har = new File(['{}'], 'network.har')
+      const log = new File(['boom'], 'console.log')
+
+      await userEvent.upload(screen.getByLabelText('Choose a HAR file'), har)
+      await userEvent.click(screen.getByRole('button', { name: 'Add log' }))
+      await userEvent.upload(screen.getByLabelText('Choose a log file'), log)
+
+      expect(actions.addReportFiles.mock.calls).toEqual([[[har]], [[log]]])
+      expect(screen.queryByRole('textbox', { name: 'Log text' })).not.toBeInTheDocument()
+    })
+
+    it('adds a log or HAR dropped on the report, and with it says why anything else wasn’t', () => {
+      render(<ReportView />)
+      const log = new File(['boom'], 'console.log')
+      const shot = new File(['x'], 'shot.png', { type: 'image/png' })
+
+      fireEvent.drop(screen.getByRole('form', { name: 'Report' }), { dataTransfer: { files: [shot, log], types: ['Files'] } })
+
+      expect(actions.addReportFiles).toHaveBeenCalledWith([shot, log])
+    })
+
+    it('leaves a dropped screenshot alone, for the page to say it goes in Compare', () => {
+      render(<ReportView />)
+      const shot = new File(['x'], 'shot.png', { type: 'image/png' })
+
+      const handled = !fireEvent.drop(screen.getByRole('form', { name: 'Report' }), {
+        dataTransfer: { files: [shot], types: ['Files'] },
+      })
+
+      expect(handled).toBe(false)
+      expect(actions.addReportFiles).not.toHaveBeenCalled()
+    })
+
+    it('lists a log with its size', () => {
+      startWith({ attachments: [{ kind: 'log', name: 'console.log', text: 'x'.repeat(2048) }] })
+      render(<ReportView />)
+      expect(screen.getByText('Log, 2 KB')).toBeInTheDocument()
+    })
   })
 })

@@ -21,7 +21,7 @@ describe('unexported work', () => {
     useAnnotationsStore.setState({ annotations: [note], selectedId: null })
     useTextEditorStore.setState({ editing: null, draft: '' })
     markExported(null)
-    useReportStore.setState({ draft: null, sent: null })
+    useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
   })
 
   it('is none without an image, whatever else was set', () => {
@@ -124,8 +124,20 @@ describe('unexported work', () => {
       report.update({ title: 'Save button moves' })
       expect(hasUnexportedWork()).toBe(true)
 
-      useReportStore.getState().markSent(useReportStore.getState().draft)
+      useReportStore.getState().markSent(useReportStore.getState().draft, [])
       expect(hasUnexportedWork()).toBe(false)
+    })
+
+    it('is there once a value is kept or redacted again, until it is copied or exported', () => {
+      useReportStore.getState().startBlank('report-1', new Date())
+      useReportStore.getState().setKept('qa@example.test', true)
+      expect(hasUnexportedWork()).toBe(true)
+
+      useReportStore.getState().markSent(useReportStore.getState().draft, ['qa@example.test'])
+      expect(hasUnexportedWork()).toBe(false)
+
+      useReportStore.getState().setKept('qa@example.test', false)
+      expect(hasUnexportedWork()).toBe(true)
     })
 
     it('is there without an image in Compare', () => {

@@ -7,7 +7,7 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
-import { useReportStore } from './report'
+import { sameValues, useReportStore } from './report'
 
 /**
  * Whether closing the app would lose something: the comparison has changed since it was last
@@ -62,8 +62,9 @@ function textBeingTyped(): boolean {
 
 /** Whether the report has changed since it last went out. */
 function reportUnsent(): boolean {
-  const { draft, sent } = useReportStore.getState()
-  return draft !== null && draft !== sent && !samePlainData(draft, sent)
+  const { draft, sent, kept, sentKept } = useReportStore.getState()
+  if (draft === null) return false
+  return !sameValues(kept, sentKept) || (draft !== sent && !samePlainData(draft, sent))
 }
 
 export function hasUnexportedWork(): boolean {

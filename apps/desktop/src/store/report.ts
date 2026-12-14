@@ -1,4 +1,4 @@
-import { ENVIRONMENT_FIELDS, type Environment, type Finding, type Severity } from '@qa-evidence-toolkit/core'
+import { ENVIRONMENT_FIELDS, type Attachment, type Environment, type Finding, type Severity } from '@qa-evidence-toolkit/core'
 import { create } from 'zustand'
 import { samePlainData } from '../lib/history'
 import { blankReport, withComparison } from '../lib/report'
@@ -17,8 +17,17 @@ export interface ReportState {
    * asks first while the draft differs from it.
    */
   sent: Finding | null
-  /** Records that `draft` went out. */
-  markSent: (draft: Finding | null) => void
+  /**
+   * The values kept unredacted in this report (the redaction review's Keep), kept everywhere in
+   * it. Plain strings; the saved "Always keep" list is its own store (`keepList`).
+   */
+  kept: string[]
+  /** `kept` as it was when the report last went out. */
+  sentKept: string[]
+  /** Records that `draft` went out, with `kept` kept in it. */
+  markSent: (draft: Finding | null, kept: string[]) => void
+  /** Keeps `value` unredacted in this report, or redacts it again. */
+  setKept: (value: string, keep: boolean) => void
   /** Starts a report from a comparison, or brings the comparison into the one already started. */
   start: (comparison: Finding) => void
   startBlank: (id: string, now: Date) => void
@@ -30,9 +39,14 @@ export interface ReportState {
   addStep: () => void
   setStep: (index: number, text: string) => void
   removeStep: (index: number) => void
+  addAttachment: (attachment: Attachment) => void
   removeAttachment: (index: number) => void
   discard: () => void
 }
+
+/** Whether two lists of kept values hold the same values, in any order. */
+export const sameValues = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((value) => b.includes(value))
 
 /** Applies `change` to the draft; nothing happens without one, or when it returns the draft itself. */
 type Change = (draft: Finding) => Finding
@@ -48,14 +62,25 @@ export const useReportStore = create<ReportState>((set) => {
   return {
     draft: null,
     sent: null,
+    kept: [],
+    sentKept: [],
 
-    markSent: (draft) => set((state) => (state.sent === draft ? state : { sent: draft })),
+    markSent: (draft, kept) =>
+      set((state) =>
+        state.sent === draft && sameValues(state.sentKept, kept) ? state : { sent: draft, sentKept: kept },
+      ),
+
+    setKept: (value, keep) =>
+      set((state) => {
+        if (!state.draft || state.kept.includes(value) === keep) return state
+        return { kept: keep ? [...state.kept, value] : state.kept.filter((v) => v !== value) }
+      }),
 
     // A new report is nothing to lose yet; bringing a comparison into one already started
     // changes only images, which Compare's own check covers.
     start: (comparison) =>
       set((state) => {
-        if (!state.draft) return { draft: comparison, sent: comparison }
+        if (!state.draft) return { draft: comparison, sent: comparison, kept: [], sentKept: [] }
         const draft = withComparison(state.draft, comparison)
         // By content, as the close check compares: an edit undone by hand isn't unsent work.
         return { draft, sent: samePlainData(state.sent, state.draft) ? draft : state.sent }
@@ -63,7 +88,7 @@ export const useReportStore = create<ReportState>((set) => {
 
     startBlank: (id, now) => {
       const draft = blankReport(id, now)
-      set({ draft, sent: draft })
+      set({ draft, sent: draft, kept: [], sentKept: [] })
     },
 
     update: (edit) =>
@@ -106,6 +131,8 @@ export const useReportStore = create<ReportState>((set) => {
         index >= draft.steps.length ? draft : { ...draft, steps: draft.steps.filter((_, i) => i !== index) },
       ),
 
+    addAttachment: (attachment) => change((draft) => ({ ...draft, attachments: [...draft.attachments, attachment] })),
+
     removeAttachment: (index) =>
       change((draft) =>
         index >= draft.attachments.length
@@ -113,6 +140,6 @@ export const useReportStore = create<ReportState>((set) => {
           : { ...draft, attachments: draft.attachments.filter((_, i) => i !== index) },
       ),
 
-    discard: () => set((state) => (state.draft === null ? state : { draft: null, sent: null })),
+    discard: () => set((state) => (state.draft === null ? state : { draft: null, sent: null, kept: [], sentKept: [] })),
   }
 })

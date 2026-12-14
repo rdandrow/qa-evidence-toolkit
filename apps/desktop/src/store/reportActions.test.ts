@@ -2,9 +2,12 @@ import type { Finding } from '@qa-evidence-toolkit/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankReport } from '../lib/report'
 import { useAppViewStore } from './appView'
+import { useKeepListStore } from './keepList'
 import { useNoticeStore } from './notice'
 import { useReportStore } from './report'
 import {
+  addPastedLog,
+  addReportFiles,
   copyReportMarkdown,
   MACHINE_UNKNOWN,
   MARKUP_LEFT_OUT_OF_REPORT,
@@ -23,7 +26,7 @@ describe('starting a report', () => {
   beforeEach(() => {
     comparisonFindingStub.mockReset()
     markupLeftOut.mockReset().mockReturnValue(false)
-    useReportStore.setState({ draft: null, sent: null })
+    useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
     useAppViewStore.setState({ view: 'compare' })
     useNoticeStore.getState().clear()
   })
@@ -131,6 +134,20 @@ describe('starting a report', () => {
       expect(useNoticeStore.getState().notice).toMatchObject({ message: 'Copied the report as Markdown', tone: 'info' })
     })
 
+    it('copies with the values kept in this report and on the saved list, and records what was kept', async () => {
+      useKeepListStore.setState({ values: ['10.0.0.12'], domains: [] })
+      useReportStore.getState().startBlank('report-1', now)
+      useReportStore.getState().update({ title: 'Login fails for qa@example.com on 10.0.0.12' })
+      useReportStore.getState().setKept('qa@example.com', true)
+      const writeText = vi.fn((_text: string) => Promise.resolve())
+
+      await copyReportMarkdown(clipboard(writeText))
+      useKeepListStore.setState({ values: [], domains: [] })
+
+      expect(writeText.mock.calls[0][0]).toMatch(/^# Login fails for qa@example\.com on 10\.0\.0\.12\n/)
+      expect(useReportStore.getState().sentKept).toEqual(['qa@example.com'])
+    })
+
     it('says so, and counts nothing as sent, when the clipboard refuses', async () => {
       useReportStore.getState().startBlank('report-1', now)
       useReportStore.getState().update({ title: 'Save button moves' })
@@ -150,6 +167,58 @@ describe('starting a report', () => {
       await copyReportMarkdown(clipboard(writeText))
 
       expect(writeText).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('adding logs and HARs', () => {
+    const file = (name: string, text: string, type = '') => new File([text], name, { type })
+    const names = () => useReportStore.getState().draft?.attachments.map((a) => a.name)
+
+    beforeEach(() => useReportStore.getState().startBlank('report-1', now))
+
+    it('adds each file it can, and says which', async () => {
+      await addReportFiles([file('console.log', 'boom'), file('network.har', '{"log":{"entries":[]}}')])
+
+      expect(names()).toEqual(['console.log', 'network.har'])
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: 'Added console.log and network.har', tone: 'info' })
+    })
+
+    it('adds the rest when one can’t be added, and says why that one wasn’t', async () => {
+      await addReportFiles([file('shot.png', 'x', 'image/png'), file('console.log', 'boom')])
+
+      expect(names()).toEqual(['console.log'])
+      expect(useNoticeStore.getState().notice).toMatchObject({
+        message: 'Added console.log. shot.png is an image. Screenshots go in Compare.',
+        tone: 'error',
+      })
+    })
+
+    it('adds nothing without a report', async () => {
+      useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
+      await addReportFiles([file('console.log', 'boom')])
+      expect(useNoticeStore.getState().notice).toBeNull()
+    })
+
+    it('adds pasted text as a log named for the next free number', () => {
+      expect(addPastedLog('Uncaught TypeError')).toBe(true)
+      expect(addPastedLog('second')).toBe(true)
+
+      expect(useReportStore.getState().draft?.attachments).toEqual([
+        { kind: 'log', name: 'pasted-log-1.txt', text: 'Uncaught TypeError' },
+        { kind: 'log', name: 'pasted-log-2.txt', text: 'second' },
+      ])
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: 'Added pasted-log-2.txt', tone: 'info' })
+    })
+
+    it('adds no blank log, and none too large, and says why', () => {
+      expect(addPastedLog('  \n ')).toBe(false)
+      expect(addPastedLog('x'.repeat(2 * 1024 * 1024 + 1))).toBe(false)
+
+      expect(useReportStore.getState().draft?.attachments).toEqual([])
+      expect(useNoticeStore.getState().notice).toMatchObject({
+        message: 'The pasted log is larger than 2 MB. Add the part that shows the problem.',
+        tone: 'error',
+      })
     })
   })
 

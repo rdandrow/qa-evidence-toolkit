@@ -1,15 +1,18 @@
-import { useDeferredValue, useMemo } from 'react'
+import { useDeferredValue, useMemo, type DragEvent } from 'react'
 import { openImagesFromMenu } from '../lib/openImages'
 import { reportPreview } from '../lib/report'
+import { reportFileKind } from '../lib/reportFiles'
 import { useMenuCommands } from '../lib/useMenuCommands'
 import { useAppViewStore } from '../store/appView'
 import { useImageSlotsStore } from '../store/imageSlots'
+import { useKeepListStore } from '../store/keepList'
 import { useReportStore } from '../store/report'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
-import { copyReportMarkdown, startBlankReport } from '../store/reportActions'
+import { addReportFiles, copyReportMarkdown, startBlankReport } from '../store/reportActions'
 import { Button } from './Button'
 import { CopyIcon } from './icons'
 import { ReportForm } from './ReportForm'
+import { RedactionReview } from './RedactionReview'
 import { ReportPreview } from './ReportPreview'
 
 const nothing = () => {}
@@ -59,27 +62,42 @@ export function ReportView() {
   // Typing stays quick with large images attached: the preview catches up between key presses.
   // A report just started has no deferred copy yet: it's shown from the draft itself, so the
   // empty state doesn't come back for a render.
-  const deferred = useDeferredValue(draft) ?? draft
+  const kept = useReportStore((state) => state.kept)
+  const values = useKeepListStore((state) => state.values)
+  const domains = useKeepListStore((state) => state.domains)
+  const choices = useMemo(() => ({ kept, list: { values, domains } }), [kept, values, domains])
+  const deferredDraft = useDeferredValue(draft) ?? draft
+  const deferredChoices = useDeferredValue(choices)
   const preview = useMemo(() => {
-    if (!deferred) return null
+    if (!deferredDraft) return null
     try {
-      return reportPreview(deferred)
+      return reportPreview(deferredDraft, deferredChoices)
     } catch (error) {
       return error instanceof Error ? error : new Error(String(error))
     }
-  }, [deferred])
+  }, [deferredDraft, deferredChoices])
 
   if (!draft || !preview) return <ReportEmptyState />
 
+  const items = preview instanceof Error ? [] : preview.items
+  const redacted = items.filter((item) => item.state === 'redacted').length
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" onDragOver={onDragOver} onDrop={onDrop}>
       <div className="grid min-h-0 flex-1 gap-6 overflow-auto px-6 py-4 min-[1100px]:grid-cols-2 min-[1100px]:overflow-hidden">
         <div className="min-[1100px]:overflow-auto min-[1100px]:pr-2">
           <ReportForm draft={draft} />
         </div>
-        <ReportPreview preview={preview} />
+        <div className="flex flex-col gap-4 min-[1100px]:min-h-0">
+          <RedactionReview items={items} />
+          <ReportPreview preview={preview} />
+        </div>
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-surface px-6 py-2">
+      <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line bg-surface px-6 py-2">
+        <span data-testid="redaction-count" className="text-note text-ink-muted">
+          {items.length === 0 ? 'Nothing to redact' : `${redacted} redacted`}
+          {items.length > redacted && `, ${items.length - redacted} kept`}
+        </span>
         <Button
           variant="primary"
           disabled={preview instanceof Error}
@@ -91,4 +109,24 @@ export function ReportView() {
       </div>
     </div>
   )
+}
+
+function onDragOver(event: DragEvent) {
+  if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+}
+
+/**
+ * A log or HAR dropped anywhere on the report is added to it, and anything dropped with it is
+ * told why it wasn't. A drop of screenshots alone is left to the page's stray intake, which says
+ * they go in Compare.
+ */
+function onDrop(event: DragEvent) {
+  const files = [...event.dataTransfer.files]
+  const takes = files.some((file) => {
+    const kind = reportFileKind(file)
+    return kind === 'har' || kind === 'log'
+  })
+  if (!takes) return
+  event.preventDefault()
+  void addReportFiles(files)
 }

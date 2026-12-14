@@ -1,7 +1,9 @@
 import type { Environment, Finding } from '@qa-evidence-toolkit/core'
 import { detectEnvironment } from '../lib/environment'
 import { blankReport, fillEnvironment, reportPreview } from '../lib/report'
+import { nextLogName, readReportFile, withinLimit } from '../lib/reportFiles'
 import { useAppViewStore } from './appView'
+import { savedList } from './keepList'
 import { comparisonFindingStub, markupLeftOut } from './comparisonExport'
 import { useNoticeStore } from './notice'
 import { useReportStore } from './report'
@@ -72,16 +74,16 @@ export async function startBlankReport(
  */
 export async function copyReportMarkdown(clipboard: Clipboard = navigator.clipboard) {
   const { show, clear } = useNoticeStore.getState()
-  const { draft, markSent } = useReportStore.getState()
+  const { draft, kept, markSent } = useReportStore.getState()
   if (!draft) return
   clear()
   try {
-    await clipboard.writeText(reportPreview(draft).markdown)
+    await clipboard.writeText(reportPreview(draft, { kept, list: savedList() }).markdown)
   } catch (error) {
     show(`Couldn't copy the report: ${reason(error)}`, 'error')
     return
   }
-  markSent(draft)
+  markSent(draft, kept)
   show('Copied the report as Markdown', 'info')
 }
 
@@ -102,4 +104,46 @@ export async function setEnvironmentFromMachine(detect = detectEnvironment): Pro
   }
   useReportStore.getState().setFromMachine(detected)
   show(`Set the ${told.map((field) => FIELD_NAMES[field]).join(' and ')} from this machine`, 'info')
+}
+
+/** "a", "a and b", "a, b and c". */
+const listed = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
+/**
+ * Adds logs and HAR files to the report (a HAR trimmed first), from "Add log", "Add HAR" or a
+ * drop on Report. Each that can be added is; the header says which, and why any other wasn't.
+ */
+export async function addReportFiles(files: readonly File[]): Promise<void> {
+  if (!useReportStore.getState().draft) return
+  const results = await Promise.allSettled(files.map(readReportFile))
+  const added: string[] = []
+  const problems: string[] = []
+  for (const result of results) {
+    if (result.status === 'rejected') problems.push(reason(result.reason))
+    else {
+      useReportStore.getState().addAttachment(result.value)
+      added.push(result.value.name)
+    }
+  }
+  const { show } = useNoticeStore.getState()
+  if (problems.length === 0) show(`Added ${listed(added)}`, 'info')
+  else show([...(added.length > 0 ? [`Added ${listed(added)}.`] : []), ...problems].join(' '), 'error')
+}
+
+/** Adds pasted text (console output) as a log. False, with a word in the header, when it can't. */
+export function addPastedLog(text: string): boolean {
+  const { draft, addAttachment } = useReportStore.getState()
+  const { show } = useNoticeStore.getState()
+  if (!draft || !text.trim()) return false
+  try {
+    withinLimit('The pasted log', text)
+  } catch (error) {
+    show(reason(error), 'error')
+    return false
+  }
+  const name = nextLogName(draft.attachments.map((attachment) => attachment.name))
+  addAttachment({ kind: 'log', name, text })
+  show(`Added ${name}`, 'info')
+  return true
 }

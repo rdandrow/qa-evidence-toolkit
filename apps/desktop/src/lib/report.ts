@@ -2,11 +2,12 @@ import {
   ENVIRONMENT_FIELDS,
   FINDING_SCHEMA_VERSION,
   exportMarkdown,
-  redactFinding,
   type Attachment,
+  type ExportFile,
   type Environment,
   type Finding,
 } from '@qa-evidence-toolkit/core'
+import { NO_CHOICES, redactReport, type ReportChoices, type ReviewItem } from './redactionReview'
 
 /**
  * The Report module's logic (suite handoff, step 11(b)): a report is a `Finding` being written,
@@ -62,19 +63,26 @@ export function fillEnvironment(environment: Environment, detected: Environment)
 export interface ReportPreview {
   /** The redacted Markdown: what Copy and Export give out. */
   markdown: string
+  /** The attachments an export writes beside it, redacted as it is. */
+  files: ExportFile[]
   /** How many secrets were redacted in it. */
   matches: number
   /** Each placeholder the redaction wrote, once: only these are highlighted. */
   placeholders: string[]
+  /** Every value the rules found, redacted or kept, for the redaction review. */
+  items: ReviewItem[]
 }
 
-/** The report as it would go out: redacted, then written as Markdown. */
-export function reportPreview(draft: Finding): ReportPreview {
-  const { finding, matches } = redactFinding({ ...draft, title: draft.title.trim() ? draft.title : UNTITLED })
+/** The report as it would go out: redacted as the person chose, then written as Markdown. */
+export function reportPreview(draft: Finding, choices: ReportChoices = NO_CHOICES): ReportPreview {
+  const { finding, matches, items } = redactReport({ ...draft, title: draft.title.trim() ? draft.title : UNTITLED }, choices)
+  const { markdown, files } = exportMarkdown(finding)
   return {
-    markdown: exportMarkdown(finding).markdown,
+    markdown,
+    files,
     matches: matches.length,
     placeholders: [...new Set(matches.map((match) => match.placeholder))],
+    items,
   }
 }
 
