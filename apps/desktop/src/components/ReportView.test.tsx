@@ -250,7 +250,7 @@ describe('ReportView', () => {
       expect(useReportStore.getState().kept).toEqual([])
     })
 
-    it('saves an address, or its domain, to the safe list, and takes it off again', async () => {
+    it('saves an IP address to the safe list straight away, and takes it off again', async () => {
       render(<ReportView />)
 
       await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Add to safe list' }))
@@ -260,13 +260,64 @@ describe('ReportView', () => {
 
       await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Remove from safe list' }))
       expect(useKeepListStore.getState().values).toEqual([])
+    })
 
-      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Add @example.test to safe list' }))
-      expect(useKeepListStore.getState().domains).toEqual(['example.test'])
-      await userEvent.click(
-        within(row('qa@example.test')).getByRole('button', { name: 'Remove @example.test from safe list' }),
-      )
-      expect(useKeepListStore.getState().domains).toEqual([])
+    describe('an email address', () => {
+      beforeEach(() => startWith({ title: 'Save fails for qa@example.test', actual: 'Mail ops@example.test' }))
+
+      it('asks whether to save the address or everyone at its domain, and saves nothing until told', async () => {
+        render(<ReportView />)
+        const add = within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' })
+
+        await userEvent.click(add)
+
+        expect(add).toHaveAttribute('aria-expanded', 'true')
+        expect(within(row('qa@example.test')).getByRole('button', { name: 'This address' })).toHaveFocus()
+        expect(within(row('qa@example.test')).getByRole('button', { name: 'Everyone at @example.test' })).toBeInTheDocument()
+        expect(useKeepListStore.getState()).toMatchObject({ values: [], domains: [] })
+      })
+
+      it('saves this address only', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' }))
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'This address' }))
+
+        expect(useKeepListStore.getState()).toMatchObject({ values: ['qa@example.test'], domains: [] })
+        expect(within(row('qa@example.test')).getByText('On your safe list')).toBeInTheDocument()
+        expect(within(row('ops@example.test')).getByText('[REDACTED:email-1]')).toBeInTheDocument()
+      })
+
+      it('saves everyone at the domain, and takes the domain off again', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' }))
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Everyone at @example.test' }))
+
+        expect(useKeepListStore.getState()).toMatchObject({ values: [], domains: ['example.test'] })
+        expect(within(row('ops@example.test')).getByText('On your safe list')).toBeInTheDocument()
+
+        await userEvent.click(
+          within(row('ops@example.test')).getByRole('button', { name: 'Remove @example.test from safe list' }),
+        )
+        expect(useKeepListStore.getState().domains).toEqual([])
+      })
+
+      it.each([
+        ['Cancel', async () => userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Cancel' }))],
+        ['Escape', async () => userEvent.keyboard('{Escape}')],
+      ])('closes the choice on %s, back on the button, with nothing saved', async (_, close) => {
+        render(<ReportView />)
+        const add = within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' })
+        await userEvent.click(add)
+
+        await close()
+
+        expect(add).toHaveAttribute('aria-expanded', 'false')
+        expect(add).toHaveFocus()
+        expect(within(row('qa@example.test')).queryByRole('button', { name: 'This address' })).not.toBeInTheDocument()
+        expect(useKeepListStore.getState()).toMatchObject({ values: [], domains: [] })
+      })
     })
 
     it('shows a credential shortened until asked, and offers no safe list for it', async () => {

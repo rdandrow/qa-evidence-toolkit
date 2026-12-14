@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { emailDomain, ruleName, shortened, type ReviewItem } from '../lib/redactionReview'
 import { useKeepListStore } from '../store/keepList'
 import { useReportStore } from '../store/report'
@@ -34,6 +34,74 @@ function Value({ item }: { item: ReviewItem }) {
   )
 }
 
+/**
+ * "Add to safe list". An address can go on the list alone or with everyone at its domain, so
+ * for an email it asks which, in words, before saving anything (owner's choice, 2026-12-14: two
+ * buttons side by side looked like the same action). The choice opens in the row's own line, not
+ * a dropdown, so the review's scrolling list can't cut it off and the row keeps its height.
+ */
+function AddToSafeList({
+  onValue,
+  domain,
+  onDomain,
+}: {
+  onValue: () => void
+  domain: string | null
+  onDomain: (domain: string) => void
+}) {
+  const [choosing, setChoosing] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const first = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (choosing) first.current?.focus()
+  }, [choosing])
+
+  if (!domain) {
+    return (
+      <Button variant="link" onClick={onValue}>
+        Add to safe list
+      </Button>
+    )
+  }
+
+  const close = () => {
+    setChoosing(false)
+    trigger.current?.focus()
+  }
+  /** Escape on any choice closes it, as it would a menu. */
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.stopPropagation()
+    close()
+  }
+  return (
+    <>
+      <Button ref={trigger} variant="link" aria-expanded={choosing} onClick={() => (choosing ? close() : setChoosing(true))}>
+        Add to safe list
+        <span aria-hidden="true">{choosing ? '▾' : '▸'}</span>
+      </Button>
+      {choosing && (
+        <span
+          role="group"
+          aria-label="Add to safe list"
+          className="flex items-center gap-x-3 border-l border-line pl-3"
+        >
+          <Button ref={first} variant="link" onKeyDown={onKeyDown} onClick={onValue}>
+            This address
+          </Button>
+          <Button variant="link" onKeyDown={onKeyDown} onClick={() => onDomain(domain)}>
+            Everyone at @{domain}
+          </Button>
+          <Button variant="link" onKeyDown={onKeyDown} onClick={close}>
+            Cancel
+          </Button>
+        </span>
+      )}
+    </>
+  )
+}
+
 function Row({ item }: { item: ReviewItem }) {
   const setKept = useReportStore((state) => state.setKept)
   const { keepValue, keepDomain, removeValue, removeDomain } = useKeepListStore.getState()
@@ -58,14 +126,7 @@ function Row({ item }: { item: ReviewItem }) {
           <span>{KEPT_NOTE[item.state]}</span>
         )}
         {item.state !== 'listed' && item.saveable && (
-          <Button variant="link" onClick={() => keepValue(item.value, item.ruleId)}>
-            Add to safe list
-          </Button>
-        )}
-        {item.state !== 'listed' && item.saveable && domain && (
-          <Button variant="link" onClick={() => keepDomain(domain)}>
-            Add @{domain} to safe list
-          </Button>
+          <AddToSafeList onValue={() => keepValue(item.value, item.ruleId)} domain={domain} onDomain={keepDomain} />
         )}
         {listedBy && (
           <Button variant="link" onClick={() => ('value' in listedBy ? removeValue(listedBy.value) : removeDomain(listedBy.domain))}>

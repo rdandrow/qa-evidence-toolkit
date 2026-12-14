@@ -148,6 +148,12 @@ Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
 - **Named for scope, not time** (owner, 2026-12-14): "Add to safe list", "On your safe list",
   "Remove from safe list", "Safe list (n)". "Always keep" read as permanent, though one click
   undoes it. In code the store is still `keepList`.
+- **One "Add to safe list" per row; an email asks which** (owner, 2026-12-14): "This address" or
+  "Everyone at @domain", with Cancel and Escape (`AddToSafeList`). Two buttons side by side
+  ("Add to safe list", "Add @domain to safe list") looked like the same action when the report
+  held one address at that domain. The choice opens in the row's own line, not a dropdown: the
+  review's list scrolls and would cut a dropdown off, and the row keeps its height. An IP address
+  or phone number has one scope, so its button saves at once.
 - **A row keeps its height** whatever it offers: its first line is `min-h-control`, as tall as
   the Keep button, so a listed row (no button) doesn't shrink the review and move the preview
   (owner's screenshots; `reportExport.spec.ts` measures it).
