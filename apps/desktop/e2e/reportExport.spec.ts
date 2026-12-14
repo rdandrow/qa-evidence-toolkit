@@ -1,4 +1,4 @@
-import { PNG_SIGNATURE, harWithSecrets, logWithSecrets, pngWithMetadata, secretLines, secrets, svgWithSecret } from './data/reportFiles'
+import { PNG_SIGNATURE, harWithSecrets, inQuery, logWithSecrets, pngWithMetadata, secretLines, secrets, svgWithSecret } from './data/reportFiles'
 import { pair } from './data/samples'
 import { expect, test } from './fixtures'
 
@@ -38,7 +38,10 @@ test.describe('Exporting a report', () => {
     ])
     for (const [path, bytes] of Object.entries(files)) {
       const text = bytes.toString('latin1')
-      for (const secret of secrets) expect.soft(text, `${secret} in ${path}`).not.toContain(secret)
+      for (const secret of secrets) {
+        expect.soft(text, `${secret} in ${path}`).not.toContain(secret)
+        expect.soft(text, `${secret}, percent-encoded, in ${path}`).not.toContain(inQuery(secret))
+      }
       expect.soft(text, `abc123secret in ${path}`).not.toContain('abc123secret')
     }
     for (const path of Object.keys(files).filter((path) => path.endsWith('.png'))) {

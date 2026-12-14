@@ -102,50 +102,75 @@ export function ruleName(ruleId: string): string {
 }
 
 /**
+ * At most this many readings. Each one after the first is because keeping a value let a smaller
+ * one inside it be found (an email inside a Cookie header); real reports need two or three.
+ */
+const MAX_READINGS = 8
+
+/**
  * The report redacted as the person chose. Found first with nothing kept, so the review can list
  * what's kept too; then redacted again with the kept values left alone (`redactFinding`'s
- * `allow`, exact values only, so a list entry can't reach past the rules it's for).
+ * `allow`, exact values only, so a list entry can't reach past the rules it's for). Keeping a
+ * value can let a smaller one inside it be found, which may itself be kept: the reading repeats
+ * until what's kept stops changing.
  */
 export function redactReport(draft: Finding, { kept, list }: ReportChoices): RedactedReport {
   const found = redactFinding(draft)
 
+  // Every value any reading found, the rules that found it, and how often in the first reading
+  // that found it, in the order they were first found.
   const rulesOf = new Map<string, Set<string>>()
-  for (const match of found.matches) {
-    const rules = rulesOf.get(match.value) ?? new Set<string>()
-    rules.add(match.ruleId)
-    rulesOf.set(match.value, rules)
+  const counts = new Map<string, number>()
+  const firstMatch = new Map<string, FieldMatch>()
+  function record(matches: readonly FieldMatch[]) {
+    const fresh = new Set<string>()
+    for (const match of matches) {
+      if (!rulesOf.has(match.value)) {
+        rulesOf.set(match.value, new Set())
+        firstMatch.set(match.value, match)
+        fresh.add(match.value)
+      }
+      rulesOf.get(match.value)?.add(match.ruleId)
+      if (fresh.has(match.value)) counts.set(match.value, (counts.get(match.value) ?? 0) + 1)
+    }
   }
-  const entries = new Map<string, NonNullable<ReviewItem['listedBy']>>()
-  for (const [value, rules] of rulesOf) {
-    const entry = listEntry(value, rules, list)
-    if (entry) entries.set(value, entry)
-  }
-  const listed = new Set(entries.keys())
-  const keptHere = new Set(kept.filter((value) => rulesOf.has(value) && !listed.has(value)))
 
-  const allow = [...listed, ...keptHere]
-  const { finding, matches } = allow.length === 0 ? found : redactFinding(draft, { allow })
+  const entries = new Map<string, NonNullable<ReviewItem['listedBy']>>()
+  function allowed(): string[] {
+    entries.clear()
+    for (const [value, rules] of rulesOf) {
+      const entry = listEntry(value, rules, list)
+      if (entry) entries.set(value, entry)
+    }
+    return [...entries.keys(), ...kept.filter((value) => rulesOf.has(value) && !entries.has(value))]
+  }
+
+  record(found.matches)
+  let allow = allowed()
+  let result = found
+  for (let reading = 1; reading < MAX_READINGS && allow.length > 0; reading++) {
+    result = redactFinding(draft, { allow })
+    record(result.matches)
+    const next = allowed()
+    if (next.length === allow.length) break
+    allow = next
+  }
+  const { finding, matches } = result
 
   const placeholders = new Map<string, string>()
   for (const match of matches) if (!placeholders.has(match.value)) placeholders.set(match.value, match.placeholder)
 
-  const counts = new Map<string, number>()
-  for (const match of found.matches) counts.set(match.value, (counts.get(match.value) ?? 0) + 1)
-
-  const items = new Map<string, ReviewItem>()
-  // A value only the second reading found (something kept had hidden it) is listed after the rest.
-  for (const match of [...found.matches, ...matches]) {
-    if (items.has(match.value)) continue
-    const rules = rulesOf.get(match.value) ?? new Set([match.ruleId])
-    items.set(match.value, {
+  const allowedValues = new Set(allow)
+  const items = [...firstMatch.values()].map(
+    (match): ReviewItem => ({
       value: match.value,
       ruleId: match.ruleId,
       count: counts.get(match.value) ?? 1,
-      state: listed.has(match.value) ? 'listed' : keptHere.has(match.value) ? 'kept' : 'redacted',
-      saveable: [...rules].every(canSave),
+      state: entries.has(match.value) ? 'listed' : allowedValues.has(match.value) ? 'kept' : 'redacted',
+      saveable: [...(rulesOf.get(match.value) ?? [])].every(canSave),
       placeholder: placeholders.get(match.value),
       listedBy: entries.get(match.value),
-    })
-  }
-  return { finding, matches, items: [...items.values()] }
+    }),
+  )
+  return { finding, matches, items }
 }

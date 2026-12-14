@@ -28,6 +28,9 @@ const [email, ip] = ['email', 'ipv4'].map((rule) => {
   return sample.secret
 })
 
+/** A value as a browser writes it in a query string: percent-encoded, `'` included (`%27`). */
+export const inQuery = (value: string) => encodeURIComponent(value).replaceAll("'", '%27')
+
 /** A HAR with secrets everywhere: headers, cookies, bodies, the page title, a token in a URL. */
 export function harWithSecrets(name = 'network.har'): Payload {
   const entry = (i: number, secret: string) => ({
@@ -37,7 +40,8 @@ export function harWithSecrets(name = 'network.har'): Payload {
     serverIPAddress: ip,
     request: {
       method: 'POST',
-      url: `https://shop.example.test/api/save?token=${encodeURIComponent(secret)}`,
+      // A token, and an address as a query string carries it (percent-encoded), which no token rule covers.
+      url: `https://shop.example.test/api/save?token=${inQuery(secret)}&email=${inQuery(email)}`,
       httpVersion: 'HTTP/2',
       headers: [
         { name: 'Authorization', value: `Bearer ${secret}` },

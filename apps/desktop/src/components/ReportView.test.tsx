@@ -358,6 +358,15 @@ describe('ReportView', () => {
       expect(actions.addReportFiles).toHaveBeenCalledWith([shot, log])
     })
 
+    it('says why a dropped file it doesn’t take isn’t added, rather than sending it to Compare', () => {
+      render(<ReportView />)
+      const json = new File(['{}'], 'network.json', { type: 'application/json' })
+
+      fireEvent.drop(screen.getByRole('form', { name: 'Report' }), { dataTransfer: { files: [json], types: ['Files'] } })
+
+      expect(actions.addReportFiles).toHaveBeenCalledWith([json])
+    })
+
     it('leaves a dropped screenshot alone, for the page to say it goes in Compare', () => {
       render(<ReportView />)
       const shot = new File(['x'], 'shot.png', { type: 'image/png' })

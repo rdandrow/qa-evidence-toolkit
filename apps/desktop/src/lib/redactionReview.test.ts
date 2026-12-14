@@ -115,6 +115,26 @@ describe('redactReport', () => {
     expect(items.find((item) => item.value === '10.0.0.12')?.state).toBe('listed')
   })
 
+  it('lets a value a kept one was hiding be kept too, or saved to the list', () => {
+    const draft = report({ notes: 'Cookie: session=qa@example.test' })
+    const outer = redactReport(draft, choices()).items[0].value
+
+    const opened = redactReport(draft, choices([outer]))
+    expect(opened.items.map((item) => [item.value, item.state])).toEqual([
+      [outer, 'kept'],
+      ['session=', 'redacted'],
+      ['qa@example.test', 'redacted'],
+    ])
+
+    const kept = redactReport(draft, choices([outer, 'qa@example.test']))
+    expect(kept.items.find((item) => item.value === 'qa@example.test')?.state).toBe('kept')
+    expect(kept.finding.notes).toContain('qa@example.test')
+
+    const listed = redactReport(draft, choices([outer], { values: ['qa@example.test'] }))
+    expect(listed.items.find((item) => item.value === 'qa@example.test')?.state).toBe('listed')
+    expect(listed.finding.notes).toContain('qa@example.test')
+  })
+
   it('ignores a kept value the report doesn’t hold', () => {
     const { items, finding } = redactReport(busy(), choices(['gone@example.test']))
     expect(items.map((item) => item.value)).not.toContain('gone@example.test')

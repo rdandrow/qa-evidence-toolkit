@@ -230,6 +230,21 @@ describe('saving a report', () => {
     expect(await readFile(path.join(target, 'report.md'), 'utf8')).toBe('mine')
   })
 
+  it('takes away a folder it made but couldn’t fill, so the same name can be tried again', async () => {
+    const target = path.join(folder, 'report-1')
+    const { files } = setup({ saveFolder: target })
+    // report.md is written, then a name longer than a file name can be fails.
+    const failing = [report()[0], { name: `${'x'.repeat(300)}.log`, bytes: utf8('x') }]
+
+    await expect(files.saveReport('report-1', failing)).resolves.toEqual({
+      status: 'failed',
+      reason: 'The report could not be saved there (ENAMETOOLONG)',
+    })
+
+    expect(await readdir(folder)).toEqual([])
+    expect(files.isSaving()).toBe(false)
+  })
+
   it('says why when the folder cannot be made', async () => {
     const { files } = setup({ saveFolder: path.join(folder, 'missing', 'report-1') })
     await expect(files.saveReport('report-1', report())).resolves.toEqual({

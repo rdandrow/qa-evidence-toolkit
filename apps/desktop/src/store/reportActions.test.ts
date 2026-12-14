@@ -284,6 +284,20 @@ describe('starting a report', () => {
       })
     })
 
+    it('ignores Export pressed again while the first is still going', async () => {
+      let finish: (image: PngImage) => void = () => {}
+      encode.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+
+      const first = exportReport(when, encode, download)
+      await exportReport(when, encode, download)
+      finish({ dataUrl: PNG, width: 4, height: 3 })
+      await first
+      await exportReport(when, encode, download)
+
+      expect(encode).toHaveBeenCalledTimes(2)
+      expect(download).toHaveBeenCalledTimes(2)
+    })
+
     it('does nothing without a report', async () => {
       useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
       await exportReport(when, encode, download)

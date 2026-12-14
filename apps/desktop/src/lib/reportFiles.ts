@@ -14,6 +14,12 @@ import { trimHar, type TextAttachment } from '@qa-evidence-toolkit/core'
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024
 const LIMIT = '2 MB'
 
+/**
+ * The largest HAR file read at all: trimming keeps a small part of one, but the whole file is
+ * read and parsed first. Not yet confirmed by the owner.
+ */
+export const MAX_HAR_BYTES = 100 * 1024 * 1024
+
 export type ReportFileKind = 'har' | 'log' | 'image'
 
 const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
@@ -45,6 +51,9 @@ export async function readReportFile(file: File): Promise<TextAttachment> {
   }
   // Not read at all when it's already too large: a log of hundreds of MB would stall the page.
   if (kind === 'log' && file.size > MAX_TEXT_BYTES) throw tooLarge(file.name)
+  if (kind === 'har' && file.size > MAX_HAR_BYTES) {
+    throw new Error(`${file.name} is larger than 100 MB. Save a HAR of only the requests that show the problem.`)
+  }
   const text = await file.text()
   if (kind === 'log') {
     withinLimit(file.name, text)

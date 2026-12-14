@@ -121,17 +121,13 @@ function onDragOver(event: DragEvent) {
 }
 
 /**
- * A log or HAR dropped anywhere on the report is added to it, and anything dropped with it is
+ * Files dropped anywhere on the report go to it: each log or HAR is added, and anything else is
  * told why it wasn't. A drop of screenshots alone is left to the page's stray intake, which says
  * they go in Compare.
  */
 function onDrop(event: DragEvent) {
   const files = [...event.dataTransfer.files]
-  const takes = files.some((file) => {
-    const kind = reportFileKind(file)
-    return kind === 'har' || kind === 'log'
-  })
-  if (!takes) return
+  if (files.length === 0 || files.every((file) => reportFileKind(file) === 'image')) return
   event.preventDefault()
   void addReportFiles(files)
 }

@@ -96,6 +96,19 @@ export async function copyReportMarkdown(clipboard: Clipboard = navigator.clipbo
  * browser downloads them as one `.zip`. Made from the report as it was when Export was pressed.
  */
 export async function exportReport(now = new Date(), encode = encodePng, download = downloadBlob): Promise<void> {
+  // A second press while the images are drawn, or the dialog is up, would export twice.
+  if (exporting) return
+  exporting = true
+  try {
+    await exportOnce(now, encode, download)
+  } finally {
+    exporting = false
+  }
+}
+
+let exporting = false
+
+async function exportOnce(now: Date, encode: typeof encodePng, download: typeof downloadBlob): Promise<void> {
   const { show, clear } = useNoticeStore.getState()
   // Read before anything is awaited: typing on while the images are drawn isn't in this export.
   const { draft, kept, markSent } = useReportStore.getState()

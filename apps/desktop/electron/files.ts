@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { OpenedFile, OpenedFiles, ReportFile, SaveResult } from '../src/lib/desktopApp'
 
@@ -137,7 +137,13 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
         await track(
           (async () => {
             await mkdir(target)
-            for (const file of files) await writeFile(path.join(target, file.name), file.bytes)
+            try {
+              for (const file of files) await writeFile(path.join(target, file.name), file.bytes)
+            } catch (error) {
+              // Half a report helps no one, and its folder would stop the same name being tried again.
+              await rm(target, { recursive: true, force: true })
+              throw error
+            }
           })(),
         )
       } catch (error) {

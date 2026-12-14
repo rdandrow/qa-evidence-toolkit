@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_TEXT_BYTES, nextLogName, readReportFile, reportFileKind } from './reportFiles'
+import { MAX_HAR_BYTES, MAX_TEXT_BYTES, nextLogName, readReportFile, reportFileKind } from './reportFiles'
 
 const file = (name: string, text: string, type = '') => new File([text], name, { type })
 
@@ -64,6 +64,12 @@ describe('readReportFile', () => {
     const entry = { request: { method: 'GET', url: `https://example.test/${'a'.repeat(1000)}` }, response: {} }
     const huge = JSON.stringify({ log: { entries: Array.from({ length: 2500 }, () => entry) } })
     await expect(readReportFile(file('huge.har', huge))).rejects.toThrow('huge.har is larger than 2 MB')
+  })
+
+  it('doesn’t read a HAR too large to trim', async () => {
+    const huge = file('huge.har', '')
+    Object.defineProperty(huge, 'size', { value: MAX_HAR_BYTES + 1 })
+    await expect(readReportFile(huge)).rejects.toThrow('huge.har is larger than 100 MB. Save a HAR of only the requests that show the problem.')
   })
 
   it('counts the limit in bytes, not characters', async () => {

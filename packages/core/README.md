@@ -40,7 +40,8 @@ whoever shares the output should still read it. Known gaps, each one a choice or
 matching line by line:
 
 - Headers as name and value pairs (a HAR file's `{"name": "Authorization", "value": "…"}`) and
-  lists spread over several lines. Which HAR fields are kept is decided with the Report UI.
+  lists spread over several lines. A HAR goes through `trimHar` first, which keeps no header
+  but `Content-Type`.
 - Names it wasn't given: `X-Api-Key` and other custom headers, `password=` or `"password":`,
   and a `token=` that doesn't follow `?`, `&`, `#` or `;`. There's no generic `key=value` rule.
   Use `deny` for these.
@@ -49,7 +50,8 @@ matching line by line:
 - A secret touching a placeholder already in the text, with nothing between them.
 - An IP address right after a capitalised word and a slash (`Kafka/10.1.2.3`) is read as a
   product version, like `Chrome/120.0.0.0` in a user agent, and left.
-- An address written with `%40`, or with more than 64 characters before the `@`.
+- An address with more than 64 characters before the `@` (or its `%40`), and a phone number
+  whose `+` or separators are percent-encoded (`%2B1%20415…`).
 - `allow` is checked against each match on its own: an allowed value inside a larger match (an
   allowed email inside a `Cookie` header) is still redacted with it.
 
@@ -88,7 +90,8 @@ The AI provider interface will land here when the phase plan reaches it.
 
 ## Conventions
 
-- **Source-only package.** `exports` points at `src/index.ts`, and consumers (Vite, Vitest,
+- **Source-only package.** `exports` points at `src/index.ts` (and `./samples`, the
+  redaction test data, at `src/redaction/samples.ts`), and consumers (Vite, Vitest,
   `tsc` with bundler resolution) compile it themselves, so there's no build step. Import it by
   workspace name (`@qa-evidence-toolkit/core`), never by relative path.
 - **Environment-neutral.** No DOM or Node globals (`tsconfig` has `lib: ES2023` and
