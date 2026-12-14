@@ -26,6 +26,12 @@ export interface OpenedFiles {
   leftOut: number
 }
 
+/**
+ * The most files `saveReport` takes: `report.md` and its attachments. The main process refuses
+ * more (a guard on what the page sends); the page stops a report short of it (`MAX_ATTACHMENTS`).
+ */
+export const MOST_REPORT_FILES = 256
+
 /** A file of a report, by its name in the report's folder. */
 export interface ReportFile {
   name: string

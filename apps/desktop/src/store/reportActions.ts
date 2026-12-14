@@ -4,7 +4,7 @@ import { blankReport, fillEnvironment, reportPreview } from '../lib/report'
 import { downloadBlob } from '../lib/canvasExport'
 import { desktopApp } from '../lib/desktopApp'
 import { encodePng, reportFileList, reportFolderName, withPngImages, zipReport } from '../lib/reportExport'
-import { nextLogName, readReportFile, withinLimit } from '../lib/reportFiles'
+import { MAX_ATTACHMENTS, nextLogName, readReportFile, REPORT_FULL, withinLimit } from '../lib/reportFiles'
 import { useAppViewStore } from './appView'
 import { savedList } from './keepList'
 import { comparisonFindingStub, markupLeftOut } from './comparisonExport'
@@ -167,13 +167,17 @@ export async function addReportFiles(files: readonly File[]): Promise<void> {
   const results = await Promise.allSettled(files.map(readReportFile))
   const added: string[] = []
   const problems: string[] = []
+  const leftOut: string[] = []
   for (const result of results) {
     if (result.status === 'rejected') problems.push(reason(result.reason))
+    // Counted as each is added: the report may have changed while the files were read.
+    else if ((useReportStore.getState().draft?.attachments.length ?? 0) >= MAX_ATTACHMENTS) leftOut.push(result.value.name)
     else {
       useReportStore.getState().addAttachment(result.value)
       added.push(result.value.name)
     }
   }
+  if (leftOut.length > 0) problems.push(`${REPORT_FULL.slice(0, -1)}: ${listed(leftOut)} ${leftOut.length === 1 ? 'wasn’t' : 'weren’t'} added.`)
   const { show } = useNoticeStore.getState()
   if (problems.length === 0) show(`Added ${listed(added)}`, 'info')
   else show([...(added.length > 0 ? [`Added ${listed(added)}.`] : []), ...problems].join(' '), 'error')
@@ -184,6 +188,10 @@ export function addPastedLog(text: string): boolean {
   const { draft, addAttachment } = useReportStore.getState()
   const { show } = useNoticeStore.getState()
   if (!draft || !text.trim()) return false
+  if (draft.attachments.length >= MAX_ATTACHMENTS) {
+    show(`${REPORT_FULL} Remove one to add another.`, 'error')
+    return false
+  }
   try {
     withinLimit('The pasted log', text)
   } catch (error) {

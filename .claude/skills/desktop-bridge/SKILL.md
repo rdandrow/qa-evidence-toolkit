@@ -30,6 +30,11 @@ The rule lives in a module beside `main.ts` that doesn't import Electron at run 
   and assert the dialog wasn't called. `it.each` over the bad cases.
 - **One dialog at a time** (`ask`): a second call while one is open fails with a reason,
   never a silent cancel.
+- **A limit the main process enforces is the page's too.** Put it in `desktopApp.ts` as a
+  constant both import (`MOST_REPORT_FILES`), and have the page stop short of it with a plain
+  message where the person meets it (`MAX_ATTACHMENTS`, when adding). Otherwise the guard's
+  "Not a report to save" reaches the header as `Error invoking remote method …` (found by
+  `/code-review`; the owner chose to fix it).
 - **Never overwrite by surprise**: `mkdir` without `recursive`, so a folder that's there fails
   (`EEXIST`) with a message saying so.
 - **Writes are tracked** (`track`), as one job when they belong together, so closing the

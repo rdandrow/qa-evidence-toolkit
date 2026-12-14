@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MOST_REPORT_FILES } from '../src/lib/desktopApp'
 import { createFiles, type Dialogs } from './files'
 
 let folder: string
@@ -306,7 +307,7 @@ describe('saving a report', () => {
     ['a file name that is not text', 'report-1', [file(5)]],
     ['bytes that are not bytes', 'report-1', [file('a.log', 'hello')]],
     ['two files whose names differ only in case', 'report-1', [file('a.log'), file('A.LOG')]],
-    ['more files than a report holds', 'report-1', Array.from({ length: 300 }, (_, i) => file(`${i}.log`))],
+    ['more files than a report holds', 'report-1', Array.from({ length: MOST_REPORT_FILES + 1 }, (_, i) => file(`${i}.log`))],
     ['something that is not a file', 'report-1', [null]],
   ])('refuses %s without asking', async (_, name, files) => {
     const { files: shell, dialogs } = setup({ saveFolder: path.join(folder, 'r') })

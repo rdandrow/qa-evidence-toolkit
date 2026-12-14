@@ -2,6 +2,7 @@ import type { Finding } from '@qa-evidence-toolkit/core'
 import { unzipSync } from 'fflate'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PngImage } from '../lib/reportExport'
+import { MAX_ATTACHMENTS } from '../lib/reportFiles'
 import { fakeDesktopApp } from '../test/fakeDesktopApp'
 import { blankReport } from '../lib/report'
 import { useAppViewStore } from './appView'
@@ -333,6 +334,25 @@ describe('starting a report', () => {
       useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
       await addReportFiles([file('console.log', 'boom')])
       expect(useNoticeStore.getState().notice).toBeNull()
+    })
+
+    it('adds no more than a report holds, and names what it left out', async () => {
+      const full = Array.from({ length: MAX_ATTACHMENTS - 1 }, (_, i) => ({ kind: 'log' as const, name: `${i}.log`, text: 'x' }))
+      useReportStore.setState((state) => ({ draft: state.draft && { ...state.draft, attachments: full } }))
+
+      await addReportFiles([file('last.log', 'x'), file('one-more.log', 'x'), file('two-more.har', '{"log":{"entries":[]}}')])
+
+      expect(names()).toHaveLength(MAX_ATTACHMENTS)
+      expect(names()?.at(-1)).toBe('last.log')
+      expect(useNoticeStore.getState().notice).toMatchObject({
+        message: `Added last.log. A report holds at most ${MAX_ATTACHMENTS} attachments: one-more.log and two-more.har weren’t added.`,
+        tone: 'error',
+      })
+      expect(addPastedLog('more')).toBe(false)
+      expect(useNoticeStore.getState().notice).toMatchObject({
+        message: `A report holds at most ${MAX_ATTACHMENTS} attachments. Remove one to add another.`,
+        tone: 'error',
+      })
     })
 
     it('adds pasted text as a log named for the next free number', () => {

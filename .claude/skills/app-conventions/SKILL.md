@@ -158,7 +158,9 @@ Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
   intake: a drop holding a log or HAR is handed whole to `addReportFiles`, so anything else in
   it is told why; screenshots alone are left to stray intake). `lib/reportFiles.ts` decides
   what a file is and refuses one over `MAX_TEXT_BYTES` (2 MB, the owner's choice), a HAR measured
-  once trimmed by core's `trimHar`.
+  once trimmed by core's `trimHar`. A report holds at most `MAX_ATTACHMENTS` (255: the
+  desktop app saves `report.md` and 255 more); adding past it says so and names what was left
+  out.
 - **Export** (`exportReport`): read the draft, `kept` and the list at the click, draw every
   image again (`withPngImages`, which also renames a `.jpg`/`.svg`… to `.png` so the
   Markdown's links match), then `reportPreview` and `reportFileList` (`report.md` first). The

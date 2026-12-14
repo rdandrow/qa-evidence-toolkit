@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_HAR_BYTES, MAX_TEXT_BYTES, nextLogName, readReportFile, reportFileKind } from './reportFiles'
+import { MOST_REPORT_FILES } from './desktopApp'
+import { MAX_ATTACHMENTS, MAX_HAR_BYTES, MAX_TEXT_BYTES, nextLogName, readReportFile, reportFileKind } from './reportFiles'
 
 const file = (name: string, text: string, type = '') => new File([text], name, { type })
 
@@ -75,6 +76,12 @@ describe('readReportFile', () => {
   it('counts the limit in bytes, not characters', async () => {
     const text = 'é'.repeat(MAX_TEXT_BYTES / 2 + 1)
     await expect(readReportFile(file('accents.log', text))).rejects.toThrow('larger than 2 MB')
+  })
+})
+
+describe('MAX_ATTACHMENTS', () => {
+  it('leaves room for report.md in the most files the desktop app will save', () => {
+    expect(MAX_ATTACHMENTS).toBe(MOST_REPORT_FILES - 1)
   })
 })
 

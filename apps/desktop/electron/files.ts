@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { OpenedFile, OpenedFiles, ReportFile, SaveResult } from '../src/lib/desktopApp'
+import { MOST_REPORT_FILES, type OpenedFile, type OpenedFiles, type ReportFile, type SaveResult } from '../src/lib/desktopApp'
 
 /** The native dialogs, which `main.ts` supplies. */
 export interface Dialogs {
@@ -36,8 +36,6 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
 const isPng = (bytes: unknown): bytes is Uint8Array =>
   bytes instanceof Uint8Array && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte)
 
-/** More files than a report holds: its Markdown and a handful of attachments. */
-const MOST_REPORT_FILES = 256
 
 /** A name for one file or folder in a folder the person chose: no path, nothing hidden. */
 const isPlainName = (name: unknown): name is string =>

@@ -1,4 +1,5 @@
 import { trimHar, type TextAttachment } from '@qa-evidence-toolkit/core'
+import { MOST_REPORT_FILES } from './desktopApp'
 
 /**
  * Logs and HAR files for a report (suite handoff, section 7.2): added with "Add log" and "Add
@@ -21,6 +22,12 @@ const LIMIT = '2 MB'
  */
 export const MAX_HAR_BYTES = 100 * 1024 * 1024
 const HAR_LIMIT = `${MAX_HAR_BYTES / 1024 / 1024} MB`
+
+/** The most attachments a report holds: the desktop app saves `report.md` and at most this many beside it. */
+export const MAX_ATTACHMENTS = MOST_REPORT_FILES - 1
+
+/** What the header says when a report is full. */
+export const REPORT_FULL = `A report holds at most ${MAX_ATTACHMENTS} attachments.`
 
 export type ReportFileKind = 'har' | 'log' | 'image'
 
