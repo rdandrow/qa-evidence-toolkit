@@ -75,6 +75,15 @@ matching line by line:
   at most 100 characters and 200 bytes before it, in Unicode's composed form, unique ignoring case) and linked by that name, since Jira doesn't take
   embedded data URLs. The JSON is the whole finding, which `validateFinding` reads back.
 
+- **`trimHar(text)`**: a HAR file cut down to what a report keeps (owner's choice, suite
+  handoff section 4): each entry's method, URL, status, timings, and the content type and size
+  of the request and response. No header but `Content-Type`, no cookies, no bodies, no pages
+  or server address. The result is still a HAR 1.2 a viewer opens, one field to a line, and
+  redaction runs on it like any text. It throws `Not a HAR file. <why>.` for anything else.
+- **`@qa-evidence-toolkit/core/samples`**: the known secrets and safe strings the redaction
+  tests are driven by, exported for other workspaces' tests (Report's end-to-end export
+  check). Test data only: the app never imports it.
+
 The AI provider interface will land here when the phase plan reaches it.
 
 ## Conventions

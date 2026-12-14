@@ -31,6 +31,9 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
   Load `kit-testing:playwright-e2e` first. To review e2e changes, run `kit-testing:review-tests`
   (it reads its e2e checklist for Playwright specs) with `canvas-e2e`'s **Reviewing** checks.
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
+- `desktop-bridge` (local): before adding or changing a call between the page and the Electron
+  shell (`window.desktopApp`): its shape, the main process's checks, the wiring, the test fake,
+  and the desktop e2e.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
   their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,
   the shortcuts list, Transformer).
@@ -41,15 +44,16 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 ## Stack
 
 Vite + React 19 + TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Konva/`react-konva` for
-the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for linting.
+the canvas, Zustand for state, `fflate` for the report's `.zip`, Vitest + Testing Library for tests,
+oxlint for linting.
 
 ## Repo layout
 
 - `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare and Report, as tabs);
   and the Electron shell that makes it a macOS app (see **Desktop shell**). Its `vite.config.ts` is also its Vitest project config.
 - `packages/core/` — `@qa-evidence-toolkit/core`: the shared evidence model (`Finding`,
-  `validateFinding`), the redaction engine (`redact`), and the exporters, which take only a
-  finding from `redactFinding`. Source-only (no build step) and environment-neutral (no DOM or Node
+  `validateFinding`), the redaction engine (`redact`), HAR trimming (`trimHar`), and the
+  exporters, which take only a finding from `redactFinding`. Source-only (no build step) and environment-neutral (no DOM or Node
   globals). See its README.
 - `packages/*` — more shared workspaces (`triage`) are added as the phase plan reaches them.
   Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative

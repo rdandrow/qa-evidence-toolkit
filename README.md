@@ -7,7 +7,7 @@ A suite of QA tools built around one workflow: **capture, document, diagnose**.
 | Module | Status | Where |
 |---|---|---|
 | **Compare** (Splitshot): paste two to four screenshots, normalize, annotate, export a side-by-side PNG | In progress | `apps/desktop` |
-| **Report**: turn evidence into a redacted, Jira-ready bug report | In progress: the Report tab writes a report with a live, redacted Markdown preview and copies it; the redaction review, attachments and export to files are next | `apps/desktop` |
+| **Report**: turn evidence into a redacted, Jira-ready bug report | Built: a Report tab with a live, redacted Markdown preview, a review to keep or redact each value found (and an "Always keep" list for test accounts), logs and trimmed HAR files, and export of `report.md` with its files (a folder in the desktop app, a `.zip` in a browser) | `apps/desktop` |
 | **Triage**: find flaky tests and cluster CI failures | Planned | `packages/triage` |
 | **Core**: the shared evidence model (`Finding`) the modules exchange, redaction, and the Markdown and JSON exporters | In progress | `packages/core` |
 
@@ -15,6 +15,14 @@ A suite of QA tools built around one workflow: **capture, document, diagnose**.
 
 - The canvas can't be drawn on from the keyboard. Everything around it can be used that way.
 - Nothing looks inside a screenshot: check for secrets before you share an export.
+
+## Known limits (Report)
+
+- Redaction reduces risk; it can't promise nothing sensitive remains. It finds the formats
+  listed in [`packages/core`](packages/core/README.md) and reads text only: a screenshot is
+  drawn again as a PNG (its metadata goes), but text in the picture stays. Read a report
+  before you share it.
+- A log or HAR file can be at most 2 MB (a HAR once trimmed).
 - An exported image can be at most 65,535 pixels on a side and about 268 million in all, the
   most a browser canvas holds. Very tall full-page captures can pass that in Fit or Stretch.
 

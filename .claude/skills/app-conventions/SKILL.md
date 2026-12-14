@@ -47,18 +47,20 @@ building step 11(b)1; the "Traps" section records what went wrong along the way.
 
 `hasUnexportedWork()` (`store/unexportedWork.ts`) is true when Compare's work changed since
 its last export or copy, **or** a report changed since it was started, copied or exported.
-The report store keeps `sent` (the draft as it last went out); a new report counts as sent
-as started, so opening Report and leaving isn't "work". Anything that sends a report out
-(Copy Markdown now, Export at 11(b)3) calls `markSent(draft)` with the draft it was made
-from, read **before** any await. Add each new store to `watchUnexportedWork`'s list.
+The report store keeps `sent` (the draft as it last went out) and `sentKept` (the values kept
+in it then); a new report counts as sent as started, so opening Report and leaving isn't
+"work", and a value kept or redacted again since is. Anything that sends a report out (Copy
+Markdown, Export) calls `markSent(draft, kept)` with what it was made from, read **before** any
+await. The saved "Always keep" list isn't report work: changing it asks nothing on close. Add each new store to `watchUnexportedWork`'s list.
 
 ## Report: the redaction gate is the only road out
 
 - The draft is a plain `Finding` in `store/report.ts`; every action that changes nothing
   returns `state` itself (tested with a `subscribe` spy, as `CLAUDE.md` says).
-- **Everything shown or sent is redacted.** The preview and Copy both go through
-  `reportPreview(draft)` (`lib/report.ts`): `redactFinding`, then `exportMarkdown`. Never
-  format a draft any other way, and never show raw draft text as "the report".
+- **Everything shown or sent is redacted.** The preview, Copy and Export all go through
+  `reportPreview(draft, choices)` (`lib/report.ts`): `redactReport`, then `exportMarkdown`.
+  `choices` is this report's `kept` and the saved list (`savedList()`). Never format a draft
+  any other way, and never show raw draft text as "the report".
 - **Copy and Export build from the store's draft at the moment of the click**, not from the
   rendered preview: the preview is deferred (`useDeferredValue`) and can be a key press
   behind.
@@ -118,25 +120,46 @@ page scrolls. **Sizing meant for the side-by-side layout goes behind the same br
 line when stacked (26 px tall). Check both widths (1440x900 and 900x700) by measurement, not
 only by eye: `scrollHeight <= clientHeight` on the preview (`ReportPage.previewShowsAllItsText`).
 
-## Decided for the next PRs (11(b)2, 11(b)3)
+## The redaction review and the Always keep list
 
-From section 4 of the suite handoff; read it there before building:
-- The redaction review sits beside the preview, with the match count beside Export in the
-  bottom bar; each match can be kept or redacted (`redactFinding`'s `allow`), and a kept
-  value is kept everywhere in that report.
-- An **"Always keep" list**, saved in the app (so it outlives a report: not in the report
-  store, and kept as plain data), holds exact values or email domains: test accounts, a
-  staging server's IP, a test phone number. They're never redacted, and show in the review
-  as kept. Credentials (`*-key`, `*-token`, `jwt`, `bearer-token`, `authorization`,
-  `cookie`, `url-password`, `url-token`) can be kept for one report but never saved to the
-  list. URLs are already kept whole: only a secret query value and a password in a URL go.
-- HAR files: keep each entry's method, URL, status, timings, content types and sizes; no
-  headers but `Content-Type`, no cookies, no bodies; redaction runs on what's left.
-- Every image attachment is drawn again as a PNG on export (drops metadata, flattens SVG),
-  and the review says text in screenshots isn't redacted.
-- Export: the desktop app writes a folder `report-YYYY-MM-DD-HHMM/` with `report.md` and
-  each attachment (a new narrow `desktopApp` call, arguments checked in the main process);
-  a browser downloads the same files as one `.zip`.
+Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
+- **Two readings** (`redactReport`, `lib/redactionReview.ts`): the report is found once with
+  nothing kept, so the review can list what's kept too, then redacted again with the kept
+  values as `redactFinding`'s `allow`. Only **exact values** go to `allow`: a domain on the
+  list is turned into the addresses this report holds at it, so a list entry can't reach past
+  the rules it's for (`allow` itself doesn't know rules).
+- **What may be saved** is decided by rule (`canSave`): `email`, `ipv4`, `ipv6`, `phone`. A
+  value found by any other rule (keys, tokens, JWTs, cookies, Authorization, URL passwords,
+  `custom`) is a credential: Keep for this report, never the list, and the store refuses it
+  too (`keepValue`). A value found by two rules is saveable only if both are.
+- **The review** sits above the preview. One row per value (not per match), in the report's
+  order, with its rule in words (`ruleName`), its count, and its placeholder while redacted. A
+  credential shows `shortened` until its eye button is pressed (component state: it hides again
+  when Report remounts, on purpose). A row kept by the list says so and offers "Remove from the
+  list" (by value or `@domain`, `listedBy`); the "Always keep list (n)" disclosure lists every
+  entry, including ones this report doesn't hold. The review says text in screenshots isn't
+  redacted.
+- **Three counts, three words**, so none reads as another: the review's header ("3 found"), the
+  bottom bar beside Export ("2 redacted, 1 kept", by value), and the preview's header (the
+  highlights it shows, by placeholder).
+- The list is a persisted Zustand store (`store/keepList.ts`, `localStorage`, versioned), read
+  back through `readSavedList`, which keeps only strings: storage is input.
+
+## Logs, HARs and export
+
+- **Text attachments** come from "Add log" (a paste box, or a `.log`/`.txt` file), "Add HAR"
+  (a `.har` file), or a drop on Report (`ReportView`'s `onDrop`, before the page's stray
+  intake: a drop holding a log or HAR is handed whole to `addReportFiles`, so anything else in
+  it is told why; screenshots alone are left to stray intake). `lib/reportFiles.ts` decides
+  what a file is and refuses one over `MAX_TEXT_BYTES` (2 MB, a placeholder), a HAR measured
+  once trimmed by core's `trimHar`.
+- **Export** (`exportReport`): read the draft, `kept` and the list at the click, draw every
+  image again (`withPngImages`, which also renames a `.jpg`/`.svg`… to `.png` so the
+  Markdown's links match), then `reportPreview` and `reportFileList` (`report.md` first). The
+  desktop app writes a folder through `desktopApp.saveReport` (the main process checks every
+  name and refuses a folder that's already there); a browser downloads `report-….zip`
+  holding the same folder. `encodePng` needs a real canvas: it's covered end to end only.
+- The menu's Export and Copy stay Compare's; Report passes `hasImage: false`.
 
 ## Checking it by eye
 
