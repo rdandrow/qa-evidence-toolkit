@@ -66,6 +66,14 @@ await. The saved safe list isn't report work: changing it asks nothing on close.
   behind.
 - **The preview is text, never HTML** (owner's decision): a `<pre>` of the Markdown, with
   `previewSegments` marking each `[REDACTED:…]` in a `<mark>`. Don't add a Markdown renderer.
+- **The preview shows every text file an export writes** (owner, 2026-12-14): a log or HAR is a
+  file of its own that report.md only links, so once one is attached the preview gets a "Files"
+  tablist (report.md first, then each `reportPreview(...).files` entry of kind `text`), each
+  redacted and highlighted the same way, and its count names the file shown. Without it the
+  review listed values the person couldn't see in context, and the preview said "Nothing
+  redacted" beside "2 redacted" in the bottom bar. Images stay links. At the wide layout the
+  preview fills its column whatever file is shown (`min-[1100px]:flex-1` on the section), so
+  switching to a short log doesn't shrink it.
 - The model requires a title: the preview stands in `Untitled report` (`UNTITLED`). Only
   `id` and `title` must be non-blank (`validateFinding`), so typing can't make a draft
   invalid; the preview still catches an error and shows it, with Copy disabled.

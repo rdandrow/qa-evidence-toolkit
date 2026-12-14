@@ -108,4 +108,19 @@ test.describe('Exporting a report', () => {
     expect(har).not.toContain('Authorization')
     expect(har).not.toContain('session')
   })
+
+  test('shows a pasted log in the preview as it will be exported, redacted', async ({ report }) => {
+    await report.reportTab.click()
+    await report.startBlankButton.click()
+
+    await report.addPastedLog(logWithSecrets)
+    await report.previewFile('pasted-log-1.txt').click()
+
+    await expect(report.previewFile('pasted-log-1.txt')).toHaveAttribute('aria-selected', 'true')
+    await expect(report.redactions.first()).toBeVisible()
+    const shown = await report.markdown.innerText()
+    for (const secret of secrets) expect(shown).not.toContain(secret)
+    // Every line holds a known secret, so each gives at least one highlight.
+    expect(await report.redactions.count()).toBeGreaterThanOrEqual(secretLines.length)
+  })
 })

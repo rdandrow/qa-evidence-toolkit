@@ -78,6 +78,11 @@ export class ReportPage {
     this.notice = page.getByRole('status')
   }
 
+  /** The preview's tab for a file the export writes: report.md, or a log or HAR beside it. */
+  previewFile(name: string): Locator {
+    return this.panel.getByRole('tablist', { name: 'Files' }).getByRole('tab', { name, exact: true })
+  }
+
   /** The review's row for a value, by the text it shows. */
   foundRow(text: string): Locator {
     return this.found.getByRole('listitem').filter({ hasText: text })
