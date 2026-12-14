@@ -64,7 +64,7 @@ oxlint for linting.
 - `apps/desktop/e2e/`: Playwright end-to-end tests (`playwright.config.ts` beside it). They run
   against a production build and read the app through `src/store/testState.ts`.
 - `apps/desktop/e2e-desktop/`: Playwright tests of the Electron app itself (`playwright.desktop.config.ts`),
-  sharing `e2e/`'s page object and samples.
+  sharing `e2e/`'s page objects and samples.
 - Root: `.mcp.json` (the project's Playwright MCP server, for browser checks), `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
   (shared compiler options), `tsconfig.json` (project references), `.oxlintrc.json` (one lint
   config for the whole repo).

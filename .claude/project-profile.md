@@ -10,7 +10,7 @@ This repo is public: no secrets or personal paths here.
 ## Stack
 
 npm-workspaces monorepo (`apps/*`, `packages/*`) for a suite of QA tools: Compare, Report,
-and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) is the Compare UI: Vite 8,
+and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) holds Compare and Report, as tabs: Vite 8,
 React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `react-konva`,
 and Zustand, with `fflate` for the report's `.zip` in a browser. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
 (`Finding` and `validateFinding`), the redaction engine (`redact`), HAR trimming (`trimHar`), and the Markdown and JSON exporters
@@ -98,7 +98,7 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
   `no-restricted-imports` against relative imports across workspaces (a path through
   `packages/` or `apps/`, or up and into another directory's `src`); no baseline or
-  suppressions file; inline suppressions only as `CLAUDE.md` allows, one today in `packages/core/src/export/markdown.ts`). There's no formatter
+  suppressions file; inline suppressions only as `CLAUDE.md` allows, two today, in `apps/desktop/src/components/ReportForm.tsx` and `packages/core/src/export/markdown.ts`). There's no formatter
   script.
 - **Generated code:** n/a
 - **Mutation testing:** manual only (`kit-testing:review-tests`).
@@ -271,9 +271,11 @@ This repo's facts for the `audit-pr` skill (local until the kit has it).
 - **Probes:**
   - **Core and `src/lib`, in plain Node:** a scratch `.mts` that imports
     `packages/core/src/index.ts` and a framework-free file such as
-    `apps/desktop/src/lib/report.ts` by absolute path runs with
+    `apps/desktop/src/lib/redactionReview.ts` by absolute path runs with
     `node --experimental-strip-types <file>` from the repo root (the workspace name
-    resolves there). Used to push edge-case drafts through `reportPreview`.
+    resolves there). Used to push edge-case drafts through `redactReport`. Only a file whose
+    own imports are core or have extensions loads: `lib/report.ts` imports
+    `./redactionReview` without one (Vite resolves it, Node doesn't).
   - **The desktop bridge, faked in a browser:** with the dev server running, give the page
     a `window.desktopApp` before it loads, through the Playwright MCP server's run-code
     tool: `page.addInitScript` that sets a `Proxy` whose known members are the ones under

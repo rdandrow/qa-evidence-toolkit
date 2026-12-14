@@ -9,7 +9,7 @@ A suite of QA tools built around one workflow: **capture, document, diagnose**.
 | **Compare** (Splitshot): paste two to four screenshots, normalize, annotate, export a side-by-side PNG | In progress | `apps/desktop` |
 | **Report**: turn evidence into a redacted, Jira-ready bug report | Built: a Report tab with a live, redacted Markdown preview, a review to keep or redact each value found (and an "Always keep" list for test accounts), logs and trimmed HAR files, and export of `report.md` with its files (a folder in the desktop app, a `.zip` in a browser) | `apps/desktop` |
 | **Triage**: find flaky tests and cluster CI failures | Planned | `packages/triage` |
-| **Core**: the shared evidence model (`Finding`) the modules exchange, redaction, and the Markdown and JSON exporters | In progress | `packages/core` |
+| **Core**: the shared evidence model (`Finding`) the modules exchange, redaction, HAR trimming, and the Markdown and JSON exporters | In progress | `packages/core` |
 
 ## Known limits (Compare)
 
@@ -32,7 +32,7 @@ Requires Node.js (version in `.nvmrc`) and npm (npm workspaces).
 
 ```bash
 npm install
-npm run app        # Compare as a macOS desktop app
+npm run app        # Compare and Report as a macOS desktop app
 npm run dev        # the same app in a browser, for development
 npm test           # all workspaces
 npm run lint

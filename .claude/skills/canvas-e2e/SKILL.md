@@ -24,7 +24,7 @@ it was read on playwright.dev for that version; check the docs again after a maj
   `npm run build` and check `grep -l __compareTest apps/desktop/dist/assets/*.js` finds
   nothing.
 - Layout: `e2e/fixtures.ts` (the `test` and `expect` every spec imports),
-  `e2e/pages/ComparePage.ts` (all locators and actions), `e2e/data/samples.ts` (sample
+  `e2e/pages/ComparePage.ts` and `ReportPage.ts` (all locators and actions), `e2e/data/samples.ts` (sample
   images, sizes read from the files), `e2e/support/` (pure helpers, the axe scan),
   `e2e/*.spec.ts` (one file per concern).
 - The desktop app has a suite of its own, `apps/desktop/e2e-desktop` (`npm run e2e:desktop`), for what
@@ -217,7 +217,7 @@ page in the state you mean before scanning.
   generated, or absent**: the slots (their labels are editable, and multi-image adds and
   removes them) and the canvas container. Keep **one** spec that finds a slot by role and
   name (`slotByName`).
-- Every locator lives in `ComparePage`.
+- Every locator lives in a page object (`ComparePage`, `ReportPage`).
 
 ## Reviewing
 
