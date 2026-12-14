@@ -250,31 +250,31 @@ describe('ReportView', () => {
       expect(useReportStore.getState().kept).toEqual([])
     })
 
-    it('saves an address, or its domain, to the Always keep list, and takes it off again', async () => {
+    it('saves an address, or its domain, to the safe list, and takes it off again', async () => {
       render(<ReportView />)
 
-      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Always keep' }))
+      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Add to safe list' }))
       expect(useKeepListStore.getState().values).toEqual(['10.0.0.12'])
-      expect(within(row('10.0.0.12')).getByText('Always kept')).toBeInTheDocument()
+      expect(within(row('10.0.0.12')).getByText('On your safe list')).toBeInTheDocument()
       expect(within(row('10.0.0.12')).queryByRole('button', { name: 'Keep' })).not.toBeInTheDocument()
 
-      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Remove from the list' }))
+      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Remove from safe list' }))
       expect(useKeepListStore.getState().values).toEqual([])
 
-      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Always keep @example.test' }))
+      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Add @example.test to safe list' }))
       expect(useKeepListStore.getState().domains).toEqual(['example.test'])
       await userEvent.click(
-        within(row('qa@example.test')).getByRole('button', { name: 'Remove @example.test from the list' }),
+        within(row('qa@example.test')).getByRole('button', { name: 'Remove @example.test from safe list' }),
       )
       expect(useKeepListStore.getState().domains).toEqual([])
     })
 
-    it('shows a credential shortened until asked, and offers no Always keep for it', async () => {
+    it('shows a credential shortened until asked, and offers no safe list for it', async () => {
       render(<ReportView />)
       const token = row('eyJhbG…bHVl')
 
       expect(token).not.toHaveTextContent(TOKEN)
-      expect(within(token).queryByRole('button', { name: /Always keep/ })).not.toBeInTheDocument()
+      expect(within(token).queryByRole('button', { name: /safe list/ })).not.toBeInTheDocument()
 
       await userEvent.click(within(token).getByRole('button', { name: 'Show the whole value' }))
       expect(token).toHaveTextContent(TOKEN)
@@ -290,11 +290,11 @@ describe('ReportView', () => {
       useKeepListStore.setState({ values: ['192.0.2.1'], domains: ['example.test'] })
       render(<ReportView />)
 
-      await userEvent.click(screen.getByText('Always keep list (2)'))
-      const list = screen.getByRole('list', { name: 'Always keep list' })
+      await userEvent.click(screen.getByText('Safe list (2)'))
+      const list = screen.getByRole('list', { name: 'Safe list' })
       expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['192.0.2.1', '@example.test'])
 
-      await userEvent.click(within(list).getByRole('button', { name: 'Remove 192.0.2.1 from the list' }))
+      await userEvent.click(within(list).getByRole('button', { name: 'Remove 192.0.2.1 from safe list' }))
       expect(useKeepListStore.getState().values).toEqual([])
     })
 

@@ -3,12 +3,12 @@ import { redactFinding, type FieldMatch, type Finding, type RedactedFinding } fr
 /**
  * The redaction review (suite handoff, section 4, "What Report keeps unredacted"): everything a
  * rule finds is redacted by default; the person can keep a value for this report, kept
- * everywhere in it, and an "Always keep" list saved in the app keeps test accounts, a staging
+ * everywhere in it, and a safe list saved in the app keeps test accounts, a staging
  * server's address or a test phone number in every report. Credentials can be kept for one
  * report, never saved to the list.
  */
 
-/** The saved "Always keep" list: exact values, and email domains (`example.test`). Plain data. */
+/** The saved safe list ("Always keep" in the plan): exact values, and email domains (`example.test`). Plain data. */
 export interface KeepList {
   values: string[]
   domains: string[]

@@ -19,7 +19,7 @@ export interface ReportState {
   sent: Finding | null
   /**
    * The values kept unredacted in this report (the redaction review's Keep), kept everywhere in
-   * it. Plain strings; the saved "Always keep" list is its own store (`keepList`).
+   * it. Plain strings; the saved safe list is its own store (`keepList`).
    */
   kept: string[]
   /** `kept` as it was when the report last went out. */

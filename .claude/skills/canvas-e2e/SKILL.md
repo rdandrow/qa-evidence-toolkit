@@ -71,7 +71,7 @@ text with `<mark>` placeholders), not from `TestState`.
   title, which only drawing the image again drops. Check exported files as `latin1` text, so a
   secret in a PNG's bytes is found too. The desktop suite answers the Save dialog with
   `shell.answerSaveDialog(folder)` and reads the folder.
-- **Something saved in the app** (the Always keep list, in `localStorage`) is checked in a new
+- **Something saved in the app** (the safe list, in `localStorage`) is checked in a new
   tab of the same context (`openInNewTab`), not after `page.reload()`: `sessionStorage` survives
   a reload too, and a mutation to it passed the reload version.
 - **The environment differs by machine.** Playwright's Chromium device reports a Windows user
@@ -175,7 +175,7 @@ mutation takes a few seconds. Mutations that worked:
 | the stacked preview at its full height | `min-h-0` on the preview's `<section>` at every width (and the `<pre>`'s `flex-1 overflow-auto`) | puts the preview under the fields, at its full height |
 | every image drawn again as PNG | `reportPreview(draft, choices)` for `reportPreview(await withPngImages(…), choices)` in `exportReport` | goes from an annotated comparison to an exported report with no known secret (`reportExport.spec.ts`) |
 | a HAR is trimmed | `trimmed = text` for `trimHar(text)` in `readReportFile` | the same, and adds a HAR and a log dropped on the report |
-| the Always keep list is saved in the app | `sessionStorage` for `localStorage` in `store/keepList.ts` | keeps a value chosen in the review, and the saved list when the app is opened again |
+| the safe list is saved in the app | `sessionStorage` for `localStorage` in `store/keepList.ts` | keeps a value chosen in the review, and the saved list when the app is opened again |
 | Export uses the person's choices | empty `choices` in `exportReport` | the same |
 | the desktop app writes the report's folder | `return { status: 'cancelled' }` for `files.saveReport(…)` in `main.ts` | exports a report to a folder where the Save dialog says (`e2e:desktop`) |
 | Report listens to the menu (its Undo reaches a field) | `void useMenuCommands.length; void ({` for `useMenuCommands({` in `ReportView` | the same desktop test |

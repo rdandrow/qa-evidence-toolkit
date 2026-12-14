@@ -51,7 +51,7 @@ The report store keeps `sent` (the draft as it last went out) and `sentKept` (th
 in it then); a new report counts as sent as started, so opening Report and leaving isn't
 "work", and a value kept or redacted again since is. Anything that sends a report out (Copy
 Markdown, Export) calls `markSent(draft, kept)` with what it was made from, read **before** any
-await. The saved "Always keep" list isn't report work: changing it asks nothing on close. Add each new store to `watchUnexportedWork`'s list.
+await. The saved safe list isn't report work: changing it asks nothing on close. Add each new store to `watchUnexportedWork`'s list.
 
 ## Report: the redaction gate is the only road out
 
@@ -120,7 +120,7 @@ page scrolls. **Sizing meant for the side-by-side layout goes behind the same br
 line when stacked (26 px tall). Check both widths (1440x900 and 900x700) by measurement, not
 only by eye: `scrollHeight <= clientHeight` on the preview (`ReportPage.previewShowsAllItsText`).
 
-## The redaction review and the Always keep list
+## The redaction review and the safe list
 
 Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
 - **Two readings** (`redactReport`, `lib/redactionReview.ts`): the report is found once with
@@ -141,10 +141,16 @@ Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
 - **The review** sits above the preview. One row per value (not per match), in the report's
   order, with its rule in words (`ruleName`), its count, and its placeholder while redacted. A
   credential shows `shortened` until its eye button is pressed (component state: it hides again
-  when Report remounts, on purpose). A row kept by the list says so and offers "Remove from the
-  list" (by value or `@domain`, `listedBy`); the "Always keep list (n)" disclosure lists every
+  when Report remounts, on purpose). A row on the list says "On your safe list" and offers "Remove from
+  safe list" (by value or `@domain`, `listedBy`); the "Safe list (n)" disclosure lists every
   entry, including ones this report doesn't hold. The review says text in screenshots isn't
   redacted.
+- **Named for scope, not time** (owner, 2026-12-14): "Add to safe list", "On your safe list",
+  "Remove from safe list", "Safe list (n)". "Always keep" read as permanent, though one click
+  undoes it. In code the store is still `keepList`.
+- **A row keeps its height** whatever it offers: its first line is `min-h-control`, as tall as
+  the Keep button, so a listed row (no button) doesn't shrink the review and move the preview
+  (owner's screenshots; `reportExport.spec.ts` measures it).
 - **Three counts, three words**, so none reads as another: the review's header ("3 found"), the
   bottom bar beside Export ("2 redacted, 1 kept", by value), and the preview's header (the
   highlights it shows, by placeholder).

@@ -34,7 +34,7 @@ export class ReportPage {
   readonly redactionCount: Locator
   /** The redaction review's list of values found. */
   readonly found: Locator
-  /** The saved Always keep list, under the review. */
+  /** The saved safe list, under the review. */
   readonly keepListToggle: Locator
   readonly keepList: Locator
   readonly keepListEntries: Locator
@@ -69,8 +69,8 @@ export class ReportPage {
     // Plain text beside the buttons, with no role of its own.
     this.redactionCount = this.panel.getByTestId('redaction-count')
     this.found = this.panel.getByRole('list', { name: 'Found in the report' })
-    this.keepListToggle = this.panel.getByText(/^Always keep list \(\d+\)$/)
-    this.keepList = this.panel.getByRole('list', { name: 'Always keep list' })
+    this.keepListToggle = this.panel.getByText(/^Safe list \(\d+\)$/)
+    this.keepList = this.panel.getByRole('list', { name: 'Safe list' })
     this.keepListEntries = this.keepList.getByRole('listitem')
     this.addLogButton = this.attachments.getByRole('button', { name: 'Add log' })
     this.logText = this.attachments.getByRole('textbox', { name: 'Log text' })
@@ -83,9 +83,14 @@ export class ReportPage {
     return this.found.getByRole('listitem').filter({ hasText: text })
   }
 
-  /** A button in a value's row of the review: Keep, Redact, Always keep, Remove from the list. */
+  /** A button in a value's row of the review: Keep, Redact, Add to safe list, Remove from safe list. */
   rowButton(text: string, name: string): Locator {
     return this.foundRow(text).getByRole('button', { name, exact: true })
+  }
+
+  /** The redaction review's height on screen, in CSS px. */
+  async reviewHeight(): Promise<number> {
+    return this.found.evaluate((list) => list.getBoundingClientRect().height)
   }
 
   async addPastedLog(text: string) {

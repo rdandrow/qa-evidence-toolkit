@@ -14,7 +14,7 @@ const notifies = (act: () => void) => {
   return listener.mock.calls.length > 0
 }
 
-describe('the Always keep list', () => {
+describe('the safe list', () => {
   beforeEach(() => {
     localStorage.clear()
     useKeepListStore.setState({ values: [], domains: [] })
@@ -83,7 +83,7 @@ describe('the Always keep list', () => {
   })
 })
 
-describe('the Always keep list, when the app starts again', () => {
+describe('the safe list, when the app starts again', () => {
   afterEach(() => localStorage.clear())
 
   it('reads back what was saved, leaving out anything that isn’t a value or domain', async () => {

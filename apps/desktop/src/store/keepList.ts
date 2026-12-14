@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { canSave, EMPTY_KEEP_LIST, type KeepList } from '../lib/redactionReview'
 
 /**
- * The "Always keep" list (suite handoff, section 4): values and email domains never redacted in
+ * The safe list ("Always keep" in the suite handoff, section 4): values and email domains never redacted in
  * any report, saved in the app (the browser's storage for the page; the desktop app keeps its
  * own) so it outlives a report. Plain data. Only emails, IP addresses and phone numbers go on
  * it: a credential can be kept for one report (the report store's `kept`), never saved here.

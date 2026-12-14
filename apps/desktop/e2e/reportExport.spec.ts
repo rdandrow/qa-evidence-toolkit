@@ -61,11 +61,14 @@ test.describe('Exporting a report', () => {
     await report.write('Title', 'Login fails for qa@example.test')
     await report.write('Actual', 'Server 10.0.0.12 refused it')
     await expect(report.redactionCount).toHaveText('2 redacted')
+    const height = await report.reviewHeight()
 
     await report.rowButton('qa@example.test', 'Keep').click()
-    await report.rowButton('10.0.0.12', 'Always keep').click()
+    await report.rowButton('10.0.0.12', 'Add to safe list').click()
 
     await expect(report.redactionCount).toHaveText('0 redacted, 2 kept')
+    // A row keeps its height whatever it offers, so the preview under the review doesn't jump.
+    expect(await report.reviewHeight()).toBe(height)
     await expect(report.markdown).toContainText('# Login fails for qa@example.test')
     await expect(report.markdown).toContainText('Server 10.0.0.12 refused it')
     const { files } = await report.exportZip()
@@ -80,7 +83,7 @@ test.describe('Exporting a report', () => {
     await again.write('Actual', 'Server 10.0.0.12 refused it')
 
     // The list outlives the page; what was kept for one report doesn't.
-    await expect(again.foundRow('10.0.0.12')).toContainText('Always kept')
+    await expect(again.foundRow('10.0.0.12')).toContainText('On your safe list')
     await expect(again.foundRow('qa@example.test')).toContainText('[REDACTED:email-1]')
     await expect(again.markdown).toContainText('Server 10.0.0.12 refused it')
     await again.keepListToggle.click()

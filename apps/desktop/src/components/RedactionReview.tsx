@@ -6,7 +6,7 @@ import { Button } from './Button'
 import { CloseIcon, EyeIcon, EyeOffIcon } from './icons'
 
 /** What a row says about a value that isn't redacted. */
-const KEPT_NOTE = { kept: 'Kept in this report', listed: 'Always kept' } as const
+const KEPT_NOTE = { kept: 'Kept in this report', listed: 'On your safe list' } as const
 
 /** How a review row shows its value: a credential shortened, until the person asks to see it. */
 function Value({ item }: { item: ReviewItem }) {
@@ -42,7 +42,9 @@ function Row({ item }: { item: ReviewItem }) {
 
   return (
     <li className="flex flex-col gap-1 border-b border-line py-1.5 last:border-b-0">
-      <div className="flex items-center gap-2 text-ui">
+      {/* As tall as a button whether or not the row has one, so a row keeps its height as its
+          value is kept, listed or redacted again, and the preview below doesn't jump. */}
+      <div className="flex min-h-control items-center gap-2 text-ui">
         <span className="w-24 shrink-0 text-note text-ink-muted">{ruleName(item.ruleId)}</span>
         <Value item={item} />
         {item.count > 1 && <span className="shrink-0 text-note text-ink-muted">×{item.count}</span>}
@@ -57,17 +59,17 @@ function Row({ item }: { item: ReviewItem }) {
         )}
         {item.state !== 'listed' && item.saveable && (
           <Button variant="link" onClick={() => keepValue(item.value, item.ruleId)}>
-            Always keep
+            Add to safe list
           </Button>
         )}
         {item.state !== 'listed' && item.saveable && domain && (
           <Button variant="link" onClick={() => keepDomain(domain)}>
-            Always keep @{domain}
+            Add @{domain} to safe list
           </Button>
         )}
         {listedBy && (
           <Button variant="link" onClick={() => ('value' in listedBy ? removeValue(listedBy.value) : removeDomain(listedBy.domain))}>
-            {'domain' in listedBy ? `Remove @${listedBy.domain} from the list` : 'Remove from the list'}
+            {'domain' in listedBy ? `Remove @${listedBy.domain} from safe list` : 'Remove from safe list'}
           </Button>
         )}
       </div>
@@ -86,18 +88,18 @@ function SavedList() {
   ]
   return (
     <details className="text-note">
-      <summary className="cursor-default text-ink-muted">Always keep list ({entries.length})</summary>
+      <summary className="cursor-default text-ink-muted">Safe list ({entries.length})</summary>
       {entries.length === 0 ? (
         <p className="pt-1 text-ink-muted">
-          Nothing saved yet. Choose Always keep on an email address, IP address or phone number, such as a test
-          account, to keep it in every report.
+          Nothing on it yet. Choose Add to safe list on an email address, IP address or phone number, such as a
+          test account, to keep it in every report.
         </p>
       ) : (
-        <ul aria-label="Always keep list" className="flex flex-col pt-1">
+        <ul aria-label="Safe list" className="flex flex-col pt-1">
           {entries.map((entry) => (
             <li key={entry.label} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-mono">{entry.label}</span>
-              <Button variant="quiet" icon aria-label={`Remove ${entry.label} from the list`} onClick={entry.remove}>
+              <Button variant="quiet" icon aria-label={`Remove ${entry.label} from safe list`} onClick={entry.remove}>
                 <CloseIcon />
               </Button>
             </li>
