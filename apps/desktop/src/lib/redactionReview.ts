@@ -33,10 +33,10 @@ const SAVEABLE_RULES: ReadonlySet<string> = new Set(['email', 'ipv4', 'ipv6', 'p
 
 export const canSave = (ruleId: string): boolean => SAVEABLE_RULES.has(ruleId)
 
-/** The domain of an email address, in lower case, or null for anything else. */
+/** The domain of an email address (its `@` written or percent-encoded), in lower case, or null. */
 export function emailDomain(value: string): string | null {
-  const at = value.lastIndexOf('@')
-  return at > 0 && at < value.length - 1 ? value.slice(at + 1).toLowerCase() : null
+  const domain = /.(?:@|%40)([^@%]+)$/i.exec(value)?.[1]
+  return domain ? domain.toLowerCase() : null
 }
 
 /**
@@ -114,7 +114,11 @@ const MAX_READINGS = 8
  * value can let a smaller one inside it be found, which may itself be kept: the reading repeats
  * until what's kept stops changing.
  */
-export function redactReport(draft: Finding, { kept, list }: ReportChoices): RedactedReport {
+export function redactReport(
+  draft: Finding,
+  { kept, list }: ReportChoices,
+  maxReadings = MAX_READINGS,
+): RedactedReport {
   const found = redactFinding(draft)
 
   // Every value any reading found, the rules that found it, and how often in the first reading
@@ -145,31 +149,33 @@ export function redactReport(draft: Finding, { kept, list }: ReportChoices): Red
     return [...entries.keys(), ...kept.filter((value) => rulesOf.has(value) && !entries.has(value))]
   }
 
+  // `result` is always the reading made with `used`: what the review calls kept is exactly
+  // what the report was last redacted with, even when the readings run out.
   record(found.matches)
-  let allow = allowed()
   let result = found
-  for (let reading = 1; reading < MAX_READINGS && allow.length > 0; reading++) {
-    result = redactFinding(draft, { allow })
+  let used = new Set<string>()
+  for (let reading = 1; reading < maxReadings; reading++) {
+    const next = new Set(allowed())
+    if (next.size === used.size && [...next].every((value) => used.has(value))) break
+    used = next
+    result = redactFinding(draft, { allow: [...used] })
     record(result.matches)
-    const next = allowed()
-    if (next.length === allow.length) break
-    allow = next
   }
+  allowed()
   const { finding, matches } = result
 
   const placeholders = new Map<string, string>()
   for (const match of matches) if (!placeholders.has(match.value)) placeholders.set(match.value, match.placeholder)
 
-  const allowedValues = new Set(allow)
   const items = [...firstMatch.values()].map(
     (match): ReviewItem => ({
       value: match.value,
       ruleId: match.ruleId,
       count: counts.get(match.value) ?? 1,
-      state: entries.has(match.value) ? 'listed' : allowedValues.has(match.value) ? 'kept' : 'redacted',
+      state: !used.has(match.value) ? 'redacted' : entries.has(match.value) ? 'listed' : 'kept',
       saveable: [...(rulesOf.get(match.value) ?? [])].every(canSave),
       placeholder: placeholders.get(match.value),
-      listedBy: entries.get(match.value),
+      listedBy: used.has(match.value) ? entries.get(match.value) : undefined,
     }),
   )
   return { finding, matches, items }

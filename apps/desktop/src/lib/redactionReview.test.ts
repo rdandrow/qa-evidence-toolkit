@@ -92,6 +92,25 @@ describe('redactReport', () => {
     expect(items.find((item) => item.value === 'qa@example.test')?.state).toBe('listed')
   })
 
+  it('keeps an address percent-encoded in a URL by its saved domain too', () => {
+    const draft = report({ notes: 'GET /api/user?email=qa%40example.test' })
+    const { finding, items } = redactReport(draft, choices([], { domains: ['example.test'] }))
+
+    expect(finding.notes).toBe('GET /api/user?email=qa%40example.test')
+    expect(items[0]).toMatchObject({ value: 'qa%40example.test', state: 'listed', listedBy: { domain: 'example.test' } })
+  })
+
+  it('shows as kept only what the report was last redacted with, when it stops reading', () => {
+    const draft = report({ notes: 'Cookie: session=qa@example.test' })
+    const outer = redactReport(draft, choices()).items[0].value
+
+    // Two readings: the second finds the email inside the kept cookie, and there's no third to keep it in.
+    const { finding, items } = redactReport(draft, choices([outer, 'qa@example.test']), 2)
+
+    expect(finding.notes).toContain('[REDACTED:email-1]')
+    expect(items.find((item) => item.value === 'qa@example.test')?.state).toBe('redacted')
+  })
+
   it('never lets the saved list keep a credential, even one that equals a saved value', () => {
     const draft = report({ actual: `Authorization: Bearer ${TOKEN}` })
     const { finding, items } = redactReport(draft, choices([], { values: [TOKEN, `Bearer ${TOKEN}`, `Authorization: Bearer ${TOKEN}`] }))
@@ -174,6 +193,7 @@ describe('emailDomain', () => {
   it('is the part after the last @, in lower case', () => {
     expect(emailDomain('QA.Tester@Example.TEST')).toBe('example.test')
     expect(emailDomain('not an address')).toBeNull()
+    expect(emailDomain('qa%40Example.TEST')).toBe('example.test')
   })
 })
 

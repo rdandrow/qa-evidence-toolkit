@@ -128,6 +128,12 @@ Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
   values as `redactFinding`'s `allow`. Only **exact values** go to `allow`: a domain on the
   list is turned into the addresses this report holds at it, so a list entry can't reach past
   the rules it's for (`allow` itself doesn't know rules).
+- **Readings repeat** until what's kept stops changing (at most `MAX_READINGS`): keeping a
+  value can let one inside it be found (an email in a kept Cookie header), and that one can be
+  kept too. A row says kept only for a value the last reading was made with, so the review and
+  the export never disagree (found by `/code-review`, twice).
+- **Encoded addresses** (`qa%40example.test`, as a HAR's URLs hold them) are emails like any
+  other: `emailDomain` reads `%40`, so a saved domain keeps them too.
 - **What may be saved** is decided by rule (`canSave`): `email`, `ipv4`, `ipv6`, `phone`. A
   value found by any other rule (keys, tokens, JWTs, cookies, Authorization, URL passwords,
   `custom`) is a credential: Keep for this report, never the list, and the store refuses it

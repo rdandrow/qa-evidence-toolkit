@@ -8,7 +8,8 @@ import { trimHar, type TextAttachment } from '@qa-evidence-toolkit/core'
 
 /**
  * The most text one attachment holds, after a HAR is trimmed. Every key press redacts the whole
- * report again (about 45 ms per MB, twice once something is kept), so this keeps typing quick.
+ * report again (about 45 ms per MB, once more for each reading a kept value
+ * needs: two usually, at most `MAX_READINGS` in `redactionReview.ts`), so this keeps typing quick.
  * Not yet confirmed by the owner.
  */
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -19,6 +20,7 @@ const LIMIT = '2 MB'
  * read and parsed first. Not yet confirmed by the owner.
  */
 export const MAX_HAR_BYTES = 100 * 1024 * 1024
+const HAR_LIMIT = `${MAX_HAR_BYTES / 1024 / 1024} MB`
 
 export type ReportFileKind = 'har' | 'log' | 'image'
 
@@ -52,7 +54,7 @@ export async function readReportFile(file: File): Promise<TextAttachment> {
   // Not read at all when it's already too large: a log of hundreds of MB would stall the page.
   if (kind === 'log' && file.size > MAX_TEXT_BYTES) throw tooLarge(file.name)
   if (kind === 'har' && file.size > MAX_HAR_BYTES) {
-    throw new Error(`${file.name} is larger than 100 MB. Save a HAR of only the requests that show the problem.`)
+    throw new Error(`${file.name} is larger than ${HAR_LIMIT}. Save a HAR of only the requests that show the problem.`)
   }
   const text = await file.text()
   if (kind === 'log') {

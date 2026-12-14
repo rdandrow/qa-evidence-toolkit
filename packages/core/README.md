@@ -51,7 +51,9 @@ matching line by line:
 - An IP address right after a capitalised word and a slash (`Kafka/10.1.2.3`) is read as a
   product version, like `Chrome/120.0.0.0` in a user agent, and left.
 - An address with more than 64 characters before the `@` (or its `%40`), and a phone number
-  whose `+` or separators are percent-encoded (`%2B1%20415…`).
+  whose `+` or separators are percent-encoded (`%2B1%20415…`). A `%` inside an address's
+  local part (`user%name@example.test`) is read as an escape, so only `name@example.test`
+  goes: an address may start right after an escape, as one inside an encoded URL does.
 - `allow` is checked against each match on its own: an allowed value inside a larger match (an
   allowed email inside a `Cookie` header) is still redacted with it.
 

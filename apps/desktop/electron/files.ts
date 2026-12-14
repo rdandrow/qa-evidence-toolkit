@@ -141,7 +141,8 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
               for (const file of files) await writeFile(path.join(target, file.name), file.bytes)
             } catch (error) {
               // Half a report helps no one, and its folder would stop the same name being tried again.
-              await rm(target, { recursive: true, force: true })
+              // If that fails too, the write's error is still the one to tell.
+              await rm(target, { recursive: true, force: true }).catch(() => {})
               throw error
             }
           })(),

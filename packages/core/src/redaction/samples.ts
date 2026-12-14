@@ -37,6 +37,9 @@ export const SECRET_SAMPLES: SecretSample[] = [
   // Percent-encoded, as a URL's query string carries it (a HAR keeps each request's URL).
   sample('email', 'GET /api/user?email={}&page=2', 'qa%40example.test'),
   sample('email', '"url": "https://shop.example.test/login?next=/cart&user={}"', 'Bob.Tester%40mail.example.co.uk'),
+  // Inside a URL that is itself encoded in a query string: the escapes before it aren't the address.
+  sample('email', 'GET /login?returnUrl=%2Faccount%2Fsettings%2Fnotifications%2Fpreferences%2Fedit%3Ftab%3Dmain%26email%3D{}&x=1', 'qa%40example.test'),
+  sample('email', '/profile%3Femail%3D{}', 'dev%40example.test'),
 
   // IPv4: everything except loopback and 0.0.0.0 (owner, 2026-12-12)
   sample('ipv4', 'connect ECONNREFUSED {}:5432', '203.0.113.7'),
