@@ -251,7 +251,7 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 
 ## Audit
 
-This repo's facts for the `audit-pr` skill (local until the kit has it).
+This repo's facts for the kit's `kit-dev:audit-pr` skill.
 
 - **Gates:** the **Baseline** line in **Test**. An audit that skips `npm run e2e` or
   `npm run e2e:desktop` says so.

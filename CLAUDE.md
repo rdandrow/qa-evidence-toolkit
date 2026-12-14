@@ -21,7 +21,7 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-ci:dependency-upgrades`: dependency PRs and audit fixes.
 - `kit-dev:wrap-up`: end of a session: clean up, record lessons, hand off.
 - `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
-- `audit-pr` (local, until the kit has it): when asked to audit a PR or branch another agent
+- `kit-dev:audit-pr`: when asked to audit a PR or branch another agent
   wrote. Load it first: the lenses to look through, reproduce before fixing, fixes on the
   audited branch, and the report's form. This repo's lenses and probes: the profile's **Audit**.
 - `canvas-check` (local): verify a canvas, annotation, or toolbar change in the browser by

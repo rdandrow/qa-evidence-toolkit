@@ -157,7 +157,7 @@ Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
   (a `.har` file), or a drop on Report (`ReportView`'s `onDrop`, before the page's stray
   intake: a drop holding a log or HAR is handed whole to `addReportFiles`, so anything else in
   it is told why; screenshots alone are left to stray intake). `lib/reportFiles.ts` decides
-  what a file is and refuses one over `MAX_TEXT_BYTES` (2 MB, a placeholder), a HAR measured
+  what a file is and refuses one over `MAX_TEXT_BYTES` (2 MB, the owner's choice), a HAR measured
   once trimmed by core's `trimHar`.
 - **Export** (`exportReport`): read the draft, `kept` and the list at the click, draw every
   image again (`withPngImages`, which also renames a `.jpg`/`.svg`… to `.png` so the

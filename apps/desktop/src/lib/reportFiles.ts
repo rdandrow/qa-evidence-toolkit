@@ -10,14 +10,14 @@ import { trimHar, type TextAttachment } from '@qa-evidence-toolkit/core'
  * The most text one attachment holds, after a HAR is trimmed. Every key press redacts the whole
  * report again (about 45 ms per MB, once more for each reading a kept value
  * needs: two usually, at most `MAX_READINGS` in `redactionReview.ts`), so this keeps typing quick.
- * Not yet confirmed by the owner.
+ * The owner's choice (suite handoff, section 4, 2026-12-14).
  */
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024
 const LIMIT = '2 MB'
 
 /**
  * The largest HAR file read at all: trimming keeps a small part of one, but the whole file is
- * read and parsed first. Not yet confirmed by the owner.
+ * read and parsed first. The owner's choice (suite handoff, section 4, 2026-12-14).
  */
 export const MAX_HAR_BYTES = 100 * 1024 * 1024
 const HAR_LIMIT = `${MAX_HAR_BYTES / 1024 / 1024} MB`
