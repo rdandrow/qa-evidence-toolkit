@@ -26,11 +26,22 @@ export interface OpenedFiles {
   leftOut: number
 }
 
+/** A file of a report, by its name in the report's folder. */
+export interface ReportFile {
+  name: string
+  bytes: Uint8Array<ArrayBuffer>
+}
+
 export interface DesktopApp {
   /** The OS version, such as `26.1.0` on macOS: for a report's environment. */
   systemVersion: string
   /** Asks where to save a PNG, starting from `name`, and writes it there. */
   saveImage: (name: string, png: Uint8Array<ArrayBuffer>) => Promise<SaveResult>
+  /**
+   * Asks where to save a report, starting from a folder named `folder`, then makes that folder
+   * and writes `files` in it.
+   */
+  saveReport: (folder: string, files: ReportFile[]) => Promise<SaveResult>
   /** Asks for image files and reads `most` of them at most. None when the dialog is cancelled. */
   openImages: (most: number) => Promise<OpenedFiles>
   /** Tells the menu whether there's an image, so it can offer Export and Copy. */

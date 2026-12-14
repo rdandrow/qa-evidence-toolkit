@@ -1,11 +1,13 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { OpenedFile, OpenedFiles, SaveResult } from '../src/lib/desktopApp'
+import type { OpenedFile, OpenedFiles, ReportFile, SaveResult } from '../src/lib/desktopApp'
 
 /** The native dialogs, which `main.ts` supplies. */
 export interface Dialogs {
   /** Where to save, starting from `defaultPath`, or null when it's cancelled. */
   save: (defaultPath: string) => Promise<string | null>
+  /** Where to make a report's folder, starting from `defaultPath`, or null when it's cancelled. */
+  saveFolder: (defaultPath: string) => Promise<string | null>
   /** The files to open, starting from `defaultPath`: none when it's cancelled. */
   open: (defaultPath: string) => Promise<string[]>
   /** Whether to close and lose what wasn't exported. */
@@ -34,6 +36,28 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
 const isPng = (bytes: unknown): bytes is Uint8Array =>
   bytes instanceof Uint8Array && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte)
 
+/** More files than a report holds: its Markdown and a handful of attachments. */
+const MOST_REPORT_FILES = 256
+
+/** A name for one file or folder in a folder the person chose: no path, nothing hidden. */
+const isPlainName = (name: unknown): name is string =>
+  typeof name === 'string' && name !== '' && !name.startsWith('.') && path.basename(name) === name && !name.includes('\\')
+
+/** Whether `files` is a report's files, each a plain name and bytes, no two named alike on a Mac's disk. */
+function isReport(files: unknown): files is ReportFile[] {
+  if (!Array.isArray(files) || files.length === 0 || files.length > MOST_REPORT_FILES) return false
+  const names = new Set<string>()
+  for (const file of files as unknown[]) {
+    if (typeof file !== 'object' || file === null) return false
+    const { name, bytes } = file as Record<string, unknown>
+    if (!isPlainName(name) || !(bytes instanceof Uint8Array) || names.has(name.toLowerCase())) return false
+    names.add(name.toLowerCase())
+  }
+  return true
+}
+
+const errorCode = (error: unknown) => (error instanceof Error && 'code' in error ? String(error.code) : undefined)
+
 async function read(file: string): Promise<OpenedFile> {
   const type = IMAGE_TYPES[path.extname(file).slice(1).toLowerCase()] ?? ''
   // An unreadable file is handed on empty: its slot then says it couldn't be loaded.
@@ -55,17 +79,19 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
   let saveFolder = startFolder
   let openFolder = startFolder
   let asking = false
-  const writing = new Set<Promise<void>>()
+  const writing = new Set<Promise<unknown>>()
 
-  async function write(file: string, bytes: Uint8Array) {
-    const written = writeFile(file, bytes)
-    writing.add(written)
+  /** Counts `job` as writing until it ends: closing the app waits for it. */
+  async function track<T>(job: Promise<T>): Promise<T> {
+    writing.add(job)
     try {
-      await written
+      return await job
     } finally {
-      writing.delete(written)
+      writing.delete(job)
     }
   }
+
+  const write = (file: string, bytes: Uint8Array) => track(writeFile(file, bytes))
 
   async function ask<T>(dialog: () => Promise<T>, busy: T): Promise<T> {
     if (asking) return busy
@@ -94,6 +120,33 @@ export function createFiles(dialogs: Dialogs, startFolder: string) {
       }
       saveFolder = path.dirname(file)
       return { status: 'saved', name: path.basename(file) }
+    },
+
+    /**
+     * Asks where to make the report's folder, starting from `folder`, then makes it and writes
+     * each file in it. Never writes into a folder that's already there.
+     */
+    async saveReport(folder: unknown, files: unknown): Promise<SaveResult> {
+      if (!isPlainName(folder) || !isReport(files)) throw new Error('Not a report to save')
+      if (asking) return { status: 'failed', reason: 'Another dialog is open' }
+      const target = await ask(() => dialogs.saveFolder(path.join(saveFolder, folder)), null)
+      if (target === null) return { status: 'cancelled' }
+      const name = path.basename(target)
+      try {
+        // One job, the folder and every file in it: closing waits for the whole report.
+        await track(
+          (async () => {
+            await mkdir(target)
+            for (const file of files) await writeFile(path.join(target, file.name), file.bytes)
+          })(),
+        )
+      } catch (error) {
+        const code = errorCode(error)
+        if (code === 'EEXIST') return { status: 'failed', reason: `There’s already something named ${name} there. Choose another name.` }
+        return { status: 'failed', reason: `The report could not be saved there${code ? ` (${code})` : ''}` }
+      }
+      saveFolder = path.dirname(target)
+      return { status: 'saved', name }
     },
 
     async openImages(most: unknown): Promise<OpenedFiles> {

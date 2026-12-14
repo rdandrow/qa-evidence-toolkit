@@ -15,6 +15,7 @@ const actions = vi.hoisted(() => ({
   startReportFromComparison: vi.fn(() => Promise.resolve()),
   startBlankReport: vi.fn(() => Promise.resolve()),
   copyReportMarkdown: vi.fn(() => Promise.resolve()),
+  exportReport: vi.fn(() => Promise.resolve()),
   setEnvironmentFromMachine: vi.fn(() => Promise.resolve()),
   addReportFiles: vi.fn((_files: File[]) => Promise.resolve()),
   addPastedLog: vi.fn((_text: string) => true),
@@ -175,6 +176,15 @@ describe('ReportView', () => {
     expect(actions.copyReportMarkdown).toHaveBeenCalledOnce()
   })
 
+  it('exports the report', async () => {
+    startWith({ title: 'Save button moves' })
+    render(<ReportView />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }))
+
+    expect(actions.exportReport).toHaveBeenCalledOnce()
+  })
+
   it("turns off the menu's Export and Copy, which are Compare's", () => {
     const app = fakeDesktopApp()
     startWith()
@@ -193,7 +203,7 @@ describe('ReportView', () => {
     expect(actions.setEnvironmentFromMachine).toHaveBeenCalledOnce()
   })
 
-  it('says why when the preview cannot be made, and offers no copy', () => {
+  it('says why when the preview cannot be made, and offers no copy or export', () => {
     vi.spyOn(report, 'reportPreview').mockImplementation(() => {
       throw new Error('not a valid finding')
     })
@@ -202,6 +212,7 @@ describe('ReportView', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('The preview can’t be shown: not a valid finding')
     expect(screen.getByRole('button', { name: 'Copy Markdown' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
   })
 
   describe('the redaction review', () => {

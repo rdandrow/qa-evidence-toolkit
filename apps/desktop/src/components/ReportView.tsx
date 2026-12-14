@@ -8,9 +8,9 @@ import { useImageSlotsStore } from '../store/imageSlots'
 import { useKeepListStore } from '../store/keepList'
 import { useReportStore } from '../store/report'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
-import { addReportFiles, copyReportMarkdown, startBlankReport } from '../store/reportActions'
+import { addReportFiles, copyReportMarkdown, exportReport, startBlankReport } from '../store/reportActions'
 import { Button } from './Button'
-import { CopyIcon } from './icons'
+import { CopyIcon, ExportIcon } from './icons'
 import { ReportForm } from './ReportForm'
 import { RedactionReview } from './RedactionReview'
 import { ReportPreview } from './ReportPreview'
@@ -98,13 +98,18 @@ export function ReportView() {
           {items.length === 0 ? 'Nothing to redact' : `${redacted} redacted`}
           {items.length > redacted && `, ${items.length - redacted} kept`}
         </span>
+        <Button disabled={preview instanceof Error} onClick={() => void copyReportMarkdown()}>
+          <CopyIcon />
+          Copy Markdown
+        </Button>
         <Button
           variant="primary"
           disabled={preview instanceof Error}
-          onClick={() => void copyReportMarkdown()}
+          title="Export report.md and its attachments"
+          onClick={() => void exportReport()}
         >
-          <CopyIcon />
-          Copy Markdown
+          <ExportIcon />
+          Export
         </Button>
       </div>
     </div>

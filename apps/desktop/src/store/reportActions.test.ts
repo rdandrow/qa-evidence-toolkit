@@ -1,5 +1,8 @@
 import type { Finding } from '@qa-evidence-toolkit/core'
+import { unzipSync } from 'fflate'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PngImage } from '../lib/reportExport'
+import { fakeDesktopApp } from '../test/fakeDesktopApp'
 import { blankReport } from '../lib/report'
 import { useAppViewStore } from './appView'
 import { useKeepListStore } from './keepList'
@@ -9,6 +12,7 @@ import {
   addPastedLog,
   addReportFiles,
   copyReportMarkdown,
+  exportReport,
   MACHINE_UNKNOWN,
   MARKUP_LEFT_OUT_OF_REPORT,
   NO_COMPARISON,
@@ -167,6 +171,124 @@ describe('starting a report', () => {
       await copyReportMarkdown(clipboard(writeText))
 
       expect(writeText).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('exporting the report', () => {
+    const when = new Date(2026, 11, 13, 10, 42)
+    const PNG = 'data:image/png;base64,iVBORw0KGgo='
+    const encode = vi.fn((_dataUrl: string): Promise<PngImage> => Promise.resolve({ dataUrl: PNG, width: 4, height: 3 }))
+    const download = vi.fn<(blob: Blob, name: string) => void>()
+    const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+
+    beforeEach(() => {
+      encode.mockClear()
+      download.mockClear()
+      useKeepListStore.setState({ values: [], domains: [] })
+      useReportStore.getState().startBlank('report-1', now)
+      useReportStore.getState().update({ title: 'Login fails for qa@example.com' })
+      useReportStore.getState().addAttachment({
+        kind: 'screenshot',
+        name: 'shot.jpg',
+        dataUrl: 'data:image/jpeg;base64,/9j/4AAQ',
+        width: 4,
+        height: 3,
+      })
+      useReportStore.getState().addAttachment({ kind: 'log', name: 'console.log', text: 'user qa@example.com' })
+    })
+
+    async function zipped() {
+      expect(download).toHaveBeenCalledOnce()
+      const [blob, name] = download.mock.calls[0]
+      return { name, files: unzipSync(new Uint8Array(await blob.arrayBuffer())) }
+    }
+
+    it('downloads one zip of the redacted report and its files, the images as PNG, from a browser', async () => {
+      await exportReport(when, encode, download)
+
+      const { name, files } = await zipped()
+      expect(name).toBe('report-2026-12-13-1042.zip')
+      expect(Object.keys(files)).toEqual([
+        'report-2026-12-13-1042/report.md',
+        'report-2026-12-13-1042/shot.png',
+        'report-2026-12-13-1042/console.log',
+      ])
+      expect(text(files['report-2026-12-13-1042/report.md'])).toMatch(/^# Login fails for \[REDACTED:email-1\]\n/)
+      expect(text(files['report-2026-12-13-1042/console.log'])).toBe('user [REDACTED:email-1]')
+      expect(encode).toHaveBeenCalledExactlyOnceWith('data:image/jpeg;base64,/9j/4AAQ')
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: 'Exported report-2026-12-13-1042.zip', tone: 'info' })
+    })
+
+    it('counts the report as sent, as it was when Export was pressed, with what was kept', async () => {
+      useReportStore.getState().setKept('qa@example.com', true)
+      const pressed = useReportStore.getState().draft
+      let finish: (image: PngImage) => void = () => {}
+      encode.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+
+      const exported = exportReport(when, encode, download)
+      useReportStore.getState().update({ notes: 'typed while it exported' })
+      finish({ dataUrl: PNG, width: 4, height: 3 })
+      await exported
+
+      const { files } = await zipped()
+      expect(text(files['report-2026-12-13-1042/report.md'])).toMatch(/^# Login fails for qa@example\.com\n/)
+      expect(text(files['report-2026-12-13-1042/report.md'])).not.toContain('typed while it exported')
+      expect(useReportStore.getState()).toMatchObject({ sent: pressed, sentKept: ['qa@example.com'] })
+    })
+
+    it('keeps what the saved list keeps', async () => {
+      useKeepListStore.setState({ values: [], domains: ['example.com'] })
+      await exportReport(when, encode, download)
+      const { files } = await zipped()
+      expect(text(files['report-2026-12-13-1042/console.log'])).toBe('user qa@example.com')
+    })
+
+    it('writes a folder in the desktop app, where the person says', async () => {
+      const app = fakeDesktopApp()
+      app.saveReport.mockResolvedValue({ status: 'saved', name: 'report-2026-12-13-1042' })
+
+      await exportReport(when, encode, download)
+
+      expect(download).not.toHaveBeenCalled()
+      const [folder, files] = app.saveReport.mock.calls[0]
+      expect(folder).toBe('report-2026-12-13-1042')
+      expect(files.map((file) => file.name)).toEqual(['report.md', 'shot.png', 'console.log'])
+      expect(useReportStore.getState().sent).toBe(useReportStore.getState().draft)
+      expect(useNoticeStore.getState().notice).toMatchObject({ message: 'Exported report-2026-12-13-1042', tone: 'info' })
+    })
+
+    it('counts nothing as sent when the desktop app’s dialog is cancelled, and says nothing', async () => {
+      fakeDesktopApp()
+      await exportReport(when, encode, download)
+      expect(useReportStore.getState().sent).not.toBe(useReportStore.getState().draft)
+      expect(useNoticeStore.getState().notice).toBeNull()
+    })
+
+    it('says why when the desktop app couldn’t save it', async () => {
+      fakeDesktopApp().saveReport.mockResolvedValue({ status: 'failed', reason: 'Another dialog is open' })
+      await exportReport(when, encode, download)
+      expect(useReportStore.getState().sent).not.toBe(useReportStore.getState().draft)
+      expect(useNoticeStore.getState().notice).toMatchObject({
+        message: "Couldn't export the report: Another dialog is open",
+        tone: 'error',
+      })
+    })
+
+    it('says why when an image can’t be drawn again, and exports nothing', async () => {
+      encode.mockRejectedValueOnce(new Error('The source image cannot be decoded.'))
+      await exportReport(when, encode, download)
+      expect(download).not.toHaveBeenCalled()
+      expect(useNoticeStore.getState().notice).toMatchObject({
+        message: "Couldn't export the report: The source image cannot be decoded.",
+        tone: 'error',
+      })
+    })
+
+    it('does nothing without a report', async () => {
+      useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
+      await exportReport(when, encode, download)
+      expect(download).not.toHaveBeenCalled()
+      expect(encode).not.toHaveBeenCalled()
     })
   })
 

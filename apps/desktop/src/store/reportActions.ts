@@ -1,6 +1,9 @@
 import type { Environment, Finding } from '@qa-evidence-toolkit/core'
 import { detectEnvironment } from '../lib/environment'
 import { blankReport, fillEnvironment, reportPreview } from '../lib/report'
+import { downloadBlob } from '../lib/canvasExport'
+import { desktopApp } from '../lib/desktopApp'
+import { encodePng, reportFileList, reportFolderName, withPngImages, zipReport } from '../lib/reportExport'
 import { nextLogName, readReportFile, withinLimit } from '../lib/reportFiles'
 import { useAppViewStore } from './appView'
 import { savedList } from './keepList'
@@ -85,6 +88,38 @@ export async function copyReportMarkdown(clipboard: Clipboard = navigator.clipbo
   }
   markSent(draft, kept)
   show('Copied the report as Markdown', 'info')
+}
+
+/**
+ * Exports the report: `report.md` and each attachment, redacted as the preview shows it, with
+ * every image drawn again as a PNG. The desktop app writes them in a folder the person names; a
+ * browser downloads them as one `.zip`. Made from the report as it was when Export was pressed.
+ */
+export async function exportReport(now = new Date(), encode = encodePng, download = downloadBlob): Promise<void> {
+  const { show, clear } = useNoticeStore.getState()
+  // Read before anything is awaited: typing on while the images are drawn isn't in this export.
+  const { draft, kept, markSent } = useReportStore.getState()
+  if (!draft) return
+  const choices = { kept, list: savedList() }
+  const folder = reportFolderName(now)
+  clear()
+  try {
+    const files = reportFileList(reportPreview(await withPngImages(draft, encode), choices))
+    const app = desktopApp()
+    if (app) {
+      const result = await app.saveReport(folder, files)
+      if (result.status === 'cancelled') return
+      if (result.status === 'failed') throw new Error(result.reason)
+      markSent(draft, kept)
+      show(`Exported ${result.name}`, 'info')
+      return
+    }
+    download(new Blob([zipReport(folder, files)], { type: 'application/zip' }), `${folder}.zip`)
+    markSent(draft, kept)
+    show(`Exported ${folder}.zip`, 'info')
+  } catch (error) {
+    show(`Couldn't export the report: ${reason(error)}`, 'error')
+  }
 }
 
 const FIELD_NAMES = { os: 'OS', browser: 'browser', appVersion: 'app version', build: 'build', url: 'URL' } as const

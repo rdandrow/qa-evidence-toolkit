@@ -7,6 +7,7 @@ const desktopApp: DesktopApp = {
   // The real macOS version (`os.release()` gives the kernel's); a sandboxed preload has it.
   systemVersion: process.getSystemVersion(),
   saveImage: (name, png) => ipcRenderer.invoke(CHANNELS.saveImage, name, png),
+  saveReport: (folder, files) => ipcRenderer.invoke(CHANNELS.saveReport, folder, files),
   openImages: (most) => ipcRenderer.invoke(CHANNELS.openImages, most),
   setHasImage: (hasImage) => ipcRenderer.send(CHANNELS.hasImage, hasImage),
   setUnexportedWork: (unexported) => ipcRenderer.send(CHANNELS.unexportedWork, unexported),

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { readFile, rm } from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import { pair, trio } from '../e2e/data/samples'
+import { PNG_SIGNATURE } from '../e2e/data/reportFiles'
 import { pngSize } from '../e2e/support/pixels'
 import { expect, test } from './fixtures'
 
@@ -227,4 +228,26 @@ test('asks before a close loses a report that was not copied', async ({ shell, r
 
   await expect.poll(() => shell.timesAskedToClose()).toBe(1)
   expect(await shell.windowCount()).toBe(1)
+})
+
+test('exports a report to a folder where the Save dialog says', async ({ shell, compare, report }, testInfo) => {
+  const folder = testInfo.outputPath('ticket-42')
+  await compare.loadPair(pair)
+  await report.startReportButton.click()
+  await report.write('Title', 'Save fails for qa@example.test')
+  await report.addPastedLog('TypeError for qa@example.test')
+  await shell.answerSaveDialog(folder)
+
+  await report.exportButton.click()
+
+  await expect(report.notice).toHaveText('Exported ticket-42')
+  const names = await readdir(folder)
+  const [comparison] = names.filter((name) => name.startsWith('comparison-'))
+  expect(comparison).toMatch(/^comparison-\d{4}-\d{2}-\d{2}-\d{4}\.png$/)
+  expect(names.filter((name) => name !== comparison).sort()).toEqual(
+    [pair.actual.name, pair.expected.name, 'pasted-log-1.txt', 'report.md'].sort(),
+  )
+  expect(await readFile(`${folder}/report.md`, 'utf8')).toMatch(/^# Save fails for \[REDACTED:email-1\]\n/)
+  expect(await readFile(`${folder}/pasted-log-1.txt`, 'utf8')).toBe('TypeError for [REDACTED:email-1]')
+  expect((await readFile(`${folder}/${pair.expected.name}`)).subarray(0, 8)).toEqual(PNG_SIGNATURE)
 })
