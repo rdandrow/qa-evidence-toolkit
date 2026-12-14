@@ -149,6 +149,14 @@ export class ReportPage {
     await this.step(n).fill(text)
   }
 
+  /** Whether the page itself scrolls, rather than only the panels inside it. */
+  async pageScrolls(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const page = document.scrollingElement ?? document.documentElement
+      return page.scrollHeight > page.clientHeight
+    })
+  }
+
   /** Whether the preview shows all its text, without a scroll bar of its own. */
   async previewShowsAllItsText(): Promise<boolean> {
     return this.markdown.evaluate((preview) => preview.scrollHeight <= preview.clientHeight + 1)

@@ -119,7 +119,9 @@ export function ReportView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col" onDragOver={onDragOver} onDrop={onDrop}>
       <div className="grid min-h-0 flex-1 gap-6 overflow-auto px-6 py-4 min-[1100px]:grid-cols-2 min-[1100px]:overflow-hidden">
-        <div className="min-[1100px]:overflow-auto min-[1100px]:pr-2">
+        {/* Positioned, so the form's hidden file inputs (`sr-only`, absolute) are placed and clipped
+            inside this scrolling column: against the page, one below the window made the page scroll. */}
+        <div className="relative min-[1100px]:overflow-auto min-[1100px]:pr-2">
           <ReportForm draft={draft} />
         </div>
         <div className="flex flex-col gap-4 min-[1100px]:min-h-0">

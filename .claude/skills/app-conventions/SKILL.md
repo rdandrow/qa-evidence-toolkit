@@ -203,6 +203,11 @@ green.
 
 ## Traps met so far
 
+- **The page itself never scrolls; its panels do.** An absolutely positioned element with no
+  positioned ancestor (a hidden file input, `sr-only`) is placed against the page, outside a
+  scrolling panel's clipping: Report's "Choose a HAR file" input sat below a short window and
+  the page scrolled from the gap between the columns (owner saw it). The form column is
+  `relative`; `report.spec`'s "in a short window" checks `report.pageScrolls()` is false.
 - A `<legend>` wrapped in a `div` names nothing: every group was unnamed until a component
   test looked for one by name.
 - An absolutely positioned action in a fieldset is placed against its content box, below

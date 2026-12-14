@@ -178,6 +178,7 @@ mutation takes a few seconds. Mutations that worked:
 | the safe list is saved in the app | `sessionStorage` for `localStorage` in `store/keepList.ts` | keeps a value chosen in the review, and the saved list when the app is opened again |
 | Export uses the person's choices | empty `choices` in `exportReport` | the same |
 | the desktop app writes the report's folder | `return { status: 'cancelled' }` for `files.saveReport(…)` in `main.ts` | exports a report to a folder where the Save dialog says (`e2e:desktop`) |
+| the page never scrolls, only its panels | drop `relative` from the form column in `ReportView` | scrolls the fields and the preview inside their panels, never the page |
 | the preview shows a log beside report.md | `[]` for the `file.kind === 'text'` entries in `ReportPreview`'s `files` | shows a pasted log in the preview as it will be exported |
 | Report listens to the menu (its Undo reaches a field) | `void useMenuCommands.length; void ({` for `useMenuCommands({` in `ReportView` | the same desktop test |
 
