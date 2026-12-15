@@ -74,8 +74,14 @@ test('says nothing when the Save dialog is cancelled', async ({ shell, compare }
   await shell.answerSaveDialog(null)
 
   await compare.exportButton.click()
-  // The next one is answered, so its message shows that the cancelled one is over.
+  // The dialog has been cancelled and the page has heard, or "nothing" is only an export still
+  // on its way: checked at once, this passed one time in ten with a message shown on a cancel,
+  // and the export after it could be answered while this one was still going.
+  await expect.poll(() => shell.saveDialogsAnswered()).toBe(1)
+  await compare.canvasPainted()
   await expect(compare.exportStatus).toHaveText('')
+
+  // The app still exports afterwards: the next one's dialog is answered, and it says so.
   await shell.answerSaveDialog('/no/such/folder/a.png')
   await compare.exportButton.click()
 
