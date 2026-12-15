@@ -203,9 +203,11 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     // percent-encoded (`qa%40example.test`), as a URL's query string carries it, and an address
     // may start right after an escape (`%3Dqa%40example.test`, in a URL encoded inside another):
     // the escape is a delimiter, not part of the address, so `%` isn't taken in the local part.
+    // All but `%2B`, an encoded `+`, which is part of a plus address (`qa%2Bcheckout%40…`):
+    // without it the name before the plus was left in a HAR's URL (found by an audit of #40).
     id: 'email',
     pattern: new RegExp(
-      String.raw`(?<!(?<!%[0-9A-Fa-f])[\w.+-]|%[0-9A-Fa-f]?|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@"'<>]{0,256}:)[A-Za-z0-9._+-]{1,64}(?:@|%40)(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![A-Za-z0-9]|\.[A-Za-z0-9])`,
+      String.raw`(?<!(?<!%[0-9A-Fa-f])[\w.+-]|%[0-9A-Fa-f]?|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@"'<>]{0,256}:)(?:[A-Za-z0-9._+-]|%2[Bb]){1,64}(?:@|%40)(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![A-Za-z0-9]|\.[A-Za-z0-9])`,
       'gd',
     ),
   },

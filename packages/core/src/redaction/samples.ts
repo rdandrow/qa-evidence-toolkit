@@ -40,6 +40,10 @@ export const SECRET_SAMPLES: SecretSample[] = [
   // Inside a URL that is itself encoded in a query string: the escapes before it aren't the address.
   sample('email', 'GET /login?returnUrl=%2Faccount%2Fsettings%2Fnotifications%2Fpreferences%2Fedit%3Ftab%3Dmain%26email%3D{}&x=1', 'qa%40example.test'),
   sample('email', '/profile%3Femail%3D{}', 'dev%40example.test'),
+  // A plus address, as a query string carries it: the `+` is written `%2B`, and is part of the address.
+  sample('email', 'GET /api/user?email={}&page=2', 'qa.tester%2Bcheckout%40mail.example.co.uk'),
+  sample('email', '"url": "https://shop.example.test/invite?to={}"', '%2Bqa%2bsignup%40example.test'),
+  sample('email', '/login%3Fnext%3D%2Fcart%26user%3D{}', 'john.smith%2Btest%40example.test'),
 
   // IPv4: everything except loopback and 0.0.0.0 (owner, 2026-12-12)
   sample('ipv4', 'connect ECONNREFUSED {}:5432', '203.0.113.7'),

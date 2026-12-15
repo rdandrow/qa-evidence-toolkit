@@ -375,6 +375,9 @@ describe('redact: long hostile input stays fast', () => {
     'country codes': '1-'.repeat(n / 2),
     'addresses after slashes': 'a/1.'.repeat(n / 4),
     'emails before hyphens': 'a@b.co-'.repeat(n / 7),
+    'encoded plus signs': '%2B'.repeat(n / 3),
+    'encoded plus signs in local parts': 'a%2B'.repeat(n / 4),
+    'encoded at signs': 'a%2Bb%40'.repeat(n / 8),
   }
 
   it.each(Object.entries(hostile))('%s', (_name, text) => {
