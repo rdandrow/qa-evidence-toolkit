@@ -363,6 +363,75 @@ describe('ReportView', () => {
       })
     })
 
+    // A button that leaves the row when it's pressed takes the keyboard's place with it: focus
+    // fell to the page, and the next Tab started from the top (found by an audit of #40).
+    describe('keeps the keyboard’s place in the row', () => {
+      const button = (text: string, name: string) => within(row(text)).getByRole('button', { name })
+
+      it('on Redact once a value is kept, and on Keep once it’s redacted again', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(button('qa@example.test', 'Keep'))
+        expect(button('qa@example.test', 'Redact')).toHaveFocus()
+
+        await userEvent.click(button('qa@example.test', 'Redact'))
+        expect(button('qa@example.test', 'Keep')).toHaveFocus()
+      })
+
+      it('on Remove from safe list once a value is listed, and on Keep once it’s taken off', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(button('10.0.0.12', 'Add to safe list'))
+        expect(button('10.0.0.12', 'Remove from safe list')).toHaveFocus()
+
+        await userEvent.click(button('10.0.0.12', 'Remove from safe list'))
+        expect(button('10.0.0.12', 'Keep')).toHaveFocus()
+      })
+
+      it('on Redact when a value kept for this report comes off the safe list', async () => {
+        useReportStore.setState({ kept: ['10.0.0.12'] })
+        useKeepListStore.setState({ values: ['10.0.0.12'] })
+        render(<ReportView />)
+
+        await userEvent.click(button('10.0.0.12', 'Remove from safe list'))
+
+        expect(button('10.0.0.12', 'Redact')).toHaveFocus()
+      })
+
+      it.each([
+        ['This address', 'Remove from safe list'],
+        ['Everyone at @example.test', 'Remove @example.test from safe list'],
+      ])('on the row’s Remove once an email is listed by "%s"', async (choice, remove) => {
+        render(<ReportView />)
+
+        await userEvent.click(button('qa@example.test', 'Add to safe list'))
+        await userEvent.click(button('qa@example.test', choice))
+
+        expect(button('qa@example.test', remove)).toHaveFocus()
+      })
+
+      it('leaves focus where the person has moved it since', async () => {
+        render(<ReportView />)
+        const title = screen.getByRole('textbox', { name: 'Title' })
+
+        await userEvent.click(button('10.0.0.12', 'Add to safe list'))
+        title.focus()
+        act(() => useKeepListStore.getState().removeValue('10.0.0.12'))
+
+        expect(title).toHaveFocus()
+      })
+
+      it('on the safe list’s heading once an entry is removed from it', async () => {
+        useKeepListStore.setState({ values: ['192.0.2.1'], domains: [] })
+        render(<ReportView />)
+        await userEvent.click(screen.getByText('Safe list (1)'))
+
+        await userEvent.click(screen.getByRole('button', { name: 'Remove 192.0.2.1 from safe list' }))
+
+        expect(screen.getByText('Safe list (0)')).toHaveFocus()
+      })
+    })
+
     it('shows a credential shortened until asked, and offers no safe list for it', async () => {
       render(<ReportView />)
       const token = row('eyJhbG…bHVl')

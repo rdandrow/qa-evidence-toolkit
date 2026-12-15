@@ -108,6 +108,23 @@ function Row({ item }: { item: ReviewItem }) {
   const domain = item.ruleId === 'email' ? emailDomain(item.value) : null
   const { listedBy } = item
 
+  // Putting a value on the safe list, or taking it off, removes the button that was pressed, and
+  // focus would fall to the page with it. It goes to the control the row offers next, once the
+  // row has changed (the review follows a key press behind), unless the person has moved on.
+  const keepOrRedact = useRef<HTMLButtonElement>(null)
+  const remove = useRef<HTMLButtonElement>(null)
+  const followFocus = useRef(false)
+  useEffect(() => {
+    if (!followFocus.current) return
+    followFocus.current = false
+    if (document.activeElement !== null && document.activeElement !== document.body) return
+    ;(item.state === 'listed' ? remove : keepOrRedact).current?.focus()
+  }, [item.state])
+  const following = (act: () => void) => () => {
+    followFocus.current = true
+    act()
+  }
+
   return (
     <li className="flex flex-col gap-1 border-b border-line py-1.5 last:border-b-0">
       {/* As tall as a button whether or not the row has one, so a row keeps its height as its
@@ -116,8 +133,12 @@ function Row({ item }: { item: ReviewItem }) {
         <span className="w-24 shrink-0 text-note text-ink-muted">{ruleName(item.ruleId)}</span>
         <Value item={item} />
         {item.count > 1 && <span className="shrink-0 text-note text-ink-muted">×{item.count}</span>}
-        {item.state === 'redacted' && <Button onClick={() => setKept(item.value, true)}>Keep</Button>}
-        {item.state === 'kept' && <Button onClick={() => setKept(item.value, false)}>Redact</Button>}
+        {/* One button for both, so it's still there, and focused, once it's pressed. */}
+        {item.state !== 'listed' && (
+          <Button ref={keepOrRedact} onClick={() => setKept(item.value, item.state === 'redacted')}>
+            {item.state === 'redacted' ? 'Keep' : 'Redact'}
+          </Button>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-26 text-note text-ink-muted">
         {item.state === 'redacted' ? (
@@ -126,10 +147,18 @@ function Row({ item }: { item: ReviewItem }) {
           <span>{KEPT_NOTE[item.state]}</span>
         )}
         {item.state !== 'listed' && item.saveable && (
-          <AddToSafeList onValue={() => keepValue(item.value, item.ruleId)} domain={domain} onDomain={keepDomain} />
+          <AddToSafeList
+            onValue={following(() => keepValue(item.value, item.ruleId))}
+            domain={domain}
+            onDomain={(saved) => following(() => keepDomain(saved))()}
+          />
         )}
         {listedBy && (
-          <Button variant="link" onClick={() => ('value' in listedBy ? removeValue(listedBy.value) : removeDomain(listedBy.domain))}>
+          <Button
+            ref={remove}
+            variant="link"
+            onClick={following(() => ('value' in listedBy ? removeValue(listedBy.value) : removeDomain(listedBy.domain)))}
+          >
             {'domain' in listedBy ? `Remove @${listedBy.domain} from safe list` : 'Remove from safe list'}
           </Button>
         )}
@@ -143,13 +172,21 @@ function SavedList() {
   const values = useKeepListStore((state) => state.values)
   const domains = useKeepListStore((state) => state.domains)
   const { removeValue, removeDomain } = useKeepListStore.getState()
+  // An entry's button goes with the entry: focus moves to the list's heading, which stays.
+  const heading = useRef<HTMLElement>(null)
+  const removing = (act: () => void) => () => {
+    act()
+    heading.current?.focus()
+  }
   const entries = [
-    ...values.map((value) => ({ label: value, remove: () => removeValue(value) })),
-    ...domains.map((domain) => ({ label: `@${domain}`, remove: () => removeDomain(domain) })),
+    ...values.map((value) => ({ label: value, remove: removing(() => removeValue(value)) })),
+    ...domains.map((domain) => ({ label: `@${domain}`, remove: removing(() => removeDomain(domain)) })),
   ]
   return (
     <details className="text-note">
-      <summary className="cursor-default text-ink-muted">Safe list ({entries.length})</summary>
+      <summary ref={heading} className="cursor-default text-ink-muted">
+        Safe list ({entries.length})
+      </summary>
       {entries.length === 0 ? (
         <p className="pt-1 text-ink-muted">
           Nothing on it yet. Choose Add to safe list on an email address, IP address or phone number, such as a
