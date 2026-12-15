@@ -62,7 +62,10 @@ matching line by line:
   expected, actual, notes, and each attachment's name, text and link) with one numbering, and
   adds the counts to its `redactions`. It returns `{ finding, matches }`: a `RedactedFinding`,
   frozen and holding only the model's fields, and every match with the `field` it was in
-  (`steps[1]`, `attachments[0].text`), for a preview. Timestamps, severity and image data are
+  (`steps[1]`, `attachments[0].text`), for a preview. A HAR that is JSON is still JSON
+  afterwards: the rules read it as written, but only the insides of its strings are replaced,
+  never a quote or half of an escape (`redaction/jsonShape.ts`), and a match's `value` is what
+  the string says (`abc"def`), not how JSON writes it. Timestamps, severity and image data are
   left alone, except for the text before an image data URL's payload: its parameters are dropped
   (`;name=…`, not counted as matches), and its type is read by the rules and written as
   `x-redacted` when one matches (listed as a match in `attachments[0].dataUrl`), since
@@ -83,7 +86,7 @@ matching line by line:
   handoff section 4): each entry's method, URL, status, timings, and the content type and size
   of the request and response. No header but `Content-Type`, no cookies, no bodies, no pages
   or server address. The result is still a HAR 1.2 a viewer opens, one field to a line, and
-  redaction runs on it like any text. It throws `Not a HAR file. <why>.` for anything else.
+  stays one when `redactFinding` redacts it. It throws `Not a HAR file. <why>.` for anything else.
 - **`@qa-evidence-toolkit/core/samples`**: the known secrets and safe strings the redaction
   tests are driven by, exported for other workspaces' tests (Report's end-to-end export
   check). Test data only: the app never imports it.

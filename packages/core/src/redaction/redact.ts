@@ -11,7 +11,10 @@ import { BUILT_IN_RULES, type RedactionRule } from './rules.ts'
 
 export interface RedactionMatch {
   ruleId: string
-  /** Where the secret was in the original text: `text.slice(start, end) === value`. */
+  /**
+   * Where the secret was in the original text: `text.slice(start, end) === value`, or, in a
+   * text with a shape (JSON), what's written there for `value`.
+   */
   start: number
   end: number
   value: string
@@ -37,6 +40,17 @@ export interface RedactOptions {
   deny?: ReadonlyArray<string | RegExp>
 }
 
+/**
+ * For a text that must keep its form when parts of it are replaced (JSON, see `jsonShape`).
+ * The rules still read the whole text as it's written.
+ */
+export interface TextShape {
+  /** The stretches of [start, end) that can be replaced without breaking the text, in order. */
+  within: (start: number, end: number) => ReadonlyArray<readonly [number, number]>
+  /** What a stretch says, when the text writes it another way (JSON's escapes). */
+  read: (written: string) => string
+}
+
 /** The id of the rule built from `deny`. */
 export const CUSTOM_RULE_ID = 'custom'
 
@@ -60,16 +74,26 @@ export function redact(text: string, options: RedactOptions = {}): RedactionResu
  * Redacts several texts (the fields of a report) as one: each is read on its own, so a match
  * never spans two, but they share one numbering, so a value reads the same in all of them and a
  * number a placeholder holds in any of them isn't given again. Numbers are given in order:
- * the first text first, and by position within it.
+ * the first text first, and by position within it. `shapes[i]` is the shape of `texts[i]`, when
+ * it has one.
  */
-export function redactTexts(texts: readonly string[], options: RedactOptions = {}): RedactionResult[] {
+export function redactTexts(
+  texts: readonly string[],
+  options: RedactOptions = {},
+  shapes: ReadonlyArray<TextShape | undefined> = [],
+): RedactionResult[] {
   const rules = [...BUILT_IN_RULES, ...denyRules(options.deny ?? [])]
   const allowed = allowTest(options.allow ?? [])
   const numbers = new Numbering(texts)
-  return texts.map((text) => replace(text, find(text, rules, allowed), numbers))
+  return texts.map((text, i) => replace(text, find(text, rules, allowed, shapes[i]), numbers, shapes[i]))
 }
 
-function find(text: string, rules: readonly RedactionRule[], allowed: (value: string) => boolean): Candidate[] {
+function find(
+  text: string,
+  rules: readonly RedactionRule[],
+  allowed: (value: string) => boolean,
+  shape: TextShape | undefined,
+): Candidate[] {
   const placeholders = [...text.matchAll(PLACEHOLDER)].map((m): Range => [m.index, m.index + m[0].length])
 
   // Redacting can change what a rule sees: a header value ends at a quote, and when that quote
@@ -80,16 +104,22 @@ function find(text: string, rules: readonly RedactionRule[], allowed: (value: st
   let found: Candidate[] = []
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const covered = [...placeholders, ...found.map((c): Range => [c.start, c.end])].sort((a, b) => a[0] - b[0])
-    const more = merge(scan(text, covered, rules, allowed))
+    const more = merge(scan(text, covered, rules, allowed, shape))
     if (more.length === 0) break
     found = [...found, ...more].sort((a, b) => a.start - b.start)
   }
   return found
 }
 
-function replace(text: string, found: readonly Candidate[], numbers: Numbering): RedactionResult {
+function replace(
+  text: string,
+  found: readonly Candidate[],
+  numbers: Numbering,
+  shape: TextShape | undefined,
+): RedactionResult {
   const matches = found.map(({ ruleId, start, end }): RedactionMatch => {
-    const value = text.slice(start, end)
+    const written = text.slice(start, end)
+    const value = shape ? shape.read(written) : written
     return { ruleId, start, end, value, placeholder: numbers.placeholder(ruleId, value) }
   })
 
@@ -108,6 +138,7 @@ function scan(
   covered: readonly Range[],
   rules: readonly RedactionRule[],
   allowed: (value: string) => boolean,
+  shape: TextShape | undefined,
 ): Candidate[] {
   const masked = maskPlaceholders(text, covered, '0x')
   // For `accept`: all spaces, so a placeholder's own digits, or the spaces it took the place
@@ -126,8 +157,10 @@ function scan(
       const pieces = outside(start, end, covered)
       const whole = pieces.length === 1 && pieces[0][0] === start && pieces[0][1] === end
       if (!whole && !rule.clip) continue
-      for (const [from, to] of pieces) {
-        if (allowed(text.slice(from, to))) continue
+      // In a text with a shape, only what can be replaced without breaking it.
+      for (const [from, to] of shape ? pieces.flatMap(([a, b]) => shape.within(a, b)) : pieces) {
+        const written = text.slice(from, to)
+        if (allowed(shape ? shape.read(written) : written)) continue
         candidates.push({ ruleId: rule.id, start: from, end: to, priority })
       }
     }

@@ -8,7 +8,8 @@
  */
 
 import { validateFinding, type Attachment, type Finding, type RedactionRecord } from '../finding.ts'
-import { redactTexts, summarizeRedactions, type RedactOptions, type RedactionMatch } from '../redaction/redact.ts'
+import { jsonShape } from '../redaction/jsonShape.ts'
+import { redactTexts, summarizeRedactions, type RedactOptions, type RedactionMatch, type TextShape } from '../redaction/redact.ts'
 
 declare const redacted: unique symbol
 
@@ -43,7 +44,9 @@ export function requireRedacted(value: unknown, exporter: string): asserts value
 /**
  * Redacts every field a person or a file puts text in (the id, title, summary, environment,
  * steps, expected, actual, notes, and each attachment's name, text and link), as one text for
- * numbering: a value reads the same everywhere in the report. Timestamps, severity and image
+ * numbering: a value reads the same everywhere in the report. A HAR that is JSON is still JSON
+ * afterwards (`jsonShape`): only the insides of its strings are replaced, and a match's value is
+ * what the string says, not how JSON writes it. Timestamps, severity and image
  * data are left as they are (text redaction can't see into a screenshot); an image's type is
  * read too, and becomes `x-redacted` when a rule matches in it. The new counts are added to the
  * redactions the finding already records.
@@ -62,7 +65,7 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   // Every text field, as a path and a way to write its redacted text back into `finding`,
   // which is validateFinding's own copy.
   const fields: Field[] = []
-  const add: Add = (path, text, set, offset = 0) => fields.push({ path, text, set, offset })
+  const add: Add = (path, text, set, offset = 0, shape) => fields.push({ path, text, set, offset, shape })
 
   add('id', finding.id, (t) => (finding.id = t))
   add('title', finding.title, (t) => (finding.title = t))
@@ -79,6 +82,7 @@ export function redactFinding(input: Finding, options: RedactOptions = {}): Reda
   const results = redactTexts(
     fields.map((f) => f.text),
     options,
+    fields.map((f) => f.shape),
   )
   const matches: FieldMatch[] = []
   results.forEach((result, i) => {
@@ -102,8 +106,10 @@ interface Field {
   text: string
   set: (text: string) => void
   offset: number
+  /** For a text that must keep its form: a HAR's JSON. */
+  shape?: TextShape
 }
-type Add = (path: string, text: string, set: (text: string) => void, offset?: number) => void
+type Add = (path: string, text: string, set: (text: string) => void, offset?: number, shape?: TextShape) => void
 
 const IMAGE_PREFIX = 'data:image/'
 /** What an image's type becomes when a rule matched in it: a placeholder isn't a media type. */
@@ -112,8 +118,11 @@ const REDACTED_IMAGE_TYPE = 'x-redacted'
 function addAttachment(attachment: Attachment, path: string, add: Add): void {
   add(`${path}.name`, attachment.name, (t) => (attachment.name = t))
   switch (attachment.kind) {
-    case 'log':
     case 'har':
+      // A HAR that isn't JSON is plain text, like a log: there's no JSON to break.
+      add(`${path}.text`, attachment.text, (t) => (attachment.text = t), 0, jsonShape(attachment.text) ?? undefined)
+      return
+    case 'log':
       add(`${path}.text`, attachment.text, (t) => (attachment.text = t))
       return
     case 'trace-link':

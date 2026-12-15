@@ -222,6 +222,111 @@ describe('redactFinding: links and image data', () => {
   })
 })
 
+describe('redactFinding: a HAR is redacted string by string', () => {
+  const har = (text: string, more: Partial<Finding> = {}) =>
+    finding({ title: 't', summary: '', steps: [], actual: '', environment: {}, attachments: [{ kind: 'har', name: 'network.har', text }], ...more })
+  const harText = (report: ReturnType<typeof redactFinding>) => {
+    const [attachment] = report.finding.attachments
+    return attachment.kind === 'har' ? attachment.text : ''
+  }
+
+  it('stays JSON when a secret ends at an escaped quote or backslash', () => {
+    const urls = ['https://a.test/?token=abc"def', 'https://a.test/?password=x\\"y', 'https://a.test/?token=abc\\', 'https://u:pa"ss@a.test/']
+    const text = JSON.stringify({ log: { entries: urls.map((url) => ({ request: { url } })) } }, null, 2)
+
+    const out = harText(redactFinding(har(text)))
+
+    const read = JSON.parse(out) as { log: { entries: { request: { url: string } }[] } }
+    // A match that ends inside an escape takes the character it stands for with it. (The last
+    // one runs on through the address the email rule finds, as it does in plain text.)
+    expect(read.log.entries.map((entry) => entry.request.url)).toEqual([
+      'https://a.test/?token=[REDACTED:url-token-1]def',
+      'https://a.test/?password=[REDACTED:url-token-2]y',
+      'https://a.test/?token=[REDACTED:url-token-3]',
+      'https://u:[REDACTED:url-password-1]/',
+    ])
+  })
+
+  it('takes the whole of an escape a match starts or ends inside', () => {
+    const text = '{"from":"\\u0041lice@example.test","to":"?token=abc\\"def"}'
+    expect(JSON.parse(text)).toEqual({ from: 'Alice@example.test', to: '?token=abc"def' })
+
+    const report = redactFinding(har(text))
+
+    expect(harText(report)).toBe('{"from":"[REDACTED:email-1]","to":"?token=[REDACTED:url-token-1]def"}')
+    expect(report.matches.map((m) => m.value)).toEqual(['Alice@example.test', 'abc"'])
+  })
+
+  it('reads each string as it was before JSON escaped it, so a value is the same one everywhere in the report', () => {
+    const text = JSON.stringify({ log: { entries: [{ request: { url: 'https://a.test/?token=abc\\def123' } }] } })
+
+    const { finding: redacted, matches } = redactFinding(har(text, { notes: 'see ?token=abc\\def123' }))
+
+    expect(matches.map((m) => [m.field, m.value, m.placeholder])).toEqual([
+      ['notes', 'abc\\def123', '[REDACTED:url-token-1]'],
+      ['attachments[0].text', 'abc\\def123', '[REDACTED:url-token-1]'],
+    ])
+    expect(redacted.notes).toBe('see ?token=[REDACTED:url-token-1]')
+  })
+
+  it('leaves everything else in the file exactly as it was written', () => {
+    const text = '{"log":{ "creator":"caf\\u00e9 \\"tool\\"",\n\t"entries":[{"request":{"url":"https://a.test/?token=abc123def456","n":1.50}}]}}'
+
+    expect(harText(redactFinding(har(text)))).toBe(
+      '{"log":{ "creator":"caf\\u00e9 \\"tool\\"",\n\t"entries":[{"request":{"url":"https://a.test/?token=[REDACTED:url-token-1]","n":1.50}}]}}',
+    )
+  })
+
+  it('says where each match was in the file as written', () => {
+    const text = '{"a":"x\\"y alice@example.test","b":"bob@example.test"}'
+
+    const { matches } = redactFinding(har(text))
+
+    expect(matches.map((m) => [m.value, text.slice(m.start, m.end)])).toEqual([
+      ['alice@example.test', 'alice@example.test'],
+      ['bob@example.test', 'bob@example.test'],
+    ])
+  })
+
+  it('redacts a secret used as a key, and never reads one string on into the next', () => {
+    const text = JSON.stringify({ 'alice@example.test': 'Cookie: sid=abc12345', next: 'plain "quoted" text' })
+
+    expect(JSON.parse(harText(redactFinding(har(text))))).toEqual({
+      '[REDACTED:email-1]': 'Cookie: [REDACTED:cookie-1]',
+      next: 'plain "quoted" text',
+    })
+  })
+
+  it('gives the same file back when run on its own output', () => {
+    const text = JSON.stringify({ log: { entries: [{ request: { url: 'https://a.test/?token=abc"def&e=alice@example.test' } }] } }, null, 2)
+    const once = redactFinding(har(text))
+
+    const twice = redactFinding({ ...once.finding, redactions: [] })
+
+    expect(harText(twice)).toBe(harText(once))
+    expect(twice.matches).toEqual([])
+  })
+
+  it('redacts a HAR that is not JSON as plain text, like a log', () => {
+    const { finding: redacted, matches } = redactFinding(har('not json: alice@example.test "'))
+
+    expect(harText({ finding: redacted, matches })).toBe('not json: [REDACTED:email-1] "')
+    expect(matches[0]).toMatchObject({ field: 'attachments[0].text', start: 10, end: 28 })
+  })
+
+  it('stays fast on a HAR of many entries', () => {
+    const entry = (i: number) => ({ startedDateTime: '2026-12-13T10:00:00.000Z', time: i, request: { method: 'GET', url: `https://shop.example.test/api/item/${i}?page=2&user=qa${i}@example.test`, httpVersion: 'HTTP/2', headers: [{ name: 'Content-Type', value: 'application/json' }], queryString: [], cookies: [], headersSize: -1, bodySize: 0 }, response: { status: 200, statusText: '', httpVersion: 'HTTP/2', headers: [], cookies: [], content: { size: 1, mimeType: 'application/json' }, redirectURL: '', headersSize: -1, bodySize: 1 }, cache: {}, timings: { send: 1, wait: 2, receive: 3 } })
+    const text = JSON.stringify({ log: { version: '1.2', creator: { name: 'x', version: '' }, entries: Array.from({ length: 2500 }, (_, i) => entry(i)) } }, null, 2)
+    expect(text.length).toBeGreaterThan(1.5 * 1024 * 1024)
+
+    const started = Date.now()
+    const { matches } = redactFinding(har(text))
+
+    expect(matches).toHaveLength(2500)
+    expect(Date.now() - started).toBeLessThan(1500)
+  })
+})
+
 describe('isRedactedFinding', () => {
   it('is true only for a finding redactFinding returned', () => {
     const { finding: out } = redactFinding(finding())
