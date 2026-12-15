@@ -410,15 +410,23 @@ describe('ReportView', () => {
         expect(button('qa@example.test', remove)).toHaveFocus()
       })
 
-      it('leaves focus where the person has moved it since', async () => {
-        render(<ReportView />)
-        const title = screen.getByRole('textbox', { name: 'Title' })
+      it('leaves focus where the person has moved it by the time the row changes', async () => {
+        // A press that changes nothing yet, as when the review is still a key press behind.
+        const { removeValue } = useKeepListStore.getState()
+        useKeepListStore.setState({ values: ['10.0.0.12'], removeValue: () => {} })
+        try {
+          render(<ReportView />)
+          const title = screen.getByRole('textbox', { name: 'Title' })
+          await userEvent.click(button('10.0.0.12', 'Remove from safe list'))
 
-        await userEvent.click(button('10.0.0.12', 'Add to safe list'))
-        title.focus()
-        act(() => useKeepListStore.getState().removeValue('10.0.0.12'))
+          title.focus()
+          act(() => useKeepListStore.setState({ values: [] }))
 
-        expect(title).toHaveFocus()
+          expect(button('10.0.0.12', 'Keep')).toBeInTheDocument()
+          expect(title).toHaveFocus()
+        } finally {
+          useKeepListStore.setState({ removeValue })
+        }
       })
 
       it('on the safe list’s heading once an entry is removed from it', async () => {

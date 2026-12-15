@@ -288,6 +288,23 @@ describe('redactFinding: a HAR is redacted string by string', () => {
     ])
   })
 
+  it('takes the whole of a \\u escape that `deny` text starts inside', () => {
+    const text = '{"a":"\\u0041lice was here"}'
+
+    const report = redactFinding(har(text), { deny: ['041lice'] })
+
+    expect(harText(report)).toBe('{"a":"[REDACTED:custom-1] was here"}')
+    expect(report.matches.map((m) => m.value)).toEqual(['Alice'])
+  })
+
+  it('leaves an allowed value alone by what the string says, however JSON writes it', () => {
+    const text = JSON.stringify({ url: 'https://a.test/?token=abc\\def123&code=xyz789abc' })
+
+    const report = redactFinding(har(text), { allow: ['abc\\def123'] })
+
+    expect(JSON.parse(harText(report))).toEqual({ url: 'https://a.test/?token=abc\\def123&code=[REDACTED:url-token-1]' })
+  })
+
   it('redacts a secret used as a key, and never reads one string on into the next', () => {
     const text = JSON.stringify({ 'alice@example.test': 'Cookie: sid=abc12345', next: 'plain "quoted" text' })
 
