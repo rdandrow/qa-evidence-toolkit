@@ -110,7 +110,9 @@ function Row({ item }: { item: ReviewItem }) {
 
   // Putting a value on the safe list, or taking it off, removes the button that was pressed, and
   // focus would fall to the page with it. It goes to the control the row offers next, once the
-  // row has changed (the review follows a key press behind), unless the person has moved on.
+  // review has taken the press in (it follows a key press behind), unless the person has moved
+  // on. The next review ends the wait whatever it shows: a press that left the row as it was
+  // (a value still listed by its domain) mustn't pull focus here on some later change.
   const keepOrRedact = useRef<HTMLButtonElement>(null)
   const remove = useRef<HTMLButtonElement>(null)
   const followFocus = useRef(false)
@@ -119,7 +121,7 @@ function Row({ item }: { item: ReviewItem }) {
     followFocus.current = false
     if (document.activeElement !== null && document.activeElement !== document.body) return
     ;(item.state === 'listed' ? remove : keepOrRedact).current?.focus()
-  }, [item.state])
+  }, [item])
   const following = (act: () => void) => () => {
     followFocus.current = true
     act()
@@ -172,16 +174,22 @@ function SavedList() {
   const values = useKeepListStore((state) => state.values)
   const domains = useKeepListStore((state) => state.domains)
   const { removeValue, removeDomain } = useKeepListStore.getState()
-  // An entry's button goes with the entry: focus moves to the list's heading, which stays.
-  const heading = useRef<HTMLElement>(null)
-  const removing = (act: () => void) => () => {
-    act()
-    heading.current?.focus()
-  }
   const entries = [
-    ...values.map((value) => ({ label: value, remove: removing(() => removeValue(value)) })),
-    ...domains.map((domain) => ({ label: `@${domain}`, remove: removing(() => removeDomain(domain)) })),
+    ...values.map((value) => ({ label: value, remove: () => removeValue(value) })),
+    ...domains.map((domain) => ({ label: `@${domain}`, remove: () => removeDomain(domain) })),
   ]
+  // An entry's button goes with the entry. Focus moves to the entry that takes its place (the
+  // one before, for the last), so the next can be removed from where the person is, and to the
+  // list's heading once nothing is left.
+  const heading = useRef<HTMLElement>(null)
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const removedAt = useRef<number | null>(null)
+  useEffect(() => {
+    if (removedAt.current === null) return
+    const next = buttons.current[Math.min(removedAt.current, entries.length - 1)]
+    removedAt.current = null
+    ;(next ?? heading.current)?.focus()
+  }, [entries.length])
   return (
     <details className="text-note">
       <summary ref={heading} className="cursor-default text-ink-muted">
@@ -194,10 +202,21 @@ function SavedList() {
         </p>
       ) : (
         <ul aria-label="Safe list" className="flex flex-col pt-1">
-          {entries.map((entry) => (
+          {entries.map((entry, i) => (
             <li key={entry.label} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-mono">{entry.label}</span>
-              <Button variant="quiet" icon aria-label={`Remove ${entry.label} from safe list`} onClick={entry.remove}>
+              <Button
+                ref={(button) => {
+                  buttons.current[i] = button
+                }}
+                variant="quiet"
+                icon
+                aria-label={`Remove ${entry.label} from safe list`}
+                onClick={() => {
+                  removedAt.current = i
+                  entry.remove()
+                }}
+              >
                 <CloseIcon />
               </Button>
             </li>

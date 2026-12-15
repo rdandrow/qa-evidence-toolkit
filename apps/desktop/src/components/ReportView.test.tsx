@@ -429,7 +429,33 @@ describe('ReportView', () => {
         }
       })
 
-      it('on the safe list’s heading once an entry is removed from it', async () => {
+      it('stays in the row that was pressed, not one whose earlier press changed nothing', async () => {
+        // qa@ is listed twice over, so taking its own entry off leaves it listed by the domain.
+        startWith({ title: 'Save fails for qa@example.test', actual: 'Mail ops@example.test' })
+        useKeepListStore.setState({ values: ['qa@example.test'], domains: ['example.test'] })
+        render(<ReportView />)
+        await userEvent.click(button('qa@example.test', 'Remove from safe list'))
+        expect(button('qa@example.test', 'Remove @example.test from safe list')).toHaveFocus()
+
+        await userEvent.click(button('ops@example.test', 'Remove @example.test from safe list'))
+
+        expect(button('ops@example.test', 'Keep')).toHaveFocus()
+      })
+
+      it('on the next entry of the safe list once one is removed from it, or the one before the last', async () => {
+        useKeepListStore.setState({ values: ['192.0.2.1', '192.0.2.2', '192.0.2.3'], domains: [] })
+        render(<ReportView />)
+        await userEvent.click(screen.getByText('Safe list (3)'))
+        const remove = (entry: string) => screen.getByRole('button', { name: `Remove ${entry} from safe list` })
+
+        await userEvent.click(remove('192.0.2.2'))
+        expect(remove('192.0.2.3')).toHaveFocus()
+
+        await userEvent.click(remove('192.0.2.3'))
+        expect(remove('192.0.2.1')).toHaveFocus()
+      })
+
+      it('on the safe list’s heading once its last entry is removed', async () => {
         useKeepListStore.setState({ values: ['192.0.2.1'], domains: [] })
         render(<ReportView />)
         await userEvent.click(screen.getByText('Safe list (1)'))
