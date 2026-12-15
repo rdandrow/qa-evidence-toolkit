@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { emailDomain, ruleName, shortened, type ReviewItem } from '../lib/redactionReview'
 import { useKeepListStore } from '../store/keepList'
 import { useReportStore } from '../store/report'
@@ -116,7 +116,8 @@ function Row({ item }: { item: ReviewItem }) {
   const keepOrRedact = useRef<HTMLButtonElement>(null)
   const remove = useRef<HTMLButtonElement>(null)
   const followFocus = useRef(false)
-  useEffect(() => {
+  // Before the browser paints, so focus is never seen on the page in between.
+  useLayoutEffect(() => {
     if (!followFocus.current) return
     followFocus.current = false
     if (document.activeElement !== null && document.activeElement !== document.body) return
@@ -184,7 +185,7 @@ function SavedList() {
   const heading = useRef<HTMLElement>(null)
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const removedAt = useRef<number | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (removedAt.current === null) return
     const next = buttons.current[Math.min(removedAt.current, entries.length - 1)]
     removedAt.current = null

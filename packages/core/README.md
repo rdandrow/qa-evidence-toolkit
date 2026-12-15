@@ -57,10 +57,6 @@ matching line by line:
   local part (`user%name@example.test`) is read as an escape, so only `name@example.test`
   goes: an address may start right after an escape, as one inside an encoded URL does. An
   encoded `+` (`%2B`) is the exception, and is part of a plus address.
-- In a HAR, a secret right after an escape inside a string (`"line1\nsk-ant-…"`, or a header
-  in a body written as JSON inside JSON): the rules read the file as written, where the `n` of
-  `\n` is a letter in front of the secret. `trimHar` keeps no bodies, so Report's HARs hold
-  none; a HAR given to `redactFinding` untrimmed can.
 - `allow` is checked against each match on its own: an allowed value inside a larger match (an
   allowed email inside a `Cookie` header) is still redacted with it.
 
@@ -70,10 +66,10 @@ matching line by line:
   adds the counts to its `redactions`. It returns `{ finding, matches }`: a `RedactedFinding`,
   frozen and holding only the model's fields, and every match with the `field` it was in
   (`steps[1]`, `attachments[0].text`), for a preview. A HAR that is JSON is still JSON
-  afterwards: the rules read it as written, but only the insides of its strings are replaced,
-  never a quote or half of an escape, and a number a rule finds becomes a string
-  (`redaction/jsonShape.ts`); a match's `value` is what the string says (`abc\def`), not how
-  JSON writes it. Timestamps, severity and image data are
+  afterwards (`redaction/jsonShape.ts`): the rules read what its strings say, not how JSON
+  writes them, so they find what they would in plain text and a match's `value` is the same
+  one everywhere in the report; only the insides of strings are replaced, and a number a rule
+  finds becomes a string. Timestamps, severity and image data are
   left alone, except for the text before an image data URL's payload: its parameters are dropped
   (`;name=…`, not counted as matches), and its type is read by the rules and written as
   `x-redacted` when one matches (listed as a match in `attachments[0].dataUrl`), since

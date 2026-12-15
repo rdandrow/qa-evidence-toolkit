@@ -11,10 +11,7 @@ import { BUILT_IN_RULES, type RedactionRule } from './rules.ts'
 
 export interface RedactionMatch {
   ruleId: string
-  /**
-   * Where the secret was in the original text: `text.slice(start, end) === value`, or, in a
-   * text with a shape (JSON), what's written there for `value`.
-   */
+  /** Where the secret was in the original text: `text.slice(start, end) === value`. */
   start: number
   end: number
   value: string
@@ -41,16 +38,12 @@ export interface RedactOptions {
 }
 
 /**
- * For a text that must keep its form when parts of it are replaced (JSON, see `jsonShape`).
- * The rules still read the whole text as it's written.
+ * For a text that must keep its form when parts of it are replaced (JSON, see `jsonText`). The
+ * rules still read the whole text.
  */
 export interface TextShape {
   /** The stretches of [start, end) that can be replaced without breaking the text, in order. */
   within: (start: number, end: number) => ReadonlyArray<readonly [number, number]>
-  /** What a stretch says, when the text writes it another way (JSON's escapes). */
-  read: (written: string) => string
-  /** How the placeholder for the stretch starting at `start` is written (a JSON number's, in quotes). */
-  write: (start: number, placeholder: string) => string
 }
 
 /** The id of the rule built from `deny`. */
@@ -87,7 +80,7 @@ export function redactTexts(
   const rules = [...BUILT_IN_RULES, ...denyRules(options.deny ?? [])]
   const allowed = allowTest(options.allow ?? [])
   const numbers = new Numbering(texts)
-  return texts.map((text, i) => replace(text, find(text, rules, allowed, shapes[i]), numbers, shapes[i]))
+  return texts.map((text, i) => replace(text, find(text, rules, allowed, shapes[i]), numbers))
 }
 
 function find(
@@ -113,22 +106,16 @@ function find(
   return found
 }
 
-function replace(
-  text: string,
-  found: readonly Candidate[],
-  numbers: Numbering,
-  shape: TextShape | undefined,
-): RedactionResult {
+function replace(text: string, found: readonly Candidate[], numbers: Numbering): RedactionResult {
   const matches = found.map(({ ruleId, start, end }): RedactionMatch => {
-    const written = text.slice(start, end)
-    const value = shape ? shape.read(written) : written
+    const value = text.slice(start, end)
     return { ruleId, start, end, value, placeholder: numbers.placeholder(ruleId, value) }
   })
 
   let out = ''
   let at = 0
   for (const m of matches) {
-    out += text.slice(at, m.start) + (shape ? shape.write(m.start, m.placeholder) : m.placeholder)
+    out += text.slice(at, m.start) + m.placeholder
     at = m.end
   }
   return { text: out + text.slice(at), matches }
@@ -161,8 +148,7 @@ function scan(
       if (!whole && !rule.clip) continue
       // In a text with a shape, only what can be replaced without breaking it.
       for (const [from, to] of shape ? pieces.flatMap(([a, b]) => shape.within(a, b)) : pieces) {
-        const written = text.slice(from, to)
-        if (allowed(shape ? shape.read(written) : written)) continue
+        if (allowed(text.slice(from, to))) continue
         candidates.push({ ruleId: rule.id, start: from, end: to, priority })
       }
     }

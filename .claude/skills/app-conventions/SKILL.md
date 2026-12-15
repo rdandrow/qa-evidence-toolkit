@@ -207,18 +207,20 @@ green.
   the Remove buttons each unmounted on their own press, and `document.activeElement` was the
   page's body afterwards: every test passed, since none asked where focus was. Keep one element
   for a control that only changes its word (Keep/Redact), and when the control really goes, move
-  focus to what the row offers next, in an effect on the row's item (the review is a key press
+  focus to what the row offers next, in a layout effect on the row's item (the review is a key press
   behind the click), and only while nothing else has focus. The next review ends the wait
   whatever it shows: waiting for the row's state to change left the wait open after a press that
   changed nothing, and a later change pulled focus to the wrong row (`/code-review` of the fix).
   Test it with `toHaveFocus()` after each action (found by an audit of #40).
-- **A HAR is redacted as JSON, not as text.** `redactFinding` gives it a shape (core's
-  `jsonShape`): the rules read the file as written, but only the insides of strings are
-  replaced (a number a rule finds becomes a string), and a match's `value` is what the string
-  says. Anything else that's JSON and must
-  stay so after redaction goes the same way; redacting each string on its own was 13 times
-  slower and lost rules that read a key with its value.
-
+- **A HAR is redacted as JSON, not as text.** `redactFinding` reads it through core's
+  `jsonText` (`redaction/jsonShape.ts`): the rules read what its strings say (each escape as
+  its character), with a key still beside its value, and only the insides of strings, and
+  whole numbers, are replaced, at the positions in the file as written. So a match's `value`
+  is the same one a field would give. Anything else that's JSON and must stay so after
+  redaction goes the same way. Two other ways were tried on this branch and dropped: each
+  string redacted alone (13 times slower, and rules that read a key with its value stopped
+  matching), and the written text redacted with matches trimmed at escapes (the rules read an
+  escape's letter as text, and three rounds of edge cases followed).
 - **The page itself never scrolls; its panels do.** An absolutely positioned element with no
   positioned ancestor (a hidden file input, `sr-only`) is placed against the page, outside a
   scrolling panel's clipping: Report's "Choose a HAR file" input sat below a short window and
