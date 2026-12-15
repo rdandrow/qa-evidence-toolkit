@@ -106,6 +106,7 @@ test.describe('export and copy', () => {
     await compare.copyImage()
 
     await expect(compare.exportStatus).toHaveText('Copied the image')
+    await expect(compare.copiedButton).toBeVisible()
     expect(pngSize(await compare.clipboardPng())).toEqual(canvas)
     // Pasted into an empty slot, the copy loads as a screenshot of the canvas's size.
     await compare.clearSlot('Actual')

@@ -69,7 +69,8 @@ text with `<mark>` placeholders), not from `TestState`.
   a report: every secret in core's sample set (`@qa-evidence-toolkit/core/samples`) as text, a
   pasted log and a HAR, plus a PNG with a secret in a `tEXt` chunk and an SVG with one in its
   title, which only drawing the image again drops. Check exported files as `latin1` text, so a
-  secret in a PNG's bytes is found too. The desktop suite answers the Save dialog with
+  secret in a PNG's bytes is found too. `report.exportWithShortcut(field)` does the same with
+  ⌘S / Ctrl+S pressed in a field. The desktop suite answers the Save dialog with
   `shell.answerSaveDialog(folder)` and reads the folder.
 - **Something saved in the app** (the safe list, in `localStorage`) is checked in a new
   tab of the same context (`openInNewTab`), not after `page.reload()`: `sessionStorage` survives
@@ -183,6 +184,13 @@ mutation takes a few seconds. Mutations that worked:
 | a cancelled export says nothing | `(name ? … : 'Export cancelled')` for the `done` of `exportImage` in `ComparisonView` | says nothing when the Save dialog is cancelled (`e2e:desktop`) |
 | Report listens to the menu (its Undo reaches a field) | `void useMenuCommands.length; void ({` for `useMenuCommands({` in `ReportView` | the same desktop test |
 
+| ⌘S exports the report in a browser | `void useReportKeyboard` for the `useReportKeyboard({…})` call in `ReportView` | exports with the shortcut while typing in a field |
+| Copy image says Copied | `copying.then(() => {}, () => {})` in `ComparisonView`'s `copyImage` | copies the image, and the copy pastes back in |
+| an email's choice opens in the row's own line | `w-full` on the choice's `span` in `RedactionReview` | keeps a value chosen in the review |
+| the a11y scan sees the file tabs and the open choice | `aria-selected:text-line` on the tab in `ReportPreview`; a nameless `<button>` in the choice | the Report tab with a log's tab shown and an email's safe-list choice open |
+| the menu's Export is named for the tab | drop `item.label = label` in `main.ts`; or `view: 'compare'` in `useMenuCommands`' `setMenuState` | names the menu's Export for the tab showing (`e2e:desktop`) |
+| the menu's Export reaches Report | `onExport: nothing` in `ReportView` | the same desktop test |
+
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
 CI a test that passes only on a retry fails the run (`failOnFlakyTests`).
 
@@ -260,6 +268,10 @@ If a review turns up a rule that isn't here, add it in the same PR, with what ha
   taking 6.7 s (`canvas-conventions`, **Export**). `--repeat-each` only showed it once the
   spec waited properly, at about one run in twenty.
 
+- **axe doesn't fail text the same colour as its background.** A contrast of exactly 1:1 comes
+  back as "needs review" (incomplete), which `scanA11y` doesn't report, so a mutation to the
+  background's own colour survives. Mutate to a colour that's merely too close (`text-line` on
+  the accent) to prove a scan sees an element.
 - `getByRole('button', { name: 'Choose file' })` matches the hidden file input too
   (`Choose file for Expected`): use `exact: true` or the label locator.
 - A slot's error is the `alert` **inside** that slot (`compare.slotError`), never a

@@ -105,7 +105,9 @@ oxlint for linting.
 - **The menu owns its shortcuts.** Whether macOS gives a key to the menu or to the page first
   isn't documented, so in the desktop app the page ignores the keys the menu lists, and the menu
   sends a command instead (`useMenuCommands`). A new shortcut with a menu item goes in `menu.ts`,
-  in `useAnnotationKeyboard` for browsers, and in `lib/shortcuts.ts`.
+  in `useAnnotationKeyboard` for browsers (`useReportKeyboard` for Report's), and in
+  `lib/shortcuts.ts`. What the menu shows of the page's state (File > Export named for the tab,
+  what's greyed out) comes from one call, `setMenuState`, read by `menuItemStates` in `menu.ts`.
 - Closing asks first while there's work that wasn't exported or copied (`store/unexportedWork.ts`).
   Anything new that an export shows belongs in its `currentWork()`.
 - Electron carries its own Node (24 in Electron 45), older than `.nvmrc`'s: `electron/` code

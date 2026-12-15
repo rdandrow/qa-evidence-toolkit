@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MenuItemConstructorOptions } from 'electron'
-import type { MenuCommand } from '../src/lib/desktopApp'
+import type { MenuCommand, MenuView } from '../src/lib/desktopApp'
 
 interface MenuOptions {
   /** Passes a menu item on to the page. */
@@ -23,8 +23,25 @@ export function withoutRepeats(act: () => void): (byKey: boolean) => void {
   }
 }
 
-/** The items that need an image to act on. */
-export const NEEDS_IMAGE = ['export', 'copy'] as const satisfies MenuCommand[]
+/** File > Export, named for what the tab showing exports. ⌘S is the same key in each. */
+export const EXPORT_LABELS: Record<MenuView, string> = { compare: 'Export PNG…', report: 'Export Report…' }
+
+const isView = (view: unknown): view is MenuView => typeof view === 'string' && Object.hasOwn(EXPORT_LABELS, view)
+
+/**
+ * How the items that depend on the page look, from what the page last said (`setMenuState`):
+ * Export is named for the tab and on while it has something to export; copying the comparison
+ * is Compare's alone. Anything but a state the page would send offers nothing.
+ */
+export function menuItemStates(state: unknown) {
+  const { view, canExport } = (typeof state === 'object' && state !== null ? state : {}) as Record<string, unknown>
+  const shown: MenuView = isView(view) ? view : 'compare'
+  const enabled = isView(view) && canExport === true
+  return {
+    export: { label: EXPORT_LABELS[shown], enabled },
+    copy: { enabled: enabled && shown === 'compare' },
+  } satisfies Partial<Record<MenuCommand, { label?: string; enabled: boolean }>>
+}
 
 /**
  * The menu bar. It owns the shortcuts it lists: the page ignores them in the desktop app (see
@@ -42,7 +59,8 @@ export function menuTemplate({ send, development }: MenuOptions): MenuItemConstr
       id,
       label,
       accelerator,
-      enabled: !(NEEDS_IMAGE as readonly string[]).includes(id),
+      // Export and Copy wait to hear from the page that there's something to act on.
+      enabled: id !== 'export' && id !== 'copy',
       // No event when code chooses the item, as the desktop tests do.
       click: (_item, _window, event?: KeyboardEvent) =>
         repeats ? send(id) : once(event?.triggeredByAccelerator === true),
@@ -55,7 +73,7 @@ export function menuTemplate({ send, development }: MenuOptions): MenuItemConstr
       submenu: [
         command('open', 'Open Images…', 'CmdOrCtrl+O'),
         { type: 'separator' },
-        command('export', 'Export PNG…', 'CmdOrCtrl+S'),
+        command('export', menuItemStates(undefined).export.label, 'CmdOrCtrl+S'),
         { type: 'separator' },
         { role: 'close' },
       ],

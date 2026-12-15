@@ -9,6 +9,7 @@ import { useAppViewStore } from '../store/appView'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useKeepListStore } from '../store/keepList'
 import { useReportStore } from '../store/report'
+import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { ReportView } from './ReportView'
 
 const actions = vi.hoisted(() => ({
@@ -41,6 +42,7 @@ describe('ReportView', () => {
   })
 
   afterEach(() => {
+    useShortcutsHelpStore.setState({ open: false })
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
@@ -228,13 +230,92 @@ describe('ReportView', () => {
     expect(actions.exportReport).toHaveBeenCalledOnce()
   })
 
-  it("turns off the menu's Export and Copy, which are Compare's", () => {
-    const app = fakeDesktopApp()
-    startWith()
+  describe('exporting from the menu and the keyboard', () => {
+    it('tells the menu it is Report, with a report to export', () => {
+      const app = fakeDesktopApp()
+      startWith()
 
-    render(<ReportView />)
+      render(<ReportView />)
 
-    expect(app.setHasImage).toHaveBeenLastCalledWith(false)
+      expect(app.setMenuState).toHaveBeenLastCalledWith({ view: 'report', canExport: true })
+    })
+
+    it('tells the menu there is nothing to export before a report is started', () => {
+      const app = fakeDesktopApp()
+
+      render(<ReportView />)
+
+      expect(app.setMenuState).toHaveBeenLastCalledWith({ view: 'report', canExport: false })
+    })
+
+    it('tells the menu there is nothing to export while the preview cannot be made', () => {
+      const app = fakeDesktopApp()
+      vi.spyOn(report, 'reportPreview').mockImplementation(() => {
+        throw new Error('not a valid finding')
+      })
+      startWith()
+
+      render(<ReportView />)
+      app.choose('export')
+      fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+
+      expect(app.setMenuState).toHaveBeenLastCalledWith({ view: 'report', canExport: false })
+      expect(actions.exportReport).not.toHaveBeenCalled()
+    })
+
+    it('exports the report when the menu says to, closing the shortcuts panel so the result shows', () => {
+      const app = fakeDesktopApp()
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      useShortcutsHelpStore.getState().setOpen(true)
+
+      app.choose('export')
+
+      expect(actions.exportReport).toHaveBeenCalledOnce()
+      expect(useShortcutsHelpStore.getState().open).toBe(false)
+    })
+
+    it('does nothing for the menu’s Copy, which is Compare’s', () => {
+      const app = fakeDesktopApp()
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+
+      app.choose('copy')
+
+      expect(actions.copyReportMarkdown).not.toHaveBeenCalled()
+      expect(actions.exportReport).not.toHaveBeenCalled()
+    })
+
+    it('exports the report on ⌘S or Ctrl+S in a browser, while typing in a field too', async () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      await userEvent.click(screen.getByLabelText('Title'))
+
+      const taken = !fireEvent.keyDown(document.activeElement as Element, { key: 's', ctrlKey: true })
+
+      expect(actions.exportReport).toHaveBeenCalledOnce()
+      // The browser's own Save Page stays away.
+      expect(taken).toBe(true)
+    })
+
+    it('leaves the key to the browser before a report is started', () => {
+      render(<ReportView />)
+
+      const taken = !fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+
+      expect(actions.exportReport).not.toHaveBeenCalled()
+      expect(taken).toBe(false)
+    })
+
+    it('names the shortcut in the Export button’s tooltip', () => {
+      startWith()
+      render(<ReportView />)
+
+      expect(screen.getByRole('button', { name: 'Export' })).toHaveAttribute(
+        'title',
+        'Export report.md and its attachments (Ctrl+S)',
+      )
+    })
   })
 
   it('sets the environment from this machine', async () => {
@@ -291,6 +372,22 @@ describe('ReportView', () => {
 
       await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Redact' }))
       expect(useReportStore.getState().kept).toEqual([])
+    })
+
+    it('shows a kept value in the log it was found in, on that log’s tab', async () => {
+      startWith({
+        title: 'Save button moves',
+        attachments: [{ kind: 'log', name: 'console.log', text: 'TypeError for qa@example.test' }],
+      })
+      render(<ReportView />)
+      await userEvent.click(screen.getByRole('tab', { name: 'console.log' }))
+      expect(markdown()).toHaveTextContent('TypeError for [REDACTED:email-1]')
+
+      await userEvent.click(within(found()).getByRole('button', { name: 'Keep' }))
+
+      expect(screen.getByRole('tab', { name: 'console.log' })).toHaveAttribute('aria-selected', 'true')
+      expect(markdown()).toHaveTextContent('TypeError for qa@example.test')
+      expect(markdown().querySelectorAll('mark')).toHaveLength(0)
     })
 
     it('saves an IP address to the safe list straight away, and takes it off again', async () => {

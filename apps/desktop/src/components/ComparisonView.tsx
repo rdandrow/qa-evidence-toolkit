@@ -12,6 +12,7 @@ import { useAnnotationsStore } from '../store/annotations'
 import { useAnnotationHistoryStore } from '../store/annotationHistory'
 import { openImagesFromMenu } from '../lib/openImages'
 import { useAnnotationKeyboard } from '../lib/useAnnotationKeyboard'
+import { useCopied } from '../lib/useCopied'
 import { useMenuCommands } from '../lib/useMenuCommands'
 import { copyComparison, markupLeftOut, saveComparison } from '../store/comparisonExport'
 import { useNoticeStore } from '../store/notice'
@@ -79,9 +80,13 @@ export function ComparisonView() {
   const exportImage = useCallback(() => {
     report(saveComparison(), (name) => name && `Saved ${name}`, "Couldn't export")
   }, [])
+  const [copied, markCopied] = useCopied()
   const copyImage = useCallback(() => {
-    report(copyComparison(), () => 'Copied the image', "Couldn't copy the image")
-  }, [])
+    const copying = copyComparison()
+    report(copying, () => 'Copied the image', "Couldn't copy the image")
+    // The button says so too, whichever of it, the key and the menu asked. A failure is `report`'s.
+    copying.then(markCopied, () => {})
+  }, [markCopied])
 
   useAnnotationKeyboard({
     onDelete: deleteSelected,
@@ -101,7 +106,8 @@ export function ComparisonView() {
     onUndo: fromMenu(undo),
     onRedo: fromMenu(redo),
     onShortcuts: showShortcuts,
-    hasImage,
+    view: 'compare',
+    canExport: hasImage,
   })
 
   if (!hasImage) return <EmptyState />
@@ -120,7 +126,7 @@ export function ComparisonView() {
           </Select>
         </label>
         <StartReportButton />
-        <ExportControls onExport={exportImage} onCopy={copyImage} />
+        <ExportControls onExport={exportImage} onCopy={copyImage} copied={copied} />
       </AnnotationToolbar>
       <div className="px-6 py-4">
         <ComparisonCanvas />

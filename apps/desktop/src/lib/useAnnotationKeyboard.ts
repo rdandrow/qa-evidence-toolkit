@@ -48,7 +48,7 @@ function historyKey(event: KeyboardEvent): 'undo' | 'redo' | null {
 }
 
 /** The export or copy shortcut `event` is, if either. */
-function exportKey(event: KeyboardEvent): 'export' | 'copy' | null {
+export function exportKey(event: KeyboardEvent): 'export' | 'copy' | null {
   if (!(event.metaKey || event.ctrlKey) || event.altKey) return null
   const key = event.key.toLowerCase()
   if (key === 's' && !event.shiftKey) return 'export'
@@ -61,7 +61,7 @@ function exportKey(event: KeyboardEvent): 'export' | 'copy' | null {
  * command (see `useMenuCommands`). It has the platform's own: ⌘ on a Mac, Ctrl elsewhere, and
  * not Ctrl+Y.
  */
-function inMenu(event: KeyboardEvent): boolean {
+export function inMenu(event: KeyboardEvent): boolean {
   if (!desktopApp()) return false
   return (runningOnApple() ? event.metaKey : event.ctrlKey) && event.key.toLowerCase() !== 'y'
 }

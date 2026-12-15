@@ -10,6 +10,7 @@ import { useLayoutModeStore } from '../store/layoutMode'
 import { useAnnotationsStore } from '../store/annotations'
 import { trackAnnotationHistory, useAnnotationHistoryStore } from '../store/annotationHistory'
 import { createRect, DEFAULT_STYLE } from '../lib/annotations'
+import { COPIED_FOR_MS } from '../lib/useCopied'
 import { fakeDesktopApp } from '../test/fakeDesktopApp'
 import Konva from 'konva'
 
@@ -174,6 +175,67 @@ describe('ComparisonView', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied the image'))
   })
 
+  describe('the copy button', () => {
+    it('says Copied once the image is on the clipboard, and not before', async () => {
+      let finish = () => {}
+      exportMocks.copyComparison.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+      showCanvas()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+      expect(screen.getByRole('button', { name: 'Copy image' })).toBeInTheDocument()
+      finish()
+
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    })
+
+    it('says Copied after the shortcut too', async () => {
+      exportMocks.copyComparison.mockResolvedValue()
+      showCanvas()
+
+      fireEvent.keyDown(window, { key: 'c', metaKey: true, shiftKey: true })
+
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    })
+
+    it('keeps saying Copy image when the copy failed', async () => {
+      exportMocks.copyComparison.mockRejectedValue(new Error('This browser cannot copy images'))
+      showCanvas()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Couldn't copy the image"))
+
+      expect(screen.getByRole('button', { name: 'Copy image' })).toBeInTheDocument()
+    })
+
+    it('goes back to Copy image after two seconds', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        exportMocks.copyComparison.mockResolvedValue()
+        showCanvas()
+        await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'Copy image' }))
+        await screen.findByRole('button', { name: 'Copied' })
+
+        act(() => vi.advanceTimersByTime(COPIED_FOR_MS - 100))
+        expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+        act(() => vi.advanceTimersByTime(200))
+
+        expect(screen.getByRole('button', { name: 'Copy image' })).toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  it('tells the menu it is Compare, and when there is an image to export', () => {
+    const app = fakeDesktopApp()
+    render(<ComparisonView />)
+    expect(app.setMenuState).toHaveBeenLastCalledWith({ view: 'compare', canExport: false })
+
+    act(() => useImageSlotsStore.getState().setSlotImage('A', sampleImage))
+
+    expect(app.setMenuState).toHaveBeenLastCalledWith({ view: 'compare', canExport: true })
+  })
+
   it('says why when a copy or an export fails', async () => {
     exportMocks.copyComparison.mockRejectedValue(new Error('This browser cannot copy images'))
     exportMocks.saveComparison.mockRejectedValue(new Error('The image could not be encoded'))
@@ -198,7 +260,8 @@ describe('ComparisonView', () => {
     let finish = () => {}
     exportMocks.copyComparison.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+    // The button still says Copied from the first copy.
+    await userEvent.click(screen.getByRole('button', { name: 'Copied' }))
 
     expect(screen.getByRole('status')).toHaveTextContent('')
     finish()

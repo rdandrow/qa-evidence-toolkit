@@ -37,6 +37,8 @@ export class ComparePage {
   readonly addImageButton: Locator
   readonly exportButton: Locator
   readonly copyButton: Locator
+  /** The copy button for the moment after a copy, while it says so. */
+  readonly copiedButton: Locator
   /** Says what the last export or copy did, or why a paste or a drop went nowhere. */
   readonly exportStatus: Locator
   readonly main: Locator
@@ -58,6 +60,7 @@ export class ComparePage {
     const output = page.getByRole('group', { name: 'Export' })
     this.exportButton = output.getByRole('button', { name: 'Export PNG' })
     this.copyButton = output.getByRole('button', { name: 'Copy image' })
+    this.copiedButton = output.getByRole('button', { name: 'Copied' })
     // The only status region on the page.
     this.exportStatus = page.getByRole('status')
     this.shortcutsButton = page.getByRole('button', { name: 'Keyboard shortcuts' })

@@ -3,6 +3,7 @@ import { readdir, readFile, rm } from 'node:fs/promises'
 import { pair, trio } from '../e2e/data/samples'
 import { PNG_SIGNATURE } from '../e2e/data/reportFiles'
 import { pngSize } from '../e2e/support/pixels'
+import { EXPORT_LABELS } from '../electron/menu'
 import { expect, test } from './fixtures'
 
 test('opens Compare in a window, and compares and annotates two images', async ({ shell, compare }) => {
@@ -213,7 +214,6 @@ test('fills the report with the Mac’s own version, and undoes typing in it fro
   const version = execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim().replace(/(?:\.0)+$/, '')
   await expect(report.field('OS')).toHaveValue(`macOS ${version}`)
   await expect(report.field('Browser')).toHaveValue('')
-  await expect.poll(() => shell.menuItemEnabled('export')).toBe(false)
   await report.write('OS', 'macOS 10.15')
   await report.useThisMachineButton.click()
   await expect(report.field('OS')).toHaveValue(`macOS ${version}`)
@@ -222,6 +222,33 @@ test('fills the report with the Mac’s own version, and undoes typing in it fro
   await shell.chooseMenuItem('undo')
 
   await expect(report.field('Title')).not.toHaveValue('Save moves')
+})
+
+test('names the menu’s Export for the tab showing, and exports the report from it', async ({ shell, compare, report }, testInfo) => {
+  const folder = testInfo.outputPath('ticket-43')
+  await compare.loadPair(pair)
+  await expect.poll(() => shell.menuItemLabel('export')).toBe(EXPORT_LABELS.compare)
+  await expect.poll(() => shell.menuItemEnabled('copy')).toBe(true)
+
+  await report.reportTab.click()
+  // Named for Report at once, and off until there's a report: the comparison isn't Report's to export.
+  await expect.poll(() => shell.menuItemLabel('export')).toBe(EXPORT_LABELS.report)
+  await expect.poll(() => shell.menuItemEnabled('export')).toBe(false)
+  await expect.poll(() => shell.menuItemEnabled('copy')).toBe(false)
+  await report.startBlankButton.click()
+  await report.write('Title', 'Save fails for qa@example.test')
+  await expect.poll(() => shell.menuItemEnabled('export')).toBe(true)
+  expect(await shell.menuItemEnabled('copy')).toBe(false)
+  await shell.answerSaveDialog(folder)
+
+  await shell.chooseMenuItem('export')
+
+  await expect(report.notice).toHaveText('Exported ticket-43')
+  expect(await readdir(folder)).toEqual(['report.md'])
+  expect(await readFile(`${folder}/report.md`, 'utf8')).toMatch(/^# Save fails for \[REDACTED:email-1\]\n/)
+  await report.compareTab.click()
+  await expect.poll(() => shell.menuItemLabel('export')).toBe(EXPORT_LABELS.compare)
+  await expect.poll(() => shell.menuItemEnabled('copy')).toBe(true)
 })
 
 test('asks before a close loses a report that was not copied', async ({ shell, report }) => {

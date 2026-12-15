@@ -1,8 +1,11 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useDeferredValue, useMemo, type DragEvent } from 'react'
 import { openImagesFromMenu } from '../lib/openImages'
 import { reportPreview } from '../lib/report'
 import { reportFileKind } from '../lib/reportFiles'
+import { runningOnApple, withShortcut } from '../lib/shortcuts'
+import { useCopied } from '../lib/useCopied'
 import { useMenuCommands } from '../lib/useMenuCommands'
+import { useReportKeyboard } from '../lib/useReportKeyboard'
 import { useAppViewStore } from '../store/appView'
 import { useImageSlotsStore } from '../store/imageSlots'
 import { useKeepListStore } from '../store/keepList'
@@ -10,13 +13,20 @@ import { useReportStore } from '../store/report'
 import { useShortcutsHelpStore } from '../store/shortcutsHelp'
 import { addReportFiles, copyReportMarkdown, exportReport, startBlankReport } from '../store/reportActions'
 import { Button } from './Button'
-import { CheckIcon, CopyIcon, ExportIcon } from './icons'
+import { CopyButton } from './CopyButton'
+import { ExportIcon } from './icons'
 import { ReportForm } from './ReportForm'
 import { RedactionReview } from './RedactionReview'
 import { ReportPreview } from './ReportPreview'
 
 const nothing = () => {}
 const showShortcuts = () => useShortcutsHelpStore.getState().setOpen(true)
+const exportFromKey = () => void exportReport()
+/** The menu can be reached while the shortcuts panel is open: it closes, so what the export says shows. */
+function exportFromMenu() {
+  useShortcutsHelpStore.getState().setOpen(false)
+  void exportReport()
+}
 
 /**
  * Before a report is started. A report from the comparison starts in Compare ("Start report" in
@@ -43,55 +53,9 @@ function ReportEmptyState() {
   )
 }
 
-/** How long Copy Markdown says Copied: long enough to see, short enough to copy again. */
-export const COPIED_FOR_MS = 2000
-
-/**
- * Copy Markdown, which says "Copied" on itself for a moment once the report is on the clipboard
- * (owner, 2026-12-14): the header's notice, which still says it for screen readers, is across the
- * window from the button and was missed. Its width doesn't change, so nothing beside it moves.
- */
-function CopyButton({ disabled }: { disabled: boolean }) {
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  async function copy() {
-    if (!(await copyReportMarkdown())) return
-    clearTimeout(timer.current)
-    setCopied(true)
-    timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS)
-  }
-
-  return (
-    <Button disabled={disabled} onClick={() => void copy()}>
-      {copied ? <CheckIcon /> : <CopyIcon />}
-      {/* Both labels share one cell, the hidden one keeping the width. */}
-      <span className="grid">
-        <span className="col-start-1 row-start-1">{copied ? 'Copied' : 'Copy Markdown'}</span>
-        <span aria-hidden="true" className="invisible col-start-1 row-start-1">
-          Copy Markdown
-        </span>
-      </span>
-    </Button>
-  )
-}
-
 /** The Report module: the fields beside the live preview, and what to do with the report below. */
 export function ReportView() {
   const draft = useReportStore((state) => state.draft)
-
-  // The menu bar's commands while Report shows. Its Undo and Redo reach a text field being
-  // typed in (`useMenuCommands`); Export and Copy are Compare's, and are off here.
-  useMenuCommands({
-    onOpen: openImagesFromMenu,
-    onExport: nothing,
-    onCopy: nothing,
-    onUndo: nothing,
-    onRedo: nothing,
-    onShortcuts: showShortcuts,
-    hasImage: false,
-  })
 
   // Typing stays quick with large images attached: the preview catches up between key presses.
   // A report just started has no deferred copy yet: it's shown from the draft itself, so the
@@ -110,6 +74,24 @@ export function ReportView() {
       return error instanceof Error ? error : new Error(String(error))
     }
   }, [deferredDraft, deferredChoices])
+
+  // ⌘S exports whichever tab shows (owner, 2026-12-14): from the menu bar in the desktop app,
+  // whose Export is named for the tab, and from the key itself in a browser. The menu's Undo and
+  // Redo reach a text field being typed in (`useMenuCommands`); its Copy is Compare's.
+  const canExport = preview !== null && !(preview instanceof Error)
+  const helpOpen = useShortcutsHelpStore((state) => state.open)
+  useMenuCommands({
+    onOpen: openImagesFromMenu,
+    onExport: exportFromMenu,
+    onCopy: nothing,
+    onUndo: nothing,
+    onRedo: nothing,
+    onShortcuts: showShortcuts,
+    view: 'report',
+    canExport,
+  })
+  useReportKeyboard({ onExport: exportFromKey, enabled: canExport, paused: helpOpen })
+  const [copied, markCopied] = useCopied()
 
   if (!draft || !preview) return <ReportEmptyState />
 
@@ -134,11 +116,16 @@ export function ReportView() {
           {items.length === 0 ? 'Nothing to redact' : `${redacted} redacted`}
           {items.length > redacted && `, ${items.length - redacted} kept`}
         </span>
-        <CopyButton disabled={preview instanceof Error} />
+        <CopyButton
+          label="Copy Markdown"
+          copied={copied}
+          disabled={!canExport}
+          onClick={() => void copyReportMarkdown().then((done) => done && markCopied())}
+        />
         <Button
           variant="primary"
-          disabled={preview instanceof Error}
-          title="Export report.md and its attachments"
+          disabled={!canExport}
+          title={withShortcut('Export the report', runningOnApple(), 'Export report.md and its attachments')}
           onClick={() => void exportReport()}
         >
           <ExportIcon />

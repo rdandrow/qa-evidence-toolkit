@@ -188,7 +188,8 @@ Settled with the owner in step 6:
   left to the field while typing (the textarea's own undo). The toolbar's Undo/Redo
   buttons blur an open text edit, which commits it first; undo then removes it.
 - **Shortcuts are listed for users** in `lib/shortcuts.ts` (the "?" panel and the text
-  editor's hint). Add a new shortcut there too, with Apple and non-Apple labels.
+  editor's hint). Add a new shortcut there too, with Apple and non-Apple labels. The panel is
+  one list for the whole app: Report's ⌘S has a group of its own there.
 
 ## Transformer settings and hit testing
 

@@ -9,7 +9,7 @@ describe('ExportControls', () => {
   it('offers export and copy as a named group of buttons', async () => {
     const onExport = vi.fn()
     const onCopy = vi.fn()
-    render(<ExportControls onExport={onExport} onCopy={onCopy} />)
+    render(<ExportControls onExport={onExport} onCopy={onCopy} copied={false} />)
     const group = screen.getByRole('group', { name: 'Export' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Export PNG' }))
@@ -22,9 +22,19 @@ describe('ExportControls', () => {
   })
 
   it('names the shortcuts in the tooltips', () => {
-    render(<ExportControls onExport={vi.fn()} onCopy={vi.fn()} />)
+    render(<ExportControls onExport={vi.fn()} onCopy={vi.fn()} copied={false} />)
 
     expect(screen.getByRole('button', { name: 'Export PNG' })).toHaveAttribute('title', 'Export as PNG (Ctrl+S)')
     expect(screen.getByRole('button', { name: 'Copy image' })).toHaveAttribute('title', 'Copy the image (Ctrl+Shift+C)')
+  })
+
+  it('says Copied on the copy button once the image is copied, and still copies again from there', async () => {
+    const onCopy = vi.fn()
+    render(<ExportControls onExport={vi.fn()} onCopy={onCopy} copied />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copied' }))
+
+    expect(screen.queryByRole('button', { name: 'Copy image' })).not.toBeInTheDocument()
+    expect(onCopy).toHaveBeenCalledTimes(1)
   })
 })

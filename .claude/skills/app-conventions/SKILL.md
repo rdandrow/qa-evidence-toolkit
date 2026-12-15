@@ -23,8 +23,9 @@ building step 11(b)1; the "Traps" section records what went wrong along the way.
     e2e suite caught exactly this). The Stage registers only once every image is decoded,
     so a press straight after coming back says "wait" rather than capturing a blank image.
   - **Every view registers its own menu listener** (`useMenuCommands`). Without one, the
-    desktop menu's Undo and Redo don't reach a text field in that view. A view with no
-    canvas passes `hasImage: false` (Export and Copy go grey) and no-ops for canvas commands;
+    desktop menu's Undo and Redo don't reach a text field in that view. Each passes its `view`
+    and `canExport`, which the shell turns into the menu (`setMenuState`: File > Export is named
+    for the tab, and Copy is Compare's), and no-ops for the commands it doesn't have;
     `onOpen` is `openImagesFromMenu`, which shows Compare once files are chosen (a
     cancelled dialog leaves the person where they were).
   - **Stray intake knows the view** (`useStrayIntake`): a screenshot pasted or dropped on
@@ -64,8 +65,10 @@ await. The saved safe list isn't report work: changing it asks nothing on close.
 - **Copy Markdown says "Copied" on itself** for `COPIED_FOR_MS` (2 s) once the clipboard took it
   (owner, 2026-12-14), only when `copyReportMarkdown` returns `true`, at the same width (both labels
   share one grid cell). The header's notice still says it, for screen readers: alone, it was
-  across the window from the button and missed. Compare's Copy gets the same in the menu's
-  Export follow-up, so the two match.
+  across the window from the button and missed. Compare's "Copy image" does the same, after the
+  button, the key or the menu. Both are `CopyButton` with `useCopied` (`lib/useCopied.ts`): the
+  view calls `markCopied` once the copy succeeded, so a copy that didn't start at the button
+  still shows on it. A new copy button uses the pair.
 - **Copy and Export build from the store's draft at the moment of the click**, not from the
   rendered preview: the preview is deferred (`useDeferredValue`) and can be a key press
   behind.
@@ -192,7 +195,15 @@ Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
   desktop app writes a folder through `desktopApp.saveReport` (the main process checks every
   name and refuses a folder that's already there); a browser downloads `report-….zip`
   holding the same folder. `encodePng` needs a real canvas: it's covered end to end only.
-- The menu's Export and Copy stay Compare's; Report passes `hasImage: false`.
+- **⌘S exports whichever tab shows** (owner, 2026-12-14). In the desktop app the File menu's
+  item is named for the tab ("Export PNG…", "Export Report…": the labels are the shell's,
+  `EXPORT_LABELS` in `electron/menu.ts`) and is on while the tab can export: Report says
+  `canExport` once there's a report whose preview can be made, the same test that enables its
+  buttons. In a browser `useReportKeyboard` hears the key (and leaves it to the browser while
+  there's nothing to export, as Compare does with no image). It works while typing in a field.
+  The menu's Copy (⇧⌘C) stays Compare's: Report's copy is Copy Markdown, with no key.
+- **A new module's export** is three things: its `view` in `MenuView` and `EXPORT_LABELS`, its
+  `canExport`, and a window key hook for browsers, listed in `lib/shortcuts.ts`.
 
 ## Checking it by eye
 

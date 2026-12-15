@@ -56,6 +56,11 @@ export class DesktopShell {
     return this.app.evaluate(({ Menu }, item) => Menu.getApplicationMenu()?.getMenuItemById(item)?.enabled, id)
   }
 
+  /** What a menu item says, as the menu bar shows it. */
+  async menuItemLabel(id: MenuCommand): Promise<string | undefined> {
+    return this.app.evaluate(({ Menu }, item) => Menu.getApplicationMenu()?.getMenuItemById(item)?.label, id)
+  }
+
   /** Answers the next Save dialogs with this path, or cancels them. The real one can't be driven. */
   async answerSaveDialog(filePath: string | null) {
     await this.app.evaluate(({ dialog }, answer) => {
