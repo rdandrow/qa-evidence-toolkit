@@ -80,13 +80,14 @@ export function ComparisonView() {
   const exportImage = useCallback(() => {
     report(saveComparison(), (name) => name && `Saved ${name}`, "Couldn't export")
   }, [])
-  const [copied, markCopied] = useCopied()
+  const [copied, markCopied, clearCopied] = useCopied()
   const copyImage = useCallback(() => {
+    clearCopied()
     const copying = copyComparison()
     report(copying, () => 'Copied the image', "Couldn't copy the image")
     // The button says so too, whichever of it, the key and the menu asked. A failure is `report`'s.
     copying.then(markCopied, () => {})
-  }, [markCopied])
+  }, [markCopied, clearCopied])
 
   useAnnotationKeyboard({
     onDelete: deleteSelected,

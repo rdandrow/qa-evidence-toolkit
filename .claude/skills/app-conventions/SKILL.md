@@ -67,8 +67,9 @@ await. The saved safe list isn't report work: changing it asks nothing on close.
   share one grid cell). The header's notice still says it, for screen readers: alone, it was
   across the window from the button and missed. Compare's "Copy image" does the same, after the
   button, the key or the menu. Both are `CopyButton` with `useCopied` (`lib/useCopied.ts`): the
-  view calls `markCopied` once the copy succeeded, so a copy that didn't start at the button
-  still shows on it. A new copy button uses the pair.
+  view calls `clearCopied` when a copy starts and `markCopied` once it succeeded, so a copy that
+  didn't start at the button still shows on it, and a second copy that fails doesn't leave the
+  first one's "Copied" beside the error (found by `/code-review`). A new copy button uses the pair.
 - **Copy and Export build from the store's draft at the moment of the click**, not from the
   rendered preview: the preview is deferred (`useDeferredValue`) and can be a key press
   behind.
@@ -199,8 +200,9 @@ Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
   item is named for the tab ("Export PNG…", "Export Report…": the labels are the shell's,
   `EXPORT_LABELS` in `electron/menu.ts`) and is on while the tab can export: Report says
   `canExport` once there's a report whose preview can be made, the same test that enables its
-  buttons. In a browser `useReportKeyboard` hears the key (and leaves it to the browser while
-  there's nothing to export, as Compare does with no image). It works while typing in a field.
+  buttons. In a browser `useReportKeyboard` hears the key while a report is on screen (taking it
+  and doing nothing while the preview can't be made), and leaves it to the browser before one
+  is started, as Compare does with no image. It works while typing in a field.
   The menu's Copy (⇧⌘C) stays Compare's: Report's copy is Copy Markdown, with no key.
 - **A new module's export** is three things: its `view` in `MenuView` and `EXPORT_LABELS`, its
   `canExport`, and a window key hook for browsers, listed in `lib/shortcuts.ts`.

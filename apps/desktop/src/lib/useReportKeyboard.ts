@@ -4,9 +4,9 @@ import { exportKey, inMenu } from './useAnnotationKeyboard'
 export interface ReportKeyboardHandlers {
   /** ⌘S (Ctrl+S off macOS): export the report, as the same key exports the comparison in Compare. */
   onExport: () => void
-  /** False while there's no report that can be exported: the key is then the browser's (default true). */
+  /** False while there's no report: the key is then the browser's (default true). */
   enabled?: boolean
-  /** True while something over the report has the keyboard (the shortcuts panel): nothing acts. */
+  /** True while the key should do nothing: the shortcuts panel has the keyboard, or the report can't be exported. */
   paused?: boolean
 }
 

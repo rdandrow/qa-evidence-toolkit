@@ -4,19 +4,33 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export const COPIED_FOR_MS = 2000
 
 /**
- * Whether something was just copied, for the button that copies it to say so on itself, and the
- * function that says it was. Call that only once the clipboard took it.
+ * Whether something was just copied, for the button that copies it to say so on itself; the
+ * function that says it was, called only once the clipboard took it; and the one that takes it
+ * back, called when another copy starts, so the button never vouches for a copy that then fails.
  */
-export function useCopied(): [copied: boolean, markCopied: () => void] {
+export function useCopied(): [copied: boolean, markCopied: () => void, clearCopied: () => void] {
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  // A copy can finish after its view has gone (a tab switch): nothing is marked then.
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+      clearTimeout(timer.current)
+    }
+  }, [])
 
+  const clearCopied = useCallback(() => {
+    clearTimeout(timer.current)
+    setCopied(false)
+  }, [])
   const markCopied = useCallback(() => {
+    if (gone.current) return
     clearTimeout(timer.current)
     setCopied(true)
     timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS)
   }, [])
 
-  return [copied, markCopied]
+  return [copied, markCopied, clearCopied]
 }

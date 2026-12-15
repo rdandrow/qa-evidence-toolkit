@@ -183,7 +183,6 @@ mutation takes a few seconds. Mutations that worked:
 | the preview shows a log beside report.md | `[]` for the `file.kind === 'text'` entries in `ReportPreview`'s `files` | shows a pasted log in the preview as it will be exported |
 | a cancelled export says nothing | `(name ? … : 'Export cancelled')` for the `done` of `exportImage` in `ComparisonView` | says nothing when the Save dialog is cancelled (`e2e:desktop`) |
 | Report listens to the menu (its Undo reaches a field) | `void useMenuCommands.length; void ({` for `useMenuCommands({` in `ReportView` | the same desktop test |
-
 | ⌘S exports the report in a browser | `void useReportKeyboard` for the `useReportKeyboard({…})` call in `ReportView` | exports with the shortcut while typing in a field |
 | Copy image says Copied | `copying.then(() => {}, () => {})` in `ComparisonView`'s `copyImage` | copies the image, and the copy pastes back in |
 | an email's choice opens in the row's own line | `w-full` on the choice's `span` in `RedactionReview` | keeps a value chosen in the review |

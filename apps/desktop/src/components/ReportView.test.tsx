@@ -208,6 +208,17 @@ describe('ReportView', () => {
       expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument()
     })
 
+    it('stops saying Copied when a second copy fails', async () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      await user().click(screen.getByRole('button', { name: 'Copy Markdown' }))
+      actions.copyReportMarkdown.mockResolvedValueOnce(false)
+
+      await user().click(await screen.findByRole('button', { name: 'Copied' }))
+
+      expect(await screen.findByRole('button', { name: 'Copy Markdown' })).toBeInTheDocument()
+    })
+
     it('starts its two seconds again when pressed again', async () => {
       startWith({ title: 'Save button moves' })
       render(<ReportView />)
@@ -257,9 +268,21 @@ describe('ReportView', () => {
 
       render(<ReportView />)
       app.choose('export')
-      fireEvent.keyDown(window, { key: 's', ctrlKey: true })
 
       expect(app.setMenuState).toHaveBeenLastCalledWith({ view: 'report', canExport: false })
+      expect(actions.exportReport).not.toHaveBeenCalled()
+    })
+
+    it('takes the key and exports nothing while the preview cannot be made: the report is on screen, so Save Page stays away', () => {
+      vi.spyOn(report, 'reportPreview').mockImplementation(() => {
+        throw new Error('not a valid finding')
+      })
+      startWith()
+      render(<ReportView />)
+
+      const taken = !fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+
+      expect(taken).toBe(true)
       expect(actions.exportReport).not.toHaveBeenCalled()
     })
 

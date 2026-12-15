@@ -207,6 +207,18 @@ describe('ComparisonView', () => {
       expect(screen.getByRole('button', { name: 'Copy image' })).toBeInTheDocument()
     })
 
+    it('stops saying Copied when a second copy fails, so it never vouches for an image that isn’t there', async () => {
+      exportMocks.copyComparison.mockResolvedValueOnce()
+      showCanvas()
+      await userEvent.click(screen.getByRole('button', { name: 'Copy image' }))
+      exportMocks.copyComparison.mockRejectedValueOnce(new Error('The image is too large'))
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Copied' }))
+
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Couldn't copy the image"))
+      expect(screen.getByRole('button', { name: 'Copy image' })).toBeInTheDocument()
+    })
+
     it('goes back to Copy image after two seconds', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       try {

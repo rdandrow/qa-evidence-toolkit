@@ -90,8 +90,13 @@ export function ReportView() {
     view: 'report',
     canExport,
   })
-  useReportKeyboard({ onExport: exportFromKey, enabled: canExport, paused: helpOpen })
-  const [copied, markCopied] = useCopied()
+  // The key is Report's while a report is on screen, even one that can't be exported just now.
+  useReportKeyboard({ onExport: exportFromKey, enabled: draft !== null, paused: helpOpen || !canExport })
+  const [copied, markCopied, clearCopied] = useCopied()
+  function copyMarkdown() {
+    clearCopied()
+    void copyReportMarkdown().then((done) => done && markCopied())
+  }
 
   if (!draft || !preview) return <ReportEmptyState />
 
@@ -120,7 +125,7 @@ export function ReportView() {
           label="Copy Markdown"
           copied={copied}
           disabled={!canExport}
-          onClick={() => void copyReportMarkdown().then((done) => done && markCopied())}
+          onClick={copyMarkdown}
         />
         <Button
           variant="primary"
