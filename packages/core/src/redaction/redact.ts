@@ -49,6 +49,8 @@ export interface TextShape {
   within: (start: number, end: number) => ReadonlyArray<readonly [number, number]>
   /** What a stretch says, when the text writes it another way (JSON's escapes). */
   read: (written: string) => string
+  /** How the placeholder for the stretch starting at `start` is written (a JSON number's, in quotes). */
+  write: (start: number, placeholder: string) => string
 }
 
 /** The id of the rule built from `deny`. */
@@ -126,7 +128,7 @@ function replace(
   let out = ''
   let at = 0
   for (const m of matches) {
-    out += text.slice(at, m.start) + m.placeholder
+    out += text.slice(at, m.start) + (shape ? shape.write(m.start, m.placeholder) : m.placeholder)
     at = m.end
   }
   return { text: out + text.slice(at), matches }

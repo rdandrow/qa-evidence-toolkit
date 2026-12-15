@@ -237,24 +237,57 @@ describe('redactFinding: a HAR is redacted string by string', () => {
     const out = harText(redactFinding(har(text)))
 
     const read = JSON.parse(out) as { log: { entries: { request: { url: string } }[] } }
-    // A match that ends inside an escape takes the character it stands for with it. (The last
-    // one runs on through the address the email rule finds, as it does in plain text.)
+    // As in plain text, a token ends before a quote. (The last one runs on through the address
+    // the email rule finds, as it does in plain text too.)
     expect(read.log.entries.map((entry) => entry.request.url)).toEqual([
-      'https://a.test/?token=[REDACTED:url-token-1]def',
-      'https://a.test/?password=[REDACTED:url-token-2]y',
+      'https://a.test/?token=[REDACTED:url-token-1]"def',
+      'https://a.test/?password=[REDACTED:url-token-2]"y',
       'https://a.test/?token=[REDACTED:url-token-3]',
       'https://u:[REDACTED:url-password-1]/',
     ])
   })
 
-  it('takes the whole of an escape a match starts or ends inside', () => {
-    const text = '{"from":"\\u0041lice@example.test","to":"?token=abc\\"def"}'
-    expect(JSON.parse(text)).toEqual({ from: 'Alice@example.test', to: '?token=abc"def' })
+  it('takes the whole of a \\u escape a match starts inside: it is a character of the value', () => {
+    const text = '{"from":"\\u0041lice@example.test"}'
+    expect(JSON.parse(text)).toEqual({ from: 'Alice@example.test' })
 
     const report = redactFinding(har(text))
 
-    expect(harText(report)).toBe('{"from":"[REDACTED:email-1]","to":"?token=[REDACTED:url-token-1]def"}')
-    expect(report.matches.map((m) => m.value)).toEqual(['Alice@example.test', 'abc"'])
+    expect(harText(report)).toBe('{"from":"[REDACTED:email-1]"}')
+    expect(report.matches.map((m) => m.value)).toEqual(['Alice@example.test'])
+  })
+
+  it('leaves out a short escape a match starts or ends inside: its letter is not the value’s', () => {
+    // The rules read `\t` as a `t` before the address, and `\"` as a backslash ending the token.
+    const text = '{"to":"to:\\talice@example.test","url":"?token=abc\\"def"}'
+    expect(JSON.parse(text)).toEqual({ to: 'to:\talice@example.test', url: '?token=abc"def' })
+
+    const report = redactFinding(har(text, { notes: 'alice@example.test used ?token=abc"def' }))
+
+    expect(harText(report)).toBe('{"to":"to:\\t[REDACTED:email-1]","url":"?token=[REDACTED:url-token-1]\\"def"}')
+    expect(report.finding.notes).toBe('[REDACTED:email-1] used ?token=[REDACTED:url-token-1]"def')
+    expect(harText(redactFinding(har(text), { allow: ['alice@example.test'] }))).toContain('to:\\talice@example.test')
+  })
+
+  it('redacts a number a rule finds, whole, as a string: a placeholder is not a number', () => {
+    const text = '{"authorization": 1234567890, "accountId":12345678,"n":[1,2.5e3,true,null]}'
+
+    const report = redactFinding(har(text), { deny: ['34567'] })
+
+    expect(harText(report)).toBe(
+      '{"authorization": "[REDACTED:authorization-1]", "accountId":"[REDACTED:custom-1]","n":[1,2.5e3,true,null]}',
+    )
+    expect(report.matches.map((m) => [m.value, text.slice(m.start, m.end)])).toEqual([
+      ['1234567890', '1234567890'],
+      ['12345678', '12345678'],
+    ])
+    expect(harText(redactFinding({ ...report.finding, redactions: [] }, { deny: ['34567'] }))).toBe(harText(report))
+  })
+
+  it('keeps a HAR that starts with a byte-order mark as JSON too', () => {
+    const text = '\uFEFF{"a":"?token=abc\\"def"}'
+
+    expect(harText(redactFinding(har(text)))).toBe('\uFEFF{"a":"?token=[REDACTED:url-token-1]\\"def"}')
   })
 
   it('reads each string as it was before JSON escaped it, so a value is the same one everywhere in the report', () => {
