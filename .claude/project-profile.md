@@ -265,6 +265,17 @@ This repo's facts for the kit's `kit-dev:audit-pr` skill.
     nothing kept, then with the kept values as `allow`. Anything new that changes what's kept
     (a list entry, a rule) must keep a credential off the list and out of `allow` unless kept
     for this report: try it with a value two rules find.
+  - **Encoded forms, where no other rule hides them.** A HAR's URLs carry values
+    percent-encoded. Put each in a query parameter no token rule takes (`?q=`, not `?token=`),
+    and try the forms a browser writes: `%2B` for `+`, `%3A` for `:`, `%40` for `@`. Found: a
+    plus address's name left before `%2B`, and the export spec's encoded check passing only
+    because every value sat after `token=` (#40).
+  - **Where focus is after each press.** A control that unmounts on its own press drops focus
+    to the page. Read `document.activeElement` after each button in a list of rows. Found: the
+    redaction review's Keep and safe-list buttons (#40).
+  - **Structured text through the text rules.** Text with a grammar (JSON) that's redacted as
+    plain text can stop parsing: check the output still reads back, with quotes and backslashes
+    in the values. Found: a redacted HAR that wasn't JSON (#40).
   - **Redaction seams.** Anything that reads the Markdown back (the preview's highlights,
     counts) depends on the exact placeholder form `redact.ts` and `markdown.ts` write: give
     it pasted placeholders, escaped ones, and secrets in attachment names and link targets.

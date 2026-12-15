@@ -203,6 +203,19 @@ green.
 
 ## Traps met so far
 
+- **A button that leaves when it's pressed takes focus with it.** Keep, "Add to safe list" and
+  the Remove buttons each unmounted on their own press, and `document.activeElement` was the
+  page's body afterwards: every test passed, since none asked where focus was. Keep one element
+  for a control that only changes its word (Keep/Redact), and when the control really goes, move
+  focus to what the row offers next, in an effect on the row's state (the review is a key press
+  behind the click), and only while nothing else has focus. Test it with `toHaveFocus()` after
+  each action (found by an audit of #40).
+- **A HAR is redacted as JSON, not as text.** `redactFinding` gives it a shape (core's
+  `jsonShape`): the rules read the file as written, but only the insides of strings are
+  replaced, and a match's `value` is what the string says. Anything else that's JSON and must
+  stay so after redaction goes the same way; redacting each string on its own was 13 times
+  slower and lost rules that read a key with its value.
+
 - **The page itself never scrolls; its panels do.** An absolutely positioned element with no
   positioned ancestor (a hidden file input, `sr-only`) is placed against the page, outside a
   scrolling panel's clipping: Report's "Choose a HAR file" input sat below a short window and
