@@ -1,7 +1,12 @@
-# Compare — `@qa-evidence-toolkit/desktop`
+# Compare and Report — `@qa-evidence-toolkit/desktop`
 
-The Compare module of the QA Evidence Toolkit. A macOS desktop GUI app for QA teams: paste or drop two to four screenshots, normalize them to the
-same size, annotate the differences, and export a single side-by-side PNG for a bug ticket.
+The QA Evidence Toolkit's desktop app, a macOS GUI for QA teams, with two modules as tabs:
+
+- **Compare**: paste or drop two to four screenshots, normalize them to the same size, annotate
+  the differences, and export a single side-by-side PNG for a bug ticket.
+- **Report**: turn the comparison into a bug report: fields, logs and trimmed HAR files, a live
+  redacted Markdown preview, a review to keep or redact each value found, and export of
+  `report.md` with its files (a folder in the desktop app, a `.zip` in a browser).
 
 ## Stack
 
@@ -10,6 +15,7 @@ same size, annotate the differences, and export a single side-by-side PNG for a 
 - Electron for the desktop app
 - Konva / react-konva for the canvas and annotations
 - Zustand for state
+- fflate for the report's `.zip` in a browser
 - Vitest + Testing Library for tests, oxlint for linting
 
 ## Development

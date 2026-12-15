@@ -1,5 +1,5 @@
 import type { Finding } from '@qa-evidence-toolkit/core'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as report from '../lib/report'
@@ -7,14 +7,18 @@ import { blankReport } from '../lib/report'
 import { fakeDesktopApp } from '../test/fakeDesktopApp'
 import { useAppViewStore } from '../store/appView'
 import { useImageSlotsStore } from '../store/imageSlots'
+import { useKeepListStore } from '../store/keepList'
 import { useReportStore } from '../store/report'
 import { ReportView } from './ReportView'
 
 const actions = vi.hoisted(() => ({
   startReportFromComparison: vi.fn(() => Promise.resolve()),
   startBlankReport: vi.fn(() => Promise.resolve()),
-  copyReportMarkdown: vi.fn(() => Promise.resolve()),
+  copyReportMarkdown: vi.fn(() => Promise.resolve(true)),
+  exportReport: vi.fn(() => Promise.resolve()),
   setEnvironmentFromMachine: vi.fn(() => Promise.resolve()),
+  addReportFiles: vi.fn((_files: File[]) => Promise.resolve()),
+  addPastedLog: vi.fn((_text: string) => true),
 }))
 vi.mock('../store/reportActions', () => actions)
 
@@ -30,8 +34,9 @@ function startWith(report: Partial<Finding> = {}) {
 
 describe('ReportView', () => {
   beforeEach(() => {
-    useReportStore.setState({ draft: null, sent: null })
+    useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
     useImageSlotsStore.setState({ slots: { A: null, B: null } })
+    useKeepListStore.setState({ values: [], domains: [] })
     Object.values(actions).forEach((action) => action.mockClear())
   })
 
@@ -171,6 +176,58 @@ describe('ReportView', () => {
     expect(actions.copyReportMarkdown).toHaveBeenCalledOnce()
   })
 
+  describe('the copy button', () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+    afterEach(() => vi.useRealTimers())
+    const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    it('says Copied for two seconds once the report is on the clipboard, then Copy Markdown again', async () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+
+      await user().click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(1900))
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(200))
+      expect(screen.getByRole('button', { name: 'Copy Markdown' })).toBeInTheDocument()
+    })
+
+    it('keeps saying Copy Markdown when the copy failed', async () => {
+      actions.copyReportMarkdown.mockResolvedValueOnce(false)
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+
+      await user().click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+      expect(actions.copyReportMarkdown).toHaveBeenCalledOnce()
+      expect(screen.getByRole('button', { name: 'Copy Markdown' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument()
+    })
+
+    it('starts its two seconds again when pressed again', async () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      await user().click(screen.getByRole('button', { name: 'Copy Markdown' }))
+      act(() => vi.advanceTimersByTime(1500))
+
+      await user().click(await screen.findByRole('button', { name: 'Copied' }))
+      act(() => vi.advanceTimersByTime(1500))
+
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    })
+  })
+
+  it('exports the report', async () => {
+    startWith({ title: 'Save button moves' })
+    render(<ReportView />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }))
+
+    expect(actions.exportReport).toHaveBeenCalledOnce()
+  })
+
   it("turns off the menu's Export and Copy, which are Compare's", () => {
     const app = fakeDesktopApp()
     startWith()
@@ -189,7 +246,7 @@ describe('ReportView', () => {
     expect(actions.setEnvironmentFromMachine).toHaveBeenCalledOnce()
   })
 
-  it('says why when the preview cannot be made, and offers no copy', () => {
+  it('says why when the preview cannot be made, and offers no copy or export', () => {
     vi.spyOn(report, 'reportPreview').mockImplementation(() => {
       throw new Error('not a valid finding')
     })
@@ -198,5 +255,331 @@ describe('ReportView', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('The preview can’t be shown: not a valid finding')
     expect(screen.getByRole('button', { name: 'Copy Markdown' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
+  })
+
+  describe('the redaction review', () => {
+    const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJlLXZhbHVl'
+    const found = () => screen.getByRole('list', { name: 'Found in the report' })
+    const row = (text: string) => within(found()).getByText(text).closest('li') as HTMLElement
+
+    beforeEach(() =>
+      startWith({
+        title: 'Save fails for qa@example.test',
+        actual: `Server 10.0.0.12 got Bearer ${TOKEN}`,
+      }),
+    )
+
+    it('lists each value found, redacted, with its placeholder', () => {
+      render(<ReportView />)
+
+      expect(within(row('qa@example.test')).getByText('Email')).toBeInTheDocument()
+      expect(within(row('qa@example.test')).getByText('[REDACTED:email-1]')).toBeInTheDocument()
+      expect(within(row('10.0.0.12')).getByText('IP address')).toBeInTheDocument()
+      expect(screen.getByTestId('redaction-count')).toHaveTextContent('3 redacted')
+    })
+
+    it('keeps a value in this report, and redacts it again', async () => {
+      render(<ReportView />)
+
+      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Keep' }))
+
+      expect(useReportStore.getState().kept).toEqual(['qa@example.test'])
+      expect(markdown()).toHaveTextContent('# Save fails for qa@example.test')
+      expect(within(row('qa@example.test')).getByText('Kept in this report')).toBeInTheDocument()
+      expect(screen.getByTestId('redaction-count')).toHaveTextContent('2 redacted, 1 kept')
+
+      await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Redact' }))
+      expect(useReportStore.getState().kept).toEqual([])
+    })
+
+    it('saves an IP address to the safe list straight away, and takes it off again', async () => {
+      render(<ReportView />)
+
+      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Add to safe list' }))
+      expect(useKeepListStore.getState().values).toEqual(['10.0.0.12'])
+      expect(within(row('10.0.0.12')).getByText('On your safe list')).toBeInTheDocument()
+      expect(within(row('10.0.0.12')).queryByRole('button', { name: 'Keep' })).not.toBeInTheDocument()
+
+      await userEvent.click(within(row('10.0.0.12')).getByRole('button', { name: 'Remove from safe list' }))
+      expect(useKeepListStore.getState().values).toEqual([])
+    })
+
+    describe('an email address', () => {
+      beforeEach(() => startWith({ title: 'Save fails for qa@example.test', actual: 'Mail ops@example.test' }))
+
+      it('asks whether to save the address or everyone at its domain, and saves nothing until told', async () => {
+        render(<ReportView />)
+        const add = within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' })
+
+        await userEvent.click(add)
+
+        expect(add).toHaveAttribute('aria-expanded', 'true')
+        expect(within(row('qa@example.test')).getByRole('button', { name: 'This address' })).toHaveFocus()
+        expect(within(row('qa@example.test')).getByRole('button', { name: 'Everyone at @example.test' })).toBeInTheDocument()
+        expect(useKeepListStore.getState()).toMatchObject({ values: [], domains: [] })
+      })
+
+      it('saves this address only', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' }))
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'This address' }))
+
+        expect(useKeepListStore.getState()).toMatchObject({ values: ['qa@example.test'], domains: [] })
+        expect(within(row('qa@example.test')).getByText('On your safe list')).toBeInTheDocument()
+        expect(within(row('ops@example.test')).getByText('[REDACTED:email-1]')).toBeInTheDocument()
+      })
+
+      it('saves everyone at the domain, and takes the domain off again', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' }))
+        await userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Everyone at @example.test' }))
+
+        expect(useKeepListStore.getState()).toMatchObject({ values: [], domains: ['example.test'] })
+        expect(within(row('ops@example.test')).getByText('On your safe list')).toBeInTheDocument()
+
+        await userEvent.click(
+          within(row('ops@example.test')).getByRole('button', { name: 'Remove @example.test from safe list' }),
+        )
+        expect(useKeepListStore.getState().domains).toEqual([])
+      })
+
+      it.each([
+        ['Cancel', async () => userEvent.click(within(row('qa@example.test')).getByRole('button', { name: 'Cancel' }))],
+        ['Escape', async () => userEvent.keyboard('{Escape}')],
+      ])('closes the choice on %s, back on the button, with nothing saved', async (_, close) => {
+        render(<ReportView />)
+        const add = within(row('qa@example.test')).getByRole('button', { name: 'Add to safe list' })
+        await userEvent.click(add)
+
+        await close()
+
+        expect(add).toHaveAttribute('aria-expanded', 'false')
+        expect(add).toHaveFocus()
+        expect(within(row('qa@example.test')).queryByRole('button', { name: 'This address' })).not.toBeInTheDocument()
+        expect(useKeepListStore.getState()).toMatchObject({ values: [], domains: [] })
+      })
+    })
+
+    // A button that leaves the row when it's pressed takes the keyboard's place with it: focus
+    // fell to the page, and the next Tab started from the top (found by an audit of #40).
+    describe('keeps the keyboard’s place in the row', () => {
+      const button = (text: string, name: string) => within(row(text)).getByRole('button', { name })
+
+      it('on Redact once a value is kept, and on Keep once it’s redacted again', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(button('qa@example.test', 'Keep'))
+        expect(button('qa@example.test', 'Redact')).toHaveFocus()
+
+        await userEvent.click(button('qa@example.test', 'Redact'))
+        expect(button('qa@example.test', 'Keep')).toHaveFocus()
+      })
+
+      it('on Remove from safe list once a value is listed, and on Keep once it’s taken off', async () => {
+        render(<ReportView />)
+
+        await userEvent.click(button('10.0.0.12', 'Add to safe list'))
+        expect(button('10.0.0.12', 'Remove from safe list')).toHaveFocus()
+
+        await userEvent.click(button('10.0.0.12', 'Remove from safe list'))
+        expect(button('10.0.0.12', 'Keep')).toHaveFocus()
+      })
+
+      it('on Redact when a value kept for this report comes off the safe list', async () => {
+        useReportStore.setState({ kept: ['10.0.0.12'] })
+        useKeepListStore.setState({ values: ['10.0.0.12'] })
+        render(<ReportView />)
+
+        await userEvent.click(button('10.0.0.12', 'Remove from safe list'))
+
+        expect(button('10.0.0.12', 'Redact')).toHaveFocus()
+      })
+
+      it.each([
+        ['This address', 'Remove from safe list'],
+        ['Everyone at @example.test', 'Remove @example.test from safe list'],
+      ])('on the row’s Remove once an email is listed by "%s"', async (choice, remove) => {
+        render(<ReportView />)
+
+        await userEvent.click(button('qa@example.test', 'Add to safe list'))
+        await userEvent.click(button('qa@example.test', choice))
+
+        expect(button('qa@example.test', remove)).toHaveFocus()
+      })
+
+      it('leaves focus where the person has moved it by the time the row changes', async () => {
+        // A press that changes nothing yet, as when the review is still a key press behind.
+        const { removeValue } = useKeepListStore.getState()
+        useKeepListStore.setState({ values: ['10.0.0.12'], removeValue: () => {} })
+        try {
+          render(<ReportView />)
+          const title = screen.getByRole('textbox', { name: 'Title' })
+          await userEvent.click(button('10.0.0.12', 'Remove from safe list'))
+
+          title.focus()
+          act(() => useKeepListStore.setState({ values: [] }))
+
+          expect(button('10.0.0.12', 'Keep')).toBeInTheDocument()
+          expect(title).toHaveFocus()
+        } finally {
+          useKeepListStore.setState({ removeValue })
+        }
+      })
+
+      it('stays in the row that was pressed, not one whose earlier press changed nothing', async () => {
+        // qa@ is listed twice over, so taking its own entry off leaves it listed by the domain.
+        startWith({ title: 'Save fails for qa@example.test', actual: 'Mail ops@example.test' })
+        useKeepListStore.setState({ values: ['qa@example.test'], domains: ['example.test'] })
+        render(<ReportView />)
+        await userEvent.click(button('qa@example.test', 'Remove from safe list'))
+        expect(button('qa@example.test', 'Remove @example.test from safe list')).toHaveFocus()
+
+        await userEvent.click(button('ops@example.test', 'Remove @example.test from safe list'))
+
+        expect(button('ops@example.test', 'Keep')).toHaveFocus()
+      })
+
+      it('on the next entry of the safe list once one is removed from it, or the one before the last', async () => {
+        useKeepListStore.setState({ values: ['192.0.2.1', '192.0.2.2', '192.0.2.3'], domains: [] })
+        render(<ReportView />)
+        await userEvent.click(screen.getByText('Safe list (3)'))
+        const remove = (entry: string) => screen.getByRole('button', { name: `Remove ${entry} from safe list` })
+
+        await userEvent.click(remove('192.0.2.2'))
+        expect(remove('192.0.2.3')).toHaveFocus()
+
+        await userEvent.click(remove('192.0.2.3'))
+        expect(remove('192.0.2.1')).toHaveFocus()
+      })
+
+      it('on the safe list’s heading once its last entry is removed', async () => {
+        useKeepListStore.setState({ values: ['192.0.2.1'], domains: [] })
+        render(<ReportView />)
+        await userEvent.click(screen.getByText('Safe list (1)'))
+
+        await userEvent.click(screen.getByRole('button', { name: 'Remove 192.0.2.1 from safe list' }))
+
+        expect(screen.getByText('Safe list (0)')).toHaveFocus()
+      })
+    })
+
+    it('shows a credential shortened until asked, and offers no safe list for it', async () => {
+      render(<ReportView />)
+      const token = row('eyJhbG…bHVl')
+
+      expect(token).not.toHaveTextContent(TOKEN)
+      expect(within(token).queryByRole('button', { name: /safe list/ })).not.toBeInTheDocument()
+
+      await userEvent.click(within(token).getByRole('button', { name: 'Show the whole value' }))
+      expect(token).toHaveTextContent(TOKEN)
+      expect(within(token).getByRole('button', { name: 'Hide the value' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('says text in screenshots isn’t redacted', () => {
+      render(<ReportView />)
+      expect(screen.getByText(/Text in screenshots isn’t/)).toBeInTheDocument()
+    })
+
+    it('shows the whole saved list, with entries this report doesn’t hold, and removes one', async () => {
+      useKeepListStore.setState({ values: ['192.0.2.1'], domains: ['example.test'] })
+      render(<ReportView />)
+
+      await userEvent.click(screen.getByText('Safe list (2)'))
+      const list = screen.getByRole('list', { name: 'Safe list' })
+      expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['192.0.2.1', '@example.test'])
+
+      await userEvent.click(within(list).getByRole('button', { name: 'Remove 192.0.2.1 from safe list' }))
+      expect(useKeepListStore.getState().values).toEqual([])
+    })
+
+    it('says when nothing was found', () => {
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      expect(screen.queryByRole('list', { name: 'Found in the report' })).not.toBeInTheDocument()
+      expect(screen.getByText('Nothing found')).toBeInTheDocument()
+      expect(screen.getByTestId('redaction-count')).toHaveTextContent('Nothing to redact')
+    })
+  })
+
+  describe('adding logs and HARs', () => {
+    beforeEach(() => startWith())
+
+    it('adds pasted text as a log, and closes the box once it’s added', async () => {
+      render(<ReportView />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add log' }))
+      const box = screen.getByRole('textbox', { name: 'Log text' })
+      expect(box).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+      await userEvent.type(box, 'Uncaught TypeError')
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+      expect(actions.addPastedLog).toHaveBeenCalledWith('Uncaught TypeError')
+      expect(screen.queryByRole('textbox', { name: 'Log text' })).not.toBeInTheDocument()
+    })
+
+    it('keeps the box open when the log can’t be added', async () => {
+      actions.addPastedLog.mockReturnValueOnce(false)
+      render(<ReportView />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add log' }))
+      await userEvent.type(screen.getByRole('textbox', { name: 'Log text' }), 'x')
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+      expect(screen.getByRole('textbox', { name: 'Log text' })).toHaveValue('x')
+    })
+
+    it('adds a chosen log file or HAR', async () => {
+      render(<ReportView />)
+      const har = new File(['{}'], 'network.har')
+      const log = new File(['boom'], 'console.log')
+
+      await userEvent.upload(screen.getByLabelText('Choose a HAR file'), har)
+      await userEvent.click(screen.getByRole('button', { name: 'Add log' }))
+      await userEvent.upload(screen.getByLabelText('Choose a log file'), log)
+
+      expect(actions.addReportFiles.mock.calls).toEqual([[[har]], [[log]]])
+      expect(screen.queryByRole('textbox', { name: 'Log text' })).not.toBeInTheDocument()
+    })
+
+    it('adds a log or HAR dropped on the report, and with it says why anything else wasn’t', () => {
+      render(<ReportView />)
+      const log = new File(['boom'], 'console.log')
+      const shot = new File(['x'], 'shot.png', { type: 'image/png' })
+
+      fireEvent.drop(screen.getByRole('form', { name: 'Report' }), { dataTransfer: { files: [shot, log], types: ['Files'] } })
+
+      expect(actions.addReportFiles).toHaveBeenCalledWith([shot, log])
+    })
+
+    it('says why a dropped file it doesn’t take isn’t added, rather than sending it to Compare', () => {
+      render(<ReportView />)
+      const json = new File(['{}'], 'network.json', { type: 'application/json' })
+
+      fireEvent.drop(screen.getByRole('form', { name: 'Report' }), { dataTransfer: { files: [json], types: ['Files'] } })
+
+      expect(actions.addReportFiles).toHaveBeenCalledWith([json])
+    })
+
+    it('leaves a dropped screenshot alone, for the page to say it goes in Compare', () => {
+      render(<ReportView />)
+      const shot = new File(['x'], 'shot.png', { type: 'image/png' })
+
+      const handled = !fireEvent.drop(screen.getByRole('form', { name: 'Report' }), {
+        dataTransfer: { files: [shot], types: ['Files'] },
+      })
+
+      expect(handled).toBe(false)
+      expect(actions.addReportFiles).not.toHaveBeenCalled()
+    })
+
+    it('lists a log with its size', () => {
+      startWith({ attachments: [{ kind: 'log', name: 'console.log', text: 'x'.repeat(2048) }] })
+      render(<ReportView />)
+      expect(screen.getByText('Log, 2 KB')).toBeInTheDocument()
+    })
   })
 })

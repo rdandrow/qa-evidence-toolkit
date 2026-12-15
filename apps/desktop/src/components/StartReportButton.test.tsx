@@ -9,7 +9,7 @@ vi.mock('../store/reportActions', () => ({ startReportFromComparison }))
 
 describe('StartReportButton', () => {
   beforeEach(() => {
-    useReportStore.setState({ draft: null, sent: null })
+    useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
     startReportFromComparison.mockClear()
   })
 

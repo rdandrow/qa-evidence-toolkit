@@ -28,7 +28,7 @@ function notifies(act: () => void): boolean {
 
 describe('useReportStore', () => {
   beforeEach(() => {
-    useReportStore.setState({ draft: null, sent: null })
+    useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
   })
 
   it('has no report until one is started', () => {
@@ -124,9 +124,53 @@ describe('useReportStore', () => {
     update({ title: 'Save button moves' })
     expect(useReportStore.getState().sent).not.toBe(draft())
 
-    markSent(draft())
+    markSent(draft(), [])
     expect(useReportStore.getState().sent).toBe(draft())
-    expect(notifies(() => markSent(draft()))).toBe(false)
+    expect(notifies(() => markSent(draft(), []))).toBe(false)
+  })
+
+  it('keeps or redacts a value for this report, once each', () => {
+    const { start, setKept } = useReportStore.getState()
+    start(comparison())
+
+    setKept('qa@example.test', true)
+    setKept('10.0.0.12', true)
+    expect(notifies(() => setKept('qa@example.test', true))).toBe(false)
+    expect(useReportStore.getState().kept).toEqual(['qa@example.test', '10.0.0.12'])
+
+    setKept('qa@example.test', false)
+    expect(notifies(() => setKept('qa@example.test', false))).toBe(false)
+    expect(useReportStore.getState().kept).toEqual(['10.0.0.12'])
+  })
+
+  it('records what was kept when the report went out', () => {
+    const { start, setKept, markSent } = useReportStore.getState()
+    start(comparison())
+    setKept('qa@example.test', true)
+
+    markSent(draft(), ['qa@example.test'])
+
+    expect(useReportStore.getState().sentKept).toEqual(['qa@example.test'])
+  })
+
+  it('keeps the values kept when the comparison comes again, and forgets them with a new report', () => {
+    const { start, setKept, discard, startBlank } = useReportStore.getState()
+    start(comparison())
+    setKept('qa@example.test', true)
+
+    start(comparison('Figma vs iOS'))
+    expect(useReportStore.getState().kept).toEqual(['qa@example.test'])
+
+    discard()
+    expect(useReportStore.getState()).toMatchObject({ kept: [], sentKept: [] })
+
+    setKept('x', true)
+    expect(useReportStore.getState().kept).toEqual([])
+
+    startBlank('report-2', now)
+    useReportStore.getState().setKept('qa@example.test', true)
+    startBlank('report-3', now)
+    expect(useReportStore.getState().kept).toEqual([])
   })
 
   it('keeps a report counted as sent through an edit undone by hand, when the comparison comes again', () => {
@@ -138,6 +182,16 @@ describe('useReportStore', () => {
     start(comparison('Figma vs iOS'))
 
     expect(useReportStore.getState().sent).toBe(draft())
+  })
+
+  it('adds an attachment after the others, and nothing without a report', () => {
+    const log = { kind: 'log', name: 'console.log', text: 'boom' } as const
+    expect(notifies(() => useReportStore.getState().addAttachment(log))).toBe(false)
+
+    useReportStore.getState().start(comparison())
+    useReportStore.getState().addAttachment(log)
+
+    expect(draft().attachments.map((a) => a.name)).toEqual(['expected.png', 'console.log'])
   })
 
   it('discards the report', () => {

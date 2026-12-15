@@ -24,7 +24,7 @@ it was read on playwright.dev for that version; check the docs again after a maj
   `npm run build` and check `grep -l __compareTest apps/desktop/dist/assets/*.js` finds
   nothing.
 - Layout: `e2e/fixtures.ts` (the `test` and `expect` every spec imports),
-  `e2e/pages/ComparePage.ts` (all locators and actions), `e2e/data/samples.ts` (sample
+  `e2e/pages/ComparePage.ts` and `ReportPage.ts` (all locators and actions), `e2e/data/samples.ts` (sample
   images, sizes read from the files), `e2e/support/` (pure helpers, the axe scan),
   `e2e/*.spec.ts` (one file per concern).
 - The desktop app has a suite of its own, `apps/desktop/e2e-desktop` (`npm run e2e:desktop`), for what
@@ -64,6 +64,16 @@ text with `<mark>` placeholders), not from `TestState`.
 - **Placeholders come in the template's order, numbered per rule**: the title, the summary (the
   title again while it's empty), the steps, then Expected and Actual. `email-1` and
   `url-token-1` in one report, not `url-token-2`.
+- **Exporting:** `report.exportZip()` clicks Export and returns the zip's files by their path in
+  it (`report-…/report.md` first). `e2e/data/reportFiles.ts` builds what the export spec feeds
+  a report: every secret in core's sample set (`@qa-evidence-toolkit/core/samples`) as text, a
+  pasted log and a HAR, plus a PNG with a secret in a `tEXt` chunk and an SVG with one in its
+  title, which only drawing the image again drops. Check exported files as `latin1` text, so a
+  secret in a PNG's bytes is found too. The desktop suite answers the Save dialog with
+  `shell.answerSaveDialog(folder)` and reads the folder.
+- **Something saved in the app** (the safe list, in `localStorage`) is checked in a new
+  tab of the same context (`openInNewTab`), not after `page.reload()`: `sessionStorage` survives
+  a reload too, and a mutation to it passed the reload version.
 - **The environment differs by machine.** Playwright's Chromium device reports a Windows user
   agent even on a Mac, so assert the OS field isn't empty, not what it says. The desktop suite
   can check it exactly, against `sw_vers`.
@@ -163,6 +173,14 @@ mutation takes a few seconds. Mutations that worked:
 | the preview's placeholders are legible | `text-ink-muted` for `text-on-accent` on the `<mark>` | the Report tab (a11y, both themes) |
 | the desktop app's real macOS version | `'10.15.7'` for `process.getSystemVersion()` in `preload.ts` | fills the report with the Mac's own version (`e2e:desktop`) |
 | the stacked preview at its full height | `min-h-0` on the preview's `<section>` at every width (and the `<pre>`'s `flex-1 overflow-auto`) | puts the preview under the fields, at its full height |
+| every image drawn again as PNG | `reportPreview(draft, choices)` for `reportPreview(await withPngImages(…), choices)` in `exportReport` | goes from an annotated comparison to an exported report with no known secret (`reportExport.spec.ts`) |
+| a HAR is trimmed | `trimmed = text` for `trimHar(text)` in `readReportFile` | the same, and adds a HAR and a log dropped on the report |
+| the safe list is saved in the app | `sessionStorage` for `localStorage` in `store/keepList.ts` | keeps a value chosen in the review, and the saved list when the app is opened again |
+| Export uses the person's choices | empty `choices` in `exportReport` | the same |
+| the desktop app writes the report's folder | `return { status: 'cancelled' }` for `files.saveReport(…)` in `main.ts` | exports a report to a folder where the Save dialog says (`e2e:desktop`) |
+| the page never scrolls, only its panels | drop `relative` from the form column in `ReportView` | scrolls the fields and the preview inside their panels, never the page |
+| the preview shows a log beside report.md | `[]` for the `file.kind === 'text'` entries in `ReportPreview`'s `files` | shows a pasted log in the preview as it will be exported |
+| a cancelled export says nothing | `(name ? … : 'Export cancelled')` for the `done` of `exportImage` in `ComparisonView` | says nothing when the Save dialog is cancelled (`e2e:desktop`) |
 | Report listens to the menu (its Undo reaches a field) | `void useMenuCommands.length; void ({` for `useMenuCommands({` in `ReportView` | the same desktop test |
 
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
@@ -202,7 +220,7 @@ page in the state you mean before scanning.
   generated, or absent**: the slots (their labels are editable, and multi-image adds and
   removes them) and the canvas container. Keep **one** spec that finds a slot by role and
   name (`slotByName`).
-- Every locator lives in `ComparePage`.
+- Every locator lives in a page object (`ComparePage`, `ReportPage`).
 
 ## Reviewing
 
@@ -231,6 +249,16 @@ grep -rnE "from '@playwright/test'" e2e/*.spec.ts  # specs import ./fixtures
 If a review turns up a rule that isn't here, add it in the same PR, with what happened.
 
 ## Traps met so far
+
+- **"Nothing is shown" must wait for the thing that would show it.** `toHaveText('')` passes
+  at once, so straight after a click it checks an export still on its way: with a message
+  shown on a cancelled export, the spec passed one run in ten. Wait for a sign the work is
+  over that isn't on the page (`shell.saveDialogsAnswered()`, counted in the main process),
+  then `compare.canvasPainted()`, then assert. Under the mutation it now fails every time.
+- **A test that's flaky in CI and passes locally may still be the app.** The same spec failed
+  twice in CI with an empty status; timing marks in the export path showed `canvas.toBlob`
+  taking 6.7 s (`canvas-conventions`, **Export**). `--repeat-each` only showed it once the
+  spec waited properly, at about one run in twenty.
 
 - `getByRole('button', { name: 'Choose file' })` matches the hidden file input too
   (`Choose file for Expected`): use `exact: true` or the label locator.

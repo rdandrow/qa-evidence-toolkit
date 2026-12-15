@@ -135,6 +135,14 @@ function connectPage() {
           : dialog.showSaveDialog(options))
         return canceled || !filePath ? null : filePath
       },
+      async saveFolder(defaultPath) {
+        // A Save dialog, not an Open one: the person names the new folder, as they name a file.
+        const options = { defaultPath, buttonLabel: 'Export', nameFieldLabel: 'Folder name:' }
+        const { canceled, filePath } = await (mainWindow
+          ? dialog.showSaveDialog(mainWindow, options)
+          : dialog.showSaveDialog(options))
+        return canceled || !filePath ? null : filePath
+      },
       async open(defaultPath) {
         const options: Electron.OpenDialogOptions = {
           defaultPath,
@@ -150,7 +158,7 @@ function connectPage() {
         const options: Electron.MessageBoxOptions = {
           type: 'warning',
           message: 'Close without exporting?',
-          detail: 'Some of this comparison hasn’t been exported or copied. Closing will lose it.',
+          detail: 'Some of your comparison or report hasn’t been exported or copied. Closing will lose it.',
           buttons: ['Cancel', 'Close Without Exporting'],
           defaultId: 0,
           cancelId: 0,
@@ -167,6 +175,10 @@ function connectPage() {
   ipcMain.handle(CHANNELS.saveImage, (event, name: unknown, png: unknown) => {
     requireAppPage(event)
     return files.saveImage(name, png)
+  })
+  ipcMain.handle(CHANNELS.saveReport, (event, folder: unknown, reportFiles: unknown) => {
+    requireAppPage(event)
+    return files.saveReport(folder, reportFiles)
   })
   ipcMain.handle(CHANNELS.openImages, (event, most: unknown) => {
     requireAppPage(event)

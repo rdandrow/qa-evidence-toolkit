@@ -47,23 +47,38 @@ building step 11(b)1; the "Traps" section records what went wrong along the way.
 
 `hasUnexportedWork()` (`store/unexportedWork.ts`) is true when Compare's work changed since
 its last export or copy, **or** a report changed since it was started, copied or exported.
-The report store keeps `sent` (the draft as it last went out); a new report counts as sent
-as started, so opening Report and leaving isn't "work". Anything that sends a report out
-(Copy Markdown now, Export at 11(b)3) calls `markSent(draft)` with the draft it was made
-from, read **before** any await. Add each new store to `watchUnexportedWork`'s list.
+The report store keeps `sent` (the draft as it last went out) and `sentKept` (the values kept
+in it then); a new report counts as sent as started, so opening Report and leaving isn't
+"work", and a value kept or redacted again since is. Anything that sends a report out (Copy
+Markdown, Export) calls `markSent(draft, kept)` with what it was made from, read **before** any
+await. The saved safe list isn't report work: changing it asks nothing on close. Add each new store to `watchUnexportedWork`'s list.
 
 ## Report: the redaction gate is the only road out
 
 - The draft is a plain `Finding` in `store/report.ts`; every action that changes nothing
   returns `state` itself (tested with a `subscribe` spy, as `CLAUDE.md` says).
-- **Everything shown or sent is redacted.** The preview and Copy both go through
-  `reportPreview(draft)` (`lib/report.ts`): `redactFinding`, then `exportMarkdown`. Never
-  format a draft any other way, and never show raw draft text as "the report".
+- **Everything shown or sent is redacted.** The preview, Copy and Export all go through
+  `reportPreview(draft, choices)` (`lib/report.ts`): `redactReport`, then `exportMarkdown`.
+  `choices` is this report's `kept` and the saved list (`savedList()`). Never format a draft
+  any other way, and never show raw draft text as "the report".
+- **Copy Markdown says "Copied" on itself** for `COPIED_FOR_MS` (2 s) once the clipboard took it
+  (owner, 2026-12-14), only when `copyReportMarkdown` returns `true`, at the same width (both labels
+  share one grid cell). The header's notice still says it, for screen readers: alone, it was
+  across the window from the button and missed. Compare's Copy gets the same in the menu's
+  Export follow-up, so the two match.
 - **Copy and Export build from the store's draft at the moment of the click**, not from the
   rendered preview: the preview is deferred (`useDeferredValue`) and can be a key press
   behind.
 - **The preview is text, never HTML** (owner's decision): a `<pre>` of the Markdown, with
   `previewSegments` marking each `[REDACTED:…]` in a `<mark>`. Don't add a Markdown renderer.
+- **The preview shows every text file an export writes** (owner, 2026-12-14): a log or HAR is a
+  file of its own that report.md only links, so once one is attached the preview gets a "Files"
+  tablist (report.md first, then each `reportPreview(...).files` entry of kind `text`), each
+  redacted and highlighted the same way, and its count names the file shown. Without it the
+  review listed values the person couldn't see in context, and the preview said "Nothing
+  redacted" beside "2 redacted" in the bottom bar. Images stay links. At the wide layout the
+  preview fills its column whatever file is shown (`min-[1100px]:flex-1` on the section), so
+  switching to a short log doesn't shrink it.
 - The model requires a title: the preview stands in `Untitled report` (`UNTITLED`). Only
   `id` and `title` must be non-blank (`validateFinding`), so typing can't make a draft
   invalid; the preview still catches an error and shows it, with Copy disabled.
@@ -118,25 +133,66 @@ page scrolls. **Sizing meant for the side-by-side layout goes behind the same br
 line when stacked (26 px tall). Check both widths (1440x900 and 900x700) by measurement, not
 only by eye: `scrollHeight <= clientHeight` on the preview (`ReportPage.previewShowsAllItsText`).
 
-## Decided for the next PRs (11(b)2, 11(b)3)
+## The redaction review and the safe list
 
-From section 4 of the suite handoff; read it there before building:
-- The redaction review sits beside the preview, with the match count beside Export in the
-  bottom bar; each match can be kept or redacted (`redactFinding`'s `allow`), and a kept
-  value is kept everywhere in that report.
-- An **"Always keep" list**, saved in the app (so it outlives a report: not in the report
-  store, and kept as plain data), holds exact values or email domains: test accounts, a
-  staging server's IP, a test phone number. They're never redacted, and show in the review
-  as kept. Credentials (`*-key`, `*-token`, `jwt`, `bearer-token`, `authorization`,
-  `cookie`, `url-password`, `url-token`) can be kept for one report but never saved to the
-  list. URLs are already kept whole: only a secret query value and a password in a URL go.
-- HAR files: keep each entry's method, URL, status, timings, content types and sizes; no
-  headers but `Content-Type`, no cookies, no bodies; redaction runs on what's left.
-- Every image attachment is drawn again as a PNG on export (drops metadata, flattens SVG),
-  and the review says text in screenshots isn't redacted.
-- Export: the desktop app writes a folder `report-YYYY-MM-DD-HHMM/` with `report.md` and
-  each attachment (a new narrow `desktopApp` call, arguments checked in the main process);
-  a browser downloads the same files as one `.zip`.
+Owner's decisions (suite handoff, section 4, 2026-12-13 and 2026-12-14):
+- **Two readings** (`redactReport`, `lib/redactionReview.ts`): the report is found once with
+  nothing kept, so the review can list what's kept too, then redacted again with the kept
+  values as `redactFinding`'s `allow`. Only **exact values** go to `allow`: a domain on the
+  list is turned into the addresses this report holds at it, so a list entry can't reach past
+  the rules it's for (`allow` itself doesn't know rules).
+- **Readings repeat** until what's kept stops changing (at most `MAX_READINGS`): keeping a
+  value can let one inside it be found (an email in a kept Cookie header), and that one can be
+  kept too. A row says kept only for a value the last reading was made with, so the review and
+  the export never disagree (found by `/code-review`, twice).
+- **Encoded addresses** (`qa%40example.test`, as a HAR's URLs hold them) are emails like any
+  other: `emailDomain` reads `%40`, so a saved domain keeps them too.
+- **What may be saved** is decided by rule (`canSave`): `email`, `ipv4`, `ipv6`, `phone`. A
+  value found by any other rule (keys, tokens, JWTs, cookies, Authorization, URL passwords,
+  `custom`) is a credential: Keep for this report, never the list, and the store refuses it
+  too (`keepValue`). A value found by two rules is saveable only if both are.
+- **The review** sits above the preview. One row per value (not per match), in the report's
+  order, with its rule in words (`ruleName`), its count, and its placeholder while redacted. A
+  credential shows `shortened` until its eye button is pressed (component state: it hides again
+  when Report remounts, on purpose). A row on the list says "On your safe list" and offers "Remove from
+  safe list" (by value or `@domain`, `listedBy`); the "Safe list (n)" disclosure lists every
+  entry, including ones this report doesn't hold. The review says text in screenshots isn't
+  redacted.
+- **Named for scope, not time** (owner, 2026-12-14): "Add to safe list", "On your safe list",
+  "Remove from safe list", "Safe list (n)". "Always keep" read as permanent, though one click
+  undoes it. In code the store is still `keepList`.
+- **One "Add to safe list" per row; an email asks which** (owner, 2026-12-14): "This address" or
+  "Everyone at @domain", with Cancel and Escape (`AddToSafeList`). Two buttons side by side
+  ("Add to safe list", "Add @domain to safe list") looked like the same action when the report
+  held one address at that domain. The choice opens in the row's own line, not a dropdown: the
+  review's list scrolls and would cut a dropdown off, and the row keeps its height. An IP address
+  or phone number has one scope, so its button saves at once.
+- **A row keeps its height** whatever it offers: its first line is `min-h-control`, as tall as
+  the Keep button, so a listed row (no button) doesn't shrink the review and move the preview
+  (owner's screenshots; `reportExport.spec.ts` measures it).
+- **Three counts, three words**, so none reads as another: the review's header ("3 found"), the
+  bottom bar beside Export ("2 redacted, 1 kept", by value), and the preview's header (the
+  highlights it shows, by placeholder).
+- The list is a persisted Zustand store (`store/keepList.ts`, `localStorage`, versioned), read
+  back through `readSavedList`, which keeps only strings: storage is input.
+
+## Logs, HARs and export
+
+- **Text attachments** come from "Add log" (a paste box, or a `.log`/`.txt` file), "Add HAR"
+  (a `.har` file), or a drop on Report (`ReportView`'s `onDrop`, before the page's stray
+  intake: a drop holding a log or HAR is handed whole to `addReportFiles`, so anything else in
+  it is told why; screenshots alone are left to stray intake). `lib/reportFiles.ts` decides
+  what a file is and refuses one over `MAX_TEXT_BYTES` (2 MB, the owner's choice), a HAR measured
+  once trimmed by core's `trimHar`. A report holds at most `MAX_ATTACHMENTS` (255: the
+  desktop app saves `report.md` and 255 more); adding past it says so and names what was left
+  out.
+- **Export** (`exportReport`): read the draft, `kept` and the list at the click, draw every
+  image again (`withPngImages`, which also renames a `.jpg`/`.svg`… to `.png` so the
+  Markdown's links match), then `reportPreview` and `reportFileList` (`report.md` first). The
+  desktop app writes a folder through `desktopApp.saveReport` (the main process checks every
+  name and refuses a folder that's already there); a browser downloads `report-….zip`
+  holding the same folder. `encodePng` needs a real canvas: it's covered end to end only.
+- The menu's Export and Copy stay Compare's; Report passes `hasImage: false`.
 
 ## Checking it by eye
 
@@ -147,6 +203,29 @@ green.
 
 ## Traps met so far
 
+- **A button that leaves when it's pressed takes focus with it.** Keep, "Add to safe list" and
+  the Remove buttons each unmounted on their own press, and `document.activeElement` was the
+  page's body afterwards: every test passed, since none asked where focus was. Keep one element
+  for a control that only changes its word (Keep/Redact), and when the control really goes, move
+  focus to what the row offers next, in a layout effect on the row's item (the review is a key press
+  behind the click), and only while nothing else has focus. The next review ends the wait
+  whatever it shows: waiting for the row's state to change left the wait open after a press that
+  changed nothing, and a later change pulled focus to the wrong row (`/code-review` of the fix).
+  Test it with `toHaveFocus()` after each action (found by an audit of #40).
+- **A HAR is redacted as JSON, not as text.** `redactFinding` reads it through core's
+  `jsonText` (`redaction/jsonShape.ts`): the rules read what its strings say (each escape as
+  its character), with a key still beside its value, and only the insides of strings, and
+  whole numbers, are replaced, at the positions in the file as written. So a match's `value`
+  is the same one a field would give. Anything else that's JSON and must stay so after
+  redaction goes the same way. Two other ways were tried on this branch and dropped: each
+  string redacted alone (13 times slower, and rules that read a key with its value stopped
+  matching), and the written text redacted with matches trimmed at escapes (the rules read an
+  escape's letter as text, and three rounds of edge cases followed).
+- **The page itself never scrolls; its panels do.** An absolutely positioned element with no
+  positioned ancestor (a hidden file input, `sr-only`) is placed against the page, outside a
+  scrolling panel's clipping: Report's "Choose a HAR file" input sat below a short window and
+  the page scrolled from the gap between the columns (owner saw it). The form column is
+  `relative`; `report.spec`'s "in a short window" checks `report.pageScrolls()` is false.
 - A `<legend>` wrapped in a `div` names nothing: every group was unnamed until a component
   test looked for one by name.
 - An absolutely positioned action in a fieldset is placed against its content box, below

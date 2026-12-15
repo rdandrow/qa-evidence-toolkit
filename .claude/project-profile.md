@@ -10,10 +10,10 @@ This repo is public: no secrets or personal paths here.
 ## Stack
 
 npm-workspaces monorepo (`apps/*`, `packages/*`) for a suite of QA tools: Compare, Report,
-and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) is the Compare UI: Vite 8,
+and Triage. `apps/desktop` (`@qa-evidence-toolkit/desktop`) holds Compare and Report, as tabs: Vite 8,
 React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `react-konva`,
-and Zustand. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
-(`Finding` and `validateFinding`), the redaction engine (`redact`), and the Markdown and JSON exporters
+and Zustand, with `fflate` for the report's `.zip` in a browser. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
+(`Finding` and `validateFinding`), the redaction engine (`redact`), HAR trimming (`trimHar`), and the Markdown and JSON exporters
 (behind `redactFinding`): source-only TypeScript with no build step, imported by
 workspace name. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
 from `.nvmrc` (26). There's no backend and no auth. The Vite dev
@@ -98,7 +98,7 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
   `no-restricted-imports` against relative imports across workspaces (a path through
   `packages/` or `apps/`, or up and into another directory's `src`); no baseline or
-  suppressions file; inline suppressions only as `CLAUDE.md` allows, one today in `packages/core/src/export/markdown.ts`). There's no formatter
+  suppressions file; inline suppressions only as `CLAUDE.md` allows, two today, in `apps/desktop/src/components/ReportForm.tsx` and `packages/core/src/export/markdown.ts`). There's no formatter
   script.
 - **Generated code:** n/a
 - **Mutation testing:** manual only (`kit-testing:review-tests`).
@@ -132,7 +132,8 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   sizes, Preview-style selection, Transformer settings), `app-conventions` (everything
   around the canvas: the module tabs and what each view mounts, the menu and stray pastes per
   view, the close check, forms, the two-column layout, and the Report module with its
-  redaction gate), plus the TDD and Konva rules in `CLAUDE.md`.
+  redaction gate), `desktop-bridge` (a call between the page and the Electron shell), plus the
+  TDD and Konva rules in `CLAUDE.md`.
 
 ## Branching
 
@@ -210,7 +211,12 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   3. Read screenshots at 1440x900 and 900x700, light and dark. At 900 the preview sits under
      the fields at its full height: `() => { const p = document.querySelector('[data-testid=report-markdown]'); return p.scrollHeight <= p.clientHeight + 1 }`
      is true. Look at each group's heading row: its action stays beside the title.
-  4. Switch back to Compare: the canvas and the shape are there, and the button reads
+  4. The redaction review above the preview lists each value: press Keep on the email (the
+     preview shows it, the bottom bar says "1 kept"), and Add to safe list on an IP address (the
+     row says "On your safe list", and the review keeps its height). A credential (`Bearer eyJ…`) shows shortened until its eye button.
+  5. Add a log (paste box) and a HAR; Export downloads `report-….zip` in a browser. Read
+     `report.md` in it: the kept values are there, nothing else found is.
+  6. Switch back to Compare: the canvas and the shape are there, and the button reads
      "Update report". The console has no errors.
 - **Owner confirmation:** the browser tools are an extra check, not a replacement. The
   owner also confirms user-visible changes by eye before the PR is opened, so list what
@@ -245,7 +251,7 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
 
 ## Audit
 
-This repo's facts for the `audit-pr` skill (local until the kit has it).
+This repo's facts for the kit's `kit-dev:audit-pr` skill.
 
 - **Gates:** the **Baseline** line in **Test**. An audit that skips `npm run e2e` or
   `npm run e2e:desktop` says so.
@@ -255,15 +261,32 @@ This repo's facts for the `audit-pr` skill (local until the kit has it).
     look again. Found: "Switch to the Compare tab" stayed in the header in Compare (#39).
   - **Desktop-only paths from every tab.** A menu command reaches whichever view is mounted:
     run it from Compare and from Report (see the faked bridge below).
+  - **Two readings.** The preview, Copy and Export redact with `redactReport`: once with
+    nothing kept, then with the kept values as `allow`. Anything new that changes what's kept
+    (a list entry, a rule) must keep a credential off the list and out of `allow` unless kept
+    for this report: try it with a value two rules find.
+  - **Encoded forms, where no other rule hides them.** A HAR's URLs carry values
+    percent-encoded. Put each in a query parameter no token rule takes (`?q=`, not `?token=`),
+    and try the forms a browser writes: `%2B` for `+`, `%3A` for `:`, `%40` for `@`. Found: a
+    plus address's name left before `%2B`, and the export spec's encoded check passing only
+    because every value sat after `token=` (#40).
+  - **Where focus is after each press.** A control that unmounts on its own press drops focus
+    to the page. Read `document.activeElement` after each button in a list of rows. Found: the
+    redaction review's Keep and safe-list buttons (#40).
+  - **Structured text through the text rules.** Text with a grammar (JSON) that's redacted as
+    plain text can stop parsing: check the output still reads back, with quotes and backslashes
+    in the values. Found: a redacted HAR that wasn't JSON (#40).
   - **Redaction seams.** Anything that reads the Markdown back (the preview's highlights,
     counts) depends on the exact placeholder form `redact.ts` and `markdown.ts` write: give
     it pasted placeholders, escaped ones, and secrets in attachment names and link targets.
 - **Probes:**
   - **Core and `src/lib`, in plain Node:** a scratch `.mts` that imports
     `packages/core/src/index.ts` and a framework-free file such as
-    `apps/desktop/src/lib/report.ts` by absolute path runs with
+    `apps/desktop/src/lib/redactionReview.ts` by absolute path runs with
     `node --experimental-strip-types <file>` from the repo root (the workspace name
-    resolves there). Used to push edge-case drafts through `reportPreview`.
+    resolves there). Used to push edge-case drafts through `redactReport`. Only a file whose
+    own imports are core or have extensions loads: `lib/report.ts` imports
+    `./redactionReview` without one (Vite resolves it, Node doesn't).
   - **The desktop bridge, faked in a browser:** with the dev server running, give the page
     a `window.desktopApp` before it loads, through the Playwright MCP server's run-code
     tool: `page.addInitScript` that sets a `Proxy` whose known members are the ones under

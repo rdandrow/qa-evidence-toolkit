@@ -94,6 +94,12 @@ export const CopyIcon = () => (
   </Icon>
 )
 
+export const CheckIcon = () => (
+  <Icon>
+    <path d="m3 8.5 3.25 3.25L13 5" />
+  </Icon>
+)
+
 export const ExportIcon = () => (
   <Icon>
     <path d="M8 10V2M5 4.75 8 2l3 2.75M4.5 7H3v6.5h10V7h-1.5" />
@@ -111,5 +117,19 @@ export const ImageIcon = () => (
     <rect x="2" y="2.75" width="12" height="10.5" rx="1.25" />
     <circle cx="5.5" cy="6" r="1" />
     <path d="m2.5 11.5 3.25-3 2.25 2 2.75-3.25 3 3.25" />
+  </Icon>
+)
+
+export const EyeIcon = () => (
+  <Icon>
+    <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" />
+    <circle cx="8" cy="8" r="2" />
+  </Icon>
+)
+
+export const EyeOffIcon = () => (
+  <Icon>
+    <path d="M6.2 3.8A6.6 6.6 0 0 1 8 3.5c4.1 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.7 2.2M4.2 4.9C2.4 6.1 1.5 8 1.5 8s2.4 4.5 6.5 4.5a6.4 6.4 0 0 0 3.4-1" />
+    <path d="M6.6 6.6a2 2 0 0 0 2.8 2.8M2 2l12 12" />
   </Icon>
 )

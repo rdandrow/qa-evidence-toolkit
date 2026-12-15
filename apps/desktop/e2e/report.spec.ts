@@ -97,6 +97,21 @@ test.describe('Report', () => {
     await expect(report.attachmentNames()).toHaveCount(3)
   })
 
+  test.describe('in a short window', () => {
+    test.use({ viewport: { width: 1234, height: 742 } })
+
+    test('scrolls the fields and the preview inside their panels, never the page', async ({ report }) => {
+      await report.reportTab.click()
+      await report.startBlankButton.click()
+      const lines = Array.from({ length: 8 }, (_, i) => `Line ${i + 1}`).join('\n')
+
+      for (const field of ['Expected', 'Actual', 'Notes'] as const) await report.write(field, lines)
+
+      await expect(report.markdown).toContainText('Line 8')
+      await expect.poll(() => report.pageScrolls()).toBe(false)
+    })
+  })
+
   test.describe('in a narrow window', () => {
     test.use({ viewport: { width: 900, height: 700 } })
 

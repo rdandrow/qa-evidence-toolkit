@@ -7,6 +7,7 @@ export function fakeDesktopApp() {
   const app = {
     systemVersion: '26.1.0',
     saveImage: vi.fn<DesktopApp['saveImage']>(() => Promise.resolve({ status: 'cancelled' })),
+    saveReport: vi.fn<DesktopApp['saveReport']>(() => Promise.resolve({ status: 'cancelled' })),
     openImages: vi.fn<DesktopApp['openImages']>(() => Promise.resolve({ files: [], leftOut: 0 })),
     setHasImage: vi.fn<DesktopApp['setHasImage']>(),
     setUnexportedWork: vi.fn<DesktopApp['setUnexportedWork']>(),

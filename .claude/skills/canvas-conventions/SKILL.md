@@ -269,6 +269,13 @@ How it's built:
 ## Export, copy and the font
 
 Settled with the owner in step 7(b):
+- **A PNG is encoded with `toDataURL`, never `toBlob`** (`canvasToPng`). Chromium's `toBlob`
+  encodes a PNG in the page's idle time, and when it gets none it waits out its own time
+  limit: in the desktop app about one export in twenty made soon after another took 6.7 s
+  for an image that takes 7 ms, with nothing shown meanwhile (measured 2026-12-15, Electron
+  45; it was CI's flaky "says nothing when the Save dialog is cancelled"). Encoding at once
+  costs 5 ms at 1804x600 and 68 ms at 11520x1800. The finding stub and the report's images
+  already used `toDataURL`.
 - "Export PNG" (⌘S) and "Copy image" (⇧⌘C) are in the annotation toolbar and the
   shortcuts list. They work while typing in a text field too (no field uses those keys).
   The file is `comparison-YYYY-MM-DD-HHMM.png`, local time.

@@ -59,8 +59,20 @@ export class DesktopShell {
   /** Answers the next Save dialogs with this path, or cancels them. The real one can't be driven. */
   async answerSaveDialog(filePath: string | null) {
     await this.app.evaluate(({ dialog }, answer) => {
-      dialog.showSaveDialog = () => Promise.resolve({ canceled: answer === null, filePath: answer ?? '' })
+      const shell = globalThis as { saveDialogsAnswered?: number }
+      dialog.showSaveDialog = () => {
+        shell.saveDialogsAnswered = (shell.saveDialogsAnswered ?? 0) + 1
+        return Promise.resolve({ canceled: answer === null, filePath: answer ?? '' })
+      }
     }, filePath)
+  }
+
+  /**
+   * How many Save dialogs `answerSaveDialog` has answered. A cancelled one shows nothing on the
+   * page, so this is the only sign that it's over.
+   */
+  async saveDialogsAnswered(): Promise<number> {
+    return this.app.evaluate(() => (globalThis as { saveDialogsAnswered?: number }).saveDialogsAnswered ?? 0)
   }
 
   async answerOpenDialog(filePaths: string[]) {

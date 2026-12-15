@@ -40,7 +40,8 @@ whoever shares the output should still read it. Known gaps, each one a choice or
 matching line by line:
 
 - Headers as name and value pairs (a HAR file's `{"name": "Authorization", "value": "…"}`) and
-  lists spread over several lines. Which HAR fields are kept is decided with the Report UI.
+  lists spread over several lines. A HAR goes through `trimHar` first, which keeps no header
+  but `Content-Type`.
 - Names it wasn't given: `X-Api-Key` and other custom headers, `password=` or `"password":`,
   and a `token=` that doesn't follow `?`, `&`, `#` or `;`. There's no generic `key=value` rule.
   Use `deny` for these.
@@ -49,7 +50,13 @@ matching line by line:
 - A secret touching a placeholder already in the text, with nothing between them.
 - An IP address right after a capitalised word and a slash (`Kafka/10.1.2.3`) is read as a
   product version, like `Chrome/120.0.0.0` in a user agent, and left.
-- An address written with `%40`, or with more than 64 characters before the `@`.
+- An address with more than 64 characters before the `@` (or its `%40`), and a phone number
+  whose `+` or separators are percent-encoded (`%2B1%20415…`), or an IPv6 address whose
+  colons are (`2001%3Adb8%3A%3A1`): a browser encodes both in a query string, so in a HAR's
+  URLs these two rules find only what a page left raw. A `%` inside an address's
+  local part (`user%name@example.test`) is read as an escape, so only `name@example.test`
+  goes: an address may start right after an escape, as one inside an encoded URL does. An
+  encoded `+` (`%2B`) is the exception, and is part of a plus address.
 - `allow` is checked against each match on its own: an allowed value inside a larger match (an
   allowed email inside a `Cookie` header) is still redacted with it.
 
@@ -58,7 +65,11 @@ matching line by line:
   expected, actual, notes, and each attachment's name, text and link) with one numbering, and
   adds the counts to its `redactions`. It returns `{ finding, matches }`: a `RedactedFinding`,
   frozen and holding only the model's fields, and every match with the `field` it was in
-  (`steps[1]`, `attachments[0].text`), for a preview. Timestamps, severity and image data are
+  (`steps[1]`, `attachments[0].text`), for a preview. A HAR that is JSON is still JSON
+  afterwards (`redaction/jsonShape.ts`): the rules read what its strings say, not how JSON
+  writes them, so they find what they would in plain text and a match's `value` is the same
+  one everywhere in the report; only the insides of strings are replaced, and a number a rule
+  finds becomes a string. Timestamps, severity and image data are
   left alone, except for the text before an image data URL's payload: its parameters are dropped
   (`;name=…`, not counted as matches), and its type is read by the rules and written as
   `x-redacted` when one matches (listed as a match in `attachments[0].dataUrl`), since
@@ -75,11 +86,21 @@ matching line by line:
   at most 100 characters and 200 bytes before it, in Unicode's composed form, unique ignoring case) and linked by that name, since Jira doesn't take
   embedded data URLs. The JSON is the whole finding, which `validateFinding` reads back.
 
+- **`trimHar(text)`**: a HAR file cut down to what a report keeps (owner's choice, suite
+  handoff section 4): each entry's method, URL, status, timings, and the content type and size
+  of the request and response. No header but `Content-Type`, no cookies, no bodies, no pages
+  or server address. The result is still a HAR 1.2 a viewer opens, one field to a line, and
+  stays one when `redactFinding` redacts it. It throws `Not a HAR file. <why>.` for anything else.
+- **`@qa-evidence-toolkit/core/samples`**: the known secrets and safe strings the redaction
+  tests are driven by, exported for other workspaces' tests (Report's end-to-end export
+  check). Test data only: the app never imports it.
+
 The AI provider interface will land here when the phase plan reaches it.
 
 ## Conventions
 
-- **Source-only package.** `exports` points at `src/index.ts`, and consumers (Vite, Vitest,
+- **Source-only package.** `exports` points at `src/index.ts` (and `./samples`, the
+  redaction test data, at `src/redaction/samples.ts`), and consumers (Vite, Vitest,
   `tsc` with bundler resolution) compile it themselves, so there's no build step. Import it by
   workspace name (`@qa-evidence-toolkit/core`), never by relative path.
 - **Environment-neutral.** No DOM or Node globals (`tsconfig` has `lib: ES2023` and

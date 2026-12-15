@@ -102,6 +102,26 @@ describe('reportPreview', () => {
     expect(preview.markdown).toMatch(/^# Untitled report\n/)
     expect(validateFinding(blankReport('report-1', now)).ok).toBe(false)
   })
+
+  it('keeps what the person chose to keep, and lists every value for the review', () => {
+    const draft = { ...stub(), title: 'Login fails for qa@example.com', actual: 'Server 10.0.0.12 answered' }
+    const preview = reportPreview(draft, { kept: ['qa@example.com'], list: { values: [], domains: [] } })
+
+    expect(preview.markdown).toMatch(/^# Login fails for qa@example\.com\n/)
+    expect(preview.markdown).toContain('Server [REDACTED:ipv4-1] answered')
+    expect(preview.matches).toBe(1)
+    expect(preview.items.map((item) => [item.value, item.state])).toEqual([
+      ['qa@example.com', 'kept'],
+      ['10.0.0.12', 'redacted'],
+    ])
+  })
+
+  it('gives the files to write beside the Markdown, redacted as it is', () => {
+    const draft = { ...stub(), attachments: [{ kind: 'log' as const, name: 'console.log', text: 'token for qa@example.com' }] }
+    expect(reportPreview(draft).files).toEqual([
+      { kind: 'text', name: 'console.log', mediaType: 'text/plain', text: 'token for [REDACTED:email-1]' },
+    ])
+  })
 })
 
 describe('previewSegments', () => {

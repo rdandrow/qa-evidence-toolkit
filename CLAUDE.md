@@ -21,7 +21,7 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 - `kit-ci:dependency-upgrades`: dependency PRs and audit fixes.
 - `kit-dev:wrap-up`: end of a session: clean up, record lessons, hand off.
 - `kit-agents:delegate`: when answering means reading across many files or docs (an audit, mapping tests to requirements, checking official docs). Load it first: it picks the read-only sub-agent and must be followed to verify every finding before acting. Always call those agents by their full `kit-agents:` names.
-- `audit-pr` (local, until the kit has it): when asked to audit a PR or branch another agent
+- `kit-dev:audit-pr`: when asked to audit a PR or branch another agent
   wrote. Load it first: the lenses to look through, reproduce before fixing, fixes on the
   audited branch, and the report's form. This repo's lenses and probes: the profile's **Audit**.
 - `canvas-check` (local): verify a canvas, annotation, or toolbar change in the browser by
@@ -31,6 +31,9 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
   Load `kit-testing:playwright-e2e` first. To review e2e changes, run `kit-testing:review-tests`
   (it reads its e2e checklist for Playwright specs) with `canvas-e2e`'s **Reviewing** checks.
 - `vite-conventions` (local): before touching `vite.config.ts`, env vars, assets, or plugins.
+- `desktop-bridge` (local): before adding or changing a call between the page and the Electron
+  shell (`window.desktopApp`): its shape, the main process's checks, the wiring, the test fake,
+  and the desktop e2e.
 - `canvas-conventions` (local): before changing the Compare canvas, annotations, tools, or
   their stores (coordinates and display scale, sizes, Preview-style selection, undo/redo,
   the shortcuts list, Transformer).
@@ -41,15 +44,16 @@ plan source, PR body, CI) live in `.claude/project-profile.md`.
 ## Stack
 
 Vite + React 19 + TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Konva/`react-konva` for
-the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for linting.
+the canvas, Zustand for state, `fflate` for the report's `.zip`, Vitest + Testing Library for tests,
+oxlint for linting.
 
 ## Repo layout
 
 - `apps/desktop/` — `@qa-evidence-toolkit/desktop`: the React UI (Compare and Report, as tabs);
   and the Electron shell that makes it a macOS app (see **Desktop shell**). Its `vite.config.ts` is also its Vitest project config.
 - `packages/core/` — `@qa-evidence-toolkit/core`: the shared evidence model (`Finding`,
-  `validateFinding`), the redaction engine (`redact`), and the exporters, which take only a
-  finding from `redactFinding`. Source-only (no build step) and environment-neutral (no DOM or Node
+  `validateFinding`), the redaction engine (`redact`), HAR trimming (`trimHar`), and the
+  exporters, which take only a finding from `redactFinding`. Source-only (no build step) and environment-neutral (no DOM or Node
   globals). See its README.
 - `packages/*` — more shared workspaces (`triage`) are added as the phase plan reaches them.
   Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative
@@ -60,7 +64,7 @@ the canvas, Zustand for state, Vitest + Testing Library for tests, oxlint for li
 - `apps/desktop/e2e/`: Playwright end-to-end tests (`playwright.config.ts` beside it). They run
   against a production build and read the app through `src/store/testState.ts`.
 - `apps/desktop/e2e-desktop/`: Playwright tests of the Electron app itself (`playwright.desktop.config.ts`),
-  sharing `e2e/`'s page object and samples.
+  sharing `e2e/`'s page objects and samples.
 - Root: `.mcp.json` (the project's Playwright MCP server, for browser checks), `vitest.config.ts` (lists every workspace as a Vitest project), `tsconfig.base.json`
   (shared compiler options), `tsconfig.json` (project references), `.oxlintrc.json` (one lint
   config for the whole repo).

@@ -199,10 +199,15 @@ export const BUILT_IN_RULES: readonly RedactionRule[] = [
     // Not after `//` or `scheme://user:`: in `https://user@host` or `https://user:password@host`
     // that's part of the URL (`url-password` takes the password), not an email address.
     // It ends where the top-level domain's letters do: `a@example.test-backup` and
-    // `a@example.test_old.csv` hold an address, `a@example.c0m` doesn't.
+    // `a@example.test_old.csv` hold an address, `a@example.c0m` doesn't. The `@` may be
+    // percent-encoded (`qa%40example.test`), as a URL's query string carries it, and an address
+    // may start right after an escape (`%3Dqa%40example.test`, in a URL encoded inside another):
+    // the escape is a delimiter, not part of the address, so `%` isn't taken in the local part.
+    // All but `%2B`, an encoded `+`, which is part of a plus address (`qa%2Bcheckout%40…`):
+    // without it the name before the plus was left in a HAR's URL (found by an audit of #40).
     id: 'email',
     pattern: new RegExp(
-      String.raw`(?<![\w.%+-]|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@"'<>]{0,256}:)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![A-Za-z0-9]|\.[A-Za-z0-9])`,
+      String.raw`(?<!(?<!%[0-9A-Fa-f])[\w.+-]|%[0-9A-Fa-f]?|//|[A-Za-z][A-Za-z0-9+.-]{0,30}://[^\s/:@"'<>]{0,256}:)(?:[A-Za-z0-9._+-]|%2[Bb]){1,64}(?:@|%40)(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}(?![A-Za-z0-9]|\.[A-Za-z0-9])`,
       'gd',
     ),
   },
