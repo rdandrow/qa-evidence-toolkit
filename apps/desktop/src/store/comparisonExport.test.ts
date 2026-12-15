@@ -31,15 +31,14 @@ vi.mock('../lib/canvasExport', async (original) => ({
 
 const expected = { name: 'expected.png', dataUrl: 'data:image/png;base64,aaa', width: 900, height: 560 }
 const actual = { name: 'actual.png', dataUrl: 'data:image/png;base64,bbb', width: 450, height: 560 }
+// The canvas's PNG, as a data URL: its bytes spell "png".
 const PNG_DATA_URL = 'data:image/png;base64,cG5n'
+/** What a PNG that went out holds, as text. */
+const textOf = async (blob: Blob) => new TextDecoder().decode(await blob.arrayBuffer())
 
 /** A stand-in Stage whose render records what the app looked like at that moment. */
 function fakeStage(drawn: { x: number; width: number }[] = []) {
-  const png = new Blob(['png'], { type: 'image/png' })
-  const canvas = {
-    toBlob: (done: BlobCallback) => done(png),
-    toDataURL: () => PNG_DATA_URL,
-  } as unknown as HTMLCanvasElement
+  const canvas = { toDataURL: () => PNG_DATA_URL } as unknown as HTMLCanvasElement
   const seen: { size: unknown; editorOpen: boolean; annotations: number }[] = []
   const stage = {
     find: (selector: string) =>
@@ -54,7 +53,7 @@ function fakeStage(drawn: { x: number; width: number }[] = []) {
       return canvas
     },
   } as unknown as ExportableStage
-  return { stage, seen, png }
+  return { stage, seen }
 }
 
 const layout = () =>
@@ -174,9 +173,9 @@ describe('comparison export', () => {
 
   describe('saveComparison', () => {
     it('downloads the PNG under a dated name, and returns the name', async () => {
-      const { stage, png } = fakeStage()
+      const { stage } = fakeStage()
       setExportStage(stage)
-      const createObjectURL = vi.fn(() => 'blob:export')
+      const createObjectURL = vi.fn((_blob: Blob) => 'blob:export')
       vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
       const downloads: string[] = []
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
@@ -187,7 +186,9 @@ describe('comparison export', () => {
 
       expect(name).toBe('comparison-2026-12-08-1430.png')
       expect(downloads).toEqual(['comparison-2026-12-08-1430.png'])
-      expect(createObjectURL).toHaveBeenCalledWith(png)
+      const [[png]] = createObjectURL.mock.calls
+      expect(png.type).toBe('image/png')
+      expect(await textOf(png)).toBe('png')
     })
 
     describe('in the desktop app', () => {
@@ -296,7 +297,7 @@ describe('comparison export', () => {
 
   describe('copyComparison', () => {
     it('puts the PNG on the clipboard', async () => {
-      const { stage, png } = fakeStage()
+      const { stage } = fakeStage()
       setExportStage(stage)
       class FakeClipboardItem {
         readonly data: Record<string, Promise<Blob>>
@@ -313,7 +314,9 @@ describe('comparison export', () => {
       await copyComparison({ write } as unknown as Clipboard)
 
       expect(written).toHaveLength(1)
-      await expect(written[0].data['image/png']).resolves.toBe(png)
+      const png = await written[0].data['image/png']
+      expect(png.type).toBe('image/png')
+      expect(await textOf(png)).toBe('png')
     })
 
     it('rejects when there is nothing to copy', async () => {

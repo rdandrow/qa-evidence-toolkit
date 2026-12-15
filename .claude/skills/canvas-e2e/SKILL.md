@@ -180,6 +180,7 @@ mutation takes a few seconds. Mutations that worked:
 | the desktop app writes the report's folder | `return { status: 'cancelled' }` for `files.saveReport(…)` in `main.ts` | exports a report to a folder where the Save dialog says (`e2e:desktop`) |
 | the page never scrolls, only its panels | drop `relative` from the form column in `ReportView` | scrolls the fields and the preview inside their panels, never the page |
 | the preview shows a log beside report.md | `[]` for the `file.kind === 'text'` entries in `ReportPreview`'s `files` | shows a pasted log in the preview as it will be exported |
+| a cancelled export says nothing | `(name ? … : 'Export cancelled')` for the `done` of `exportImage` in `ComparisonView` | says nothing when the Save dialog is cancelled (`e2e:desktop`) |
 | Report listens to the menu (its Undo reaches a field) | `void useMenuCommands.length; void ({` for `useMenuCommands({` in `ReportView` | the same desktop test |
 
 Add a row for each new mutation that worked. Then `npm run e2e -- --repeat-each 10`. In
@@ -248,6 +249,16 @@ grep -rnE "from '@playwright/test'" e2e/*.spec.ts  # specs import ./fixtures
 If a review turns up a rule that isn't here, add it in the same PR, with what happened.
 
 ## Traps met so far
+
+- **"Nothing is shown" must wait for the thing that would show it.** `toHaveText('')` passes
+  at once, so straight after a click it checks an export still on its way: with a message
+  shown on a cancelled export, the spec passed one run in ten. Wait for a sign the work is
+  over that isn't on the page (`shell.saveDialogsAnswered()`, counted in the main process),
+  then `compare.canvasPainted()`, then assert. Under the mutation it now fails every time.
+- **A test that's flaky in CI and passes locally may still be the app.** The same spec failed
+  twice in CI with an empty status; timing marks in the export path showed `canvas.toBlob`
+  taking 6.7 s (`canvas-conventions`, **Export**). `--repeat-each` only showed it once the
+  spec waited properly, at about one run in twenty.
 
 - `getByRole('button', { name: 'Choose file' })` matches the hidden file input too
   (`Choose file for Expected`): use `exact: true` or the label locator.

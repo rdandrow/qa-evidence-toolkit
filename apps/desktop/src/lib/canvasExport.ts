@@ -115,14 +115,22 @@ export function drawStrips(
   return canvas
 }
 
-/** The canvas as a PNG. */
-export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob)
-      else reject(new Error('The image could not be encoded'))
-    }, 'image/png')
-  })
+const PNG_DATA_URL = 'data:image/png;base64,'
+
+/**
+ * The canvas as a PNG, encoded at once with `toDataURL` and not with `toBlob`. Chromium's
+ * `toBlob` encodes a PNG in the page's idle time, and when it gets none it waits for its own
+ * time limit: in the desktop app, about one export in twenty made soon after another took
+ * 6.7 seconds to encode an image that takes 7 ms (measured 2026-12-15, Electron 45), and
+ * nothing showed meanwhile. A canvas too large to encode gives `data:,`.
+ */
+export async function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
+  const dataUrl = canvas.toDataURL('image/png')
+  if (!dataUrl.startsWith(PNG_DATA_URL)) throw new Error('The image could not be encoded')
+  const binary = atob(dataUrl.slice(PNG_DATA_URL.length))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return new Blob([bytes], { type: 'image/png' })
 }
 
 /** How long a download's object URL is kept: the browser may read it after the click returns. */

@@ -169,20 +169,40 @@ describe('drawStrips', () => {
 })
 
 describe('canvasToPng', () => {
-  it('encodes the canvas as a PNG', async () => {
-    const blob = new Blob(['png'], { type: 'image/png' })
-    const toBlob = vi.fn((done: BlobCallback) => done(blob))
+  // The first bytes of any PNG, and what a canvas gives as a data URL for them.
+  const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]
+  const dataUrl = `data:image/png;base64,${btoa(String.fromCharCode(...PNG_BYTES))}`
 
-    await expect(canvasToPng({ toBlob } as unknown as HTMLCanvasElement)).resolves.toBe(blob)
-    expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/png')
+  it('encodes the canvas as a PNG, byte for byte', async () => {
+    const toDataURL = vi.fn(() => dataUrl)
+
+    const png = await canvasToPng({ toDataURL } as unknown as HTMLCanvasElement)
+
+    expect(toDataURL).toHaveBeenCalledWith('image/png')
+    expect(png.type).toBe('image/png')
+    expect([...new Uint8Array(await png.arrayBuffer())]).toEqual(PNG_BYTES)
   })
 
-  it('rejects when the browser could not encode it', async () => {
-    const toBlob = (done: BlobCallback) => done(null)
+  it('never waits on toBlob, which can sit for seconds before it encodes', async () => {
+    const toBlob = vi.fn()
 
-    await expect(canvasToPng({ toBlob } as unknown as HTMLCanvasElement)).rejects.toThrow(
+    await canvasToPng({ toBlob, toDataURL: () => dataUrl } as unknown as HTMLCanvasElement)
+
+    expect(toBlob).not.toHaveBeenCalled()
+  })
+
+  it.each([['data:,'], ['data:image/jpeg;base64,AAAA']])('rejects when the browser could not encode it (%s)', async (given) => {
+    await expect(canvasToPng({ toDataURL: () => given } as unknown as HTMLCanvasElement)).rejects.toThrow(
       'The image could not be encoded',
     )
+  })
+
+  it('rejects, and does not throw, when encoding throws', async () => {
+    const toDataURL = () => {
+      throw new Error('out of memory')
+    }
+
+    await expect(canvasToPng({ toDataURL } as unknown as HTMLCanvasElement)).rejects.toThrow('out of memory')
   })
 })
 
