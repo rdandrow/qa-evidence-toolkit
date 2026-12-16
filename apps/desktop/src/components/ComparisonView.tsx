@@ -85,8 +85,9 @@ export function ComparisonView() {
     clearCopied()
     const copying = copyComparison()
     report(copying, () => 'Copied the image', "Couldn't copy the image")
-    // The button says so too, whichever of it, the key and the menu asked. A failure is `report`'s.
-    copying.then(markCopied, () => {})
+    // The button says so too, whichever of it, the key and the menu asked. A failure is `report`'s
+    // to say, and takes back a "Copied" an earlier copy, still at work when this one started, left.
+    copying.then(markCopied, clearCopied)
   }, [markCopied, clearCopied])
 
   useAnnotationKeyboard({

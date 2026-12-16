@@ -67,9 +67,11 @@ await. The saved safe list isn't report work: changing it asks nothing on close.
   share one grid cell). The header's notice still says it, for screen readers: alone, it was
   across the window from the button and missed. Compare's "Copy image" does the same, after the
   button, the key or the menu. Both are `CopyButton` with `useCopied` (`lib/useCopied.ts`): the
-  view calls `clearCopied` when a copy starts and `markCopied` once it succeeded, so a copy that
-  didn't start at the button still shows on it, and a second copy that fails doesn't leave the
-  first one's "Copied" beside the error (found by `/code-review`). A new copy button uses the pair.
+  view calls `clearCopied` when a copy starts and again when it fails, and `markCopied` once it
+  succeeded, so a copy that didn't start at the button still shows on it, and a second copy that
+  fails doesn't leave the first one's "Copied" beside the error (found by `/code-review`). Clearing
+  at the start alone isn't enough: a first copy still at work can succeed after the second started,
+  and then the second fails (found by the #41 audit). A new copy button uses the pair.
 - **Copy and Export build from the store's draft at the moment of the click**, not from the
   rendered preview: the preview is deferred (`useDeferredValue`) and can be a key press
   behind.

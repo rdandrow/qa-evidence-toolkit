@@ -95,7 +95,8 @@ export function ReportView() {
   const [copied, markCopied, clearCopied] = useCopied()
   function copyMarkdown() {
     clearCopied()
-    void copyReportMarkdown().then((done) => done && markCopied())
+    // A failure takes back a "Copied" an earlier copy, still at work when this one started, left.
+    void copyReportMarkdown().then((done) => (done ? markCopied() : clearCopied()))
   }
 
   if (!draft || !preview) return <ReportEmptyState />

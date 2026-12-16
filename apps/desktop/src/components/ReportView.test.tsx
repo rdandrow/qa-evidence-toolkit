@@ -219,6 +219,25 @@ describe('ReportView', () => {
       expect(await screen.findByRole('button', { name: 'Copy Markdown' })).toBeInTheDocument()
     })
 
+    it('stops saying Copied when a second copy fails after the first, still at work when it was pressed, succeeded', async () => {
+      let first = (_done: boolean) => {}
+      let second = (_done: boolean) => {}
+      actions.copyReportMarkdown
+        .mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
+        .mockReturnValueOnce(new Promise((resolve) => (second = resolve)))
+      startWith({ title: 'Save button moves' })
+      render(<ReportView />)
+      const button = screen.getByRole('button', { name: 'Copy Markdown' })
+      await user().click(button)
+      await user().click(button)
+      await act(async () => first(true))
+      expect(button).toHaveAccessibleName('Copied')
+
+      await act(async () => second(false))
+
+      expect(button).toHaveAccessibleName('Copy Markdown')
+    })
+
     it('starts its two seconds again when pressed again', async () => {
       startWith({ title: 'Save button moves' })
       render(<ReportView />)
