@@ -93,6 +93,15 @@ export class ReportPage {
     return this.foundRow(text).getByRole('button', { name, exact: true })
   }
 
+  /** The choice an email's "Add to safe list" opens in its row: this address, or everyone at its domain. */
+  safeListChoice(text: string): Locator {
+    return this.foundRow(text).getByRole('group', { name: 'Add to safe list' })
+  }
+
+  async cancelSafeListChoice(text: string) {
+    await this.safeListChoice(text).getByRole('button', { name: 'Cancel' }).click()
+  }
+
   /** The redaction review's height on screen, in CSS px. */
   async reviewHeight(): Promise<number> {
     return this.found.evaluate((list) => list.getBoundingClientRect().height)
@@ -115,7 +124,19 @@ export class ReportPage {
 
   /** Clicks Export in a browser and returns the downloaded zip's name and files, by their path in it. */
   async exportZip(): Promise<{ name: string; files: Record<string, Buffer> }> {
-    const [download] = await Promise.all([this.page.waitForEvent('download'), this.exportButton.click()])
+    return this.downloadedZip(() => this.exportButton.click())
+  }
+
+  /**
+   * Exports with ⌘S / Ctrl+S, pressed in a field of the form, as someone still typing would. The
+   * app hears the key on the window, wherever the focus is.
+   */
+  async exportWithShortcut(from: ReportField): Promise<{ name: string; files: Record<string, Buffer> }> {
+    return this.downloadedZip(() => this.field(from).press('ControlOrMeta+S'))
+  }
+
+  private async downloadedZip(act: () => Promise<void>): Promise<{ name: string; files: Record<string, Buffer> }> {
+    const [download] = await Promise.all([this.page.waitForEvent('download'), act()])
     const zip = unzipSync(readFileSync(await download.path()))
     return {
       name: download.suggestedFilename(),

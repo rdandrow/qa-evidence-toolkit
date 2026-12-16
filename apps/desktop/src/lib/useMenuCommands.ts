@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { desktopApp } from './desktopApp'
+import { desktopApp, type MenuView } from './desktopApp'
 import { isTyping } from './useAnnotationKeyboard'
 
 export interface MenuCommandHandlers {
@@ -9,8 +9,10 @@ export interface MenuCommandHandlers {
   onUndo: () => void
   onRedo: () => void
   onShortcuts: () => void
-  /** False while there's no canvas to act on. */
-  hasImage: boolean
+  /** The tab these are for: the menu names its Export for it. */
+  view: MenuView
+  /** False while the tab has nothing to act on: no canvas, or no report that can be exported. */
+  canExport: boolean
 }
 
 /**
@@ -18,19 +20,22 @@ export interface MenuCommandHandlers {
  * page leaves those keys alone, see `useAnnotationKeyboard`). Does nothing in a browser.
  */
 export function useMenuCommands(handlers: MenuCommandHandlers) {
-  const { hasImage } = handlers
+  const { view, canExport } = handlers
   // The listener is added once and calls the latest handlers.
   const latest = useRef(handlers)
   useEffect(() => {
     latest.current = handlers
   })
 
-  useEffect(() => desktopApp()?.setHasImage(hasImage), [hasImage])
+  // In braces: whatever the bridge's call returns must not be taken for the effect's cleanup.
+  useEffect(() => {
+    desktopApp()?.setMenuState({ view, canExport })
+  }, [view, canExport])
 
   useEffect(
     () =>
       desktopApp()?.onCommand((command) => {
-        const { onOpen, onExport, onCopy, onUndo, onRedo, onShortcuts, hasImage } = latest.current
+        const { onOpen, onExport, onCopy, onUndo, onRedo, onShortcuts, canExport } = latest.current
         if (command === 'open') return onOpen()
         if (command === 'shortcuts') return onShortcuts()
         // Undo is one menu item for two histories: a text field has its own. (execCommand is
@@ -39,7 +44,7 @@ export function useMenuCommands(handlers: MenuCommandHandlers) {
           document.execCommand(command)
           return
         }
-        if (!hasImage) return
+        if (!canExport) return
         ;({ export: onExport, copy: onCopy, undo: onUndo, redo: onRedo })[command]()
       }),
     [],

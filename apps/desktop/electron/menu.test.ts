@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { MenuItemConstructorOptions } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { menuTemplate, routeCommand, withoutRepeats } from './menu'
+import { EXPORT_LABELS, menuItemStates, menuTemplate, routeCommand, withoutRepeats } from './menu'
 import type { MenuCommand } from '../src/lib/desktopApp'
 
 const items = (template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
@@ -60,6 +60,51 @@ describe('menuTemplate', () => {
   it('starts with export and copy off: there is no image yet', () => {
     const off = setup().all.filter((item) => item.enabled === false).map((item) => item.id)
     expect(off).toEqual(['export', 'copy'])
+  })
+})
+
+describe('menuItemStates', () => {
+  it('names Export for the tab showing, and offers Copy in Compare only', () => {
+    expect(menuItemStates({ view: 'compare', canExport: true })).toEqual({
+      export: { label: 'Export PNG…', enabled: true },
+      copy: { enabled: true },
+    })
+    expect(menuItemStates({ view: 'report', canExport: true })).toEqual({
+      export: { label: 'Export Report…', enabled: true },
+      copy: { enabled: false },
+    })
+  })
+
+  it.each(['compare', 'report'] as const)('keeps the name and turns both off with nothing to export in %s', (view) => {
+    expect(menuItemStates({ view, canExport: false })).toEqual({
+      export: { label: EXPORT_LABELS[view], enabled: false },
+      copy: { enabled: false },
+    })
+  })
+
+  // The page is the only sender, but what it sends is still input.
+  it.each([
+    undefined,
+    null,
+    true,
+    'report',
+    {},
+    { view: 'report' },
+    { view: 'triage', canExport: true },
+    { view: 'toString', canExport: true },
+    { view: 'report', canExport: 'yes' },
+    { view: 'report', canExport: 1 },
+  ])('offers nothing for %j', (state) => {
+    const states = menuItemStates(state)
+    expect(states.export.enabled).toBe(false)
+    expect(states.copy.enabled).toBe(false)
+    expect(Object.values(EXPORT_LABELS)).toContain(states.export.label)
+  })
+
+  it('starts the menu as Compare with nothing to export', () => {
+    const { all } = setup()
+    expect(all.find((item) => item.id === 'export')?.label).toBe(menuItemStates(undefined).export.label)
+    expect(menuItemStates(undefined).export.label).toBe('Export PNG…')
   })
 })
 

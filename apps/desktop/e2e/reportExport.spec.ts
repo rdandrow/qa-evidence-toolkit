@@ -62,6 +62,11 @@ test.describe('Exporting a report', () => {
     await report.write('Actual', 'Server 10.0.0.12 refused it')
     await expect(report.redactionCount).toHaveText('2 redacted')
     const height = await report.reviewHeight()
+    // The email's choice opens in the row's own line: the review is as tall with it open.
+    await report.rowButton('qa@example.test', 'Add to safe list').click()
+    await expect(report.safeListChoice('qa@example.test')).toBeVisible()
+    expect(await report.reviewHeight()).toBe(height)
+    await report.cancelSafeListChoice('qa@example.test')
 
     await report.rowButton('qa@example.test', 'Keep').click()
     await report.rowButton('10.0.0.12', 'Add to safe list').click()
@@ -107,6 +112,21 @@ test.describe('Exporting a report', () => {
     expect(har).toContain('"status": 500')
     expect(har).not.toContain('Authorization')
     expect(har).not.toContain('session')
+  })
+
+  test('exports with the shortcut while typing in a field, redacted like the button’s export', async ({ report }) => {
+    await report.reportTab.click()
+    await report.startBlankButton.click()
+    await report.write('Title', 'Save fails for qa@example.test')
+
+    const { name, files } = await report.exportWithShortcut('Title')
+
+    const folder = name.replace(/\.zip$/, '')
+    expect(name).toMatch(/^report-\d{4}-\d{2}-\d{2}-\d{4}\.zip$/)
+    expect(files[`${folder}/report.md`].toString('utf8')).toMatch(/^# Save fails for \[REDACTED:email-1\]\n/)
+    await expect(report.notice).toHaveText(`Exported ${name}`)
+    // The key wasn't typed into the field.
+    await expect(report.field('Title')).toHaveValue('Save fails for qa@example.test')
   })
 
   test('shows a pasted log in the preview as it will be exported, redacted', async ({ report }) => {

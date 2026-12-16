@@ -214,8 +214,9 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   4. The redaction review above the preview lists each value: press Keep on the email (the
      preview shows it, the bottom bar says "1 kept"), and Add to safe list on an IP address (the
      row says "On your safe list", and the review keeps its height). A credential (`Bearer eyJ…`) shows shortened until its eye button.
-  5. Add a log (paste box) and a HAR; Export downloads `report-….zip` in a browser. Read
-     `report.md` in it: the kept values are there, nothing else found is.
+  5. Add a log (paste box) and a HAR; Export downloads `report-….zip` in a browser, and so does
+     ⌘S / Ctrl+S with the caret in a field. Read `report.md` in it: the kept values are there,
+     nothing else found is.
   6. Switch back to Compare: the canvas and the shape are there, and the button reads
      "Update report". The console has no errors.
 - **Owner confirmation:** the browser tools are an extra check, not a replacement. The

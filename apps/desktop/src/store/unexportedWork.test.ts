@@ -6,6 +6,7 @@ import { useImageSlotsStore } from './imageSlots'
 import { useLayoutModeStore } from './layoutMode'
 import { DEFAULT_LABELS, useSlotLabelsStore } from './slotLabels'
 import { useTextEditorStore } from './textEditor'
+import { useKeepListStore } from './keepList'
 import { useReportStore } from './report'
 import { currentWork, hasUnexportedWork, markExported, useExportedStore, watchUnexportedWork } from './unexportedWork'
 
@@ -22,6 +23,7 @@ describe('unexported work', () => {
     useTextEditorStore.setState({ editing: null, draft: '' })
     markExported(null)
     useReportStore.setState({ draft: null, sent: null, kept: [], sentKept: [] })
+    useKeepListStore.setState({ values: [], domains: [] })
   })
 
   it('is none without an image, whatever else was set', () => {
@@ -138,6 +140,21 @@ describe('unexported work', () => {
 
       useReportStore.getState().setKept('qa@example.test', false)
       expect(hasUnexportedWork()).toBe(true)
+    })
+
+    it('is not made by a change to the saved safe list, which is the app’s and not this report’s', () => {
+      useReportStore.getState().startBlank('report-1', new Date())
+      const told = vi.fn<(unexported: boolean) => void>()
+      const stop = watchUnexportedWork(told)
+
+      useKeepListStore.getState().keepValue('192.0.2.1', 'ipv4')
+      useKeepListStore.getState().keepDomain('example.test')
+      useKeepListStore.getState().removeValue('192.0.2.1')
+      stop()
+
+      expect(useKeepListStore.getState().domains).toEqual(['example.test'])
+      expect(hasUnexportedWork()).toBe(false)
+      expect(told.mock.calls).toEqual([[false]])
     })
 
     it('is there without an image in Compare', () => {

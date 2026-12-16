@@ -9,7 +9,7 @@ const desktopApp: DesktopApp = {
   saveImage: (name, png) => ipcRenderer.invoke(CHANNELS.saveImage, name, png),
   saveReport: (folder, files) => ipcRenderer.invoke(CHANNELS.saveReport, folder, files),
   openImages: (most) => ipcRenderer.invoke(CHANNELS.openImages, most),
-  setHasImage: (hasImage) => ipcRenderer.send(CHANNELS.hasImage, hasImage),
+  setMenuState: (state) => ipcRenderer.send(CHANNELS.menuState, state),
   setUnexportedWork: (unexported) => ipcRenderer.send(CHANNELS.unexportedWork, unexported),
   onCommand: (handler) => {
     const listener = (_event: unknown, command: MenuCommand) => handler(command)

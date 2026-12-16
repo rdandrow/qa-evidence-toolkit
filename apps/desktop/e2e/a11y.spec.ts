@@ -36,6 +36,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await scanA11y()).toEqual([])
     })
 
+    test('the Report tab with a log’s tab shown and an email’s safe-list choice open has no detectable problems', async ({ report, scanA11y }) => {
+      await report.reportTab.click()
+      await report.startBlankButton.click()
+      await report.addPastedLog('TypeError for qa@example.com')
+      await report.previewFile('pasted-log-1.txt').click()
+      await report.rowButton('qa@example.com', 'Add to safe list').click()
+      await expect(report.previewFile('pasted-log-1.txt')).toHaveAttribute('aria-selected', 'true')
+      await expect(report.safeListChoice('qa@example.com')).toBeVisible()
+      await expect(report.redactions).toHaveCount(1)
+
+      expect(await scanA11y()).toEqual([])
+    })
+
     test('the shortcuts panel and a problem in the header have no detectable problems', async ({ compare, scanA11y }) => {
       await compare.loadPair(pair)
       await compare.dropOnPage(pair.actual)

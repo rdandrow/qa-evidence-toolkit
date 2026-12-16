@@ -18,6 +18,12 @@ describe('withShortcut', () => {
     expect(withShortcut('Redo', false)).toBe('Redo (Ctrl+Shift+Z)')
     expect(withShortcut('Rectangle', true)).toBe('Rectangle')
   })
+
+  it('can say more than the action’s name before the key', () => {
+    expect(withShortcut('Export the report', true, 'Export report.md and its attachments')).toBe(
+      'Export report.md and its attachments (⌘S)',
+    )
+  })
 })
 
 describe('shortcutGroups', () => {
@@ -50,6 +56,11 @@ describe('shortcutGroups', () => {
     expect(keysFor(false, 'Copy the image')).toEqual(['Ctrl+Shift+C'])
   })
 
+  it('gives Report’s export the same key as Compare’s: it exports whichever tab shows', () => {
+    expect(keysFor(true, 'Export the report')).toEqual(keysFor(true, 'Export as PNG'))
+    expect(keysFor(false, 'Export the report')).toEqual(['Ctrl+S'])
+  })
+
   it('calls the text keys Return on Apple platforms and Enter elsewhere', () => {
     expect(keysFor(true, 'Finish text')).toEqual(['Return'])
     expect(keysFor(true, 'New line')).toEqual(['⇧Return'])
@@ -60,7 +71,7 @@ describe('shortcutGroups', () => {
   it('lists every shortcut the canvas handles, in groups', () => {
     const groups = shortcutGroups(false)
 
-    expect(groups.map((g) => g.title)).toEqual(['Images', 'Annotations', 'Text', 'Export', 'Help'])
+    expect(groups.map((g) => g.title)).toEqual(['Images', 'Annotations', 'Text', 'Export', 'Report', 'Help'])
     expect(groups.flatMap((g) => g.shortcuts.map((s) => s.action))).toEqual([
       'Replace a screenshot',
       'Undo',
@@ -73,6 +84,7 @@ describe('shortcutGroups', () => {
       'Edit existing text',
       'Export as PNG',
       'Copy the image',
+      'Export the report',
       'Show shortcuts',
     ])
   })

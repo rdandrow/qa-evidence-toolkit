@@ -3,7 +3,7 @@ export const CHANNELS = {
   saveImage: 'save-image',
   saveReport: 'save-report',
   openImages: 'open-images',
-  hasImage: 'has-image',
+  menuState: 'menu-state',
   unexportedWork: 'unexported-work',
   command: 'command',
 } as const

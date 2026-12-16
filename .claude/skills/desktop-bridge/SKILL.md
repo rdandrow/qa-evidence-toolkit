@@ -16,6 +16,11 @@ It was followed for `saveImage`, `openImages`, `systemVersion` and `saveReport`.
 - **Plain data across the bridge**: strings, numbers, `Uint8Array`, arrays and objects of
   them. Results are a small union the page can switch on (`SaveResult`: `saved`, `cancelled`,
   `failed` with a reason the header can show).
+- **State the menu shows is one call, sent whole** (`setMenuState({ view, canExport })`), and
+  the shell decides what it means (`menuItemStates` in `electron/menu.ts`: labels, what's on).
+  The page never sends a label or an item's id. A `send` has no one to throw to (an error in
+  `ipcMain.on` is an uncaught exception in the main process), so its handler reads a bad
+  argument as the harmless state, where an `invoke` handler throws.
 - **The browser has no bridge.** Decide now what the page does without it (Report's export
   downloads a `.zip`; Compare's downloads the PNG). Everything must still work in a browser.
 
@@ -64,6 +69,11 @@ The unit tests can't see the channel, the preload or the handler. Add a spec in
 act on the page, and read what landed on disk. Then mutate the handler in `main.ts` (return
 `cancelled` instead of calling the module) and watch the spec fail; rebuild the Electron side
 (`npm run build:electron`) after restoring it. Add the row to `canvas-e2e`'s mutation table.
+
+For menu state, read it back from the real menu (`shell.menuItemLabel(id)`,
+`menuItemEnabled(id)`), on each tab and after switching back: `MenuItem.label` and `enabled`
+can be set on a live menu (Electron 45's `electron.d.ts`: "This property can be dynamically
+changed"), so no rebuild of the menu is needed.
 
 ## 5. Check by hand
 

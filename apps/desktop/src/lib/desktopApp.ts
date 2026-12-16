@@ -8,6 +8,15 @@
 /** What a menu item asks the page to do. */
 export type MenuCommand = 'open' | 'export' | 'copy' | 'undo' | 'redo' | 'shortcuts'
 
+/** A tab of the app, as the menu knows it: the File menu's Export is named for it. */
+export type MenuView = 'compare' | 'report'
+
+/** What the menu needs to know of the page: which tab shows, and whether it has anything to export. */
+export interface MenuState {
+  view: MenuView
+  canExport: boolean
+}
+
 export type SaveResult =
   | { status: 'saved'; name: string }
   | { status: 'cancelled' }
@@ -50,8 +59,11 @@ export interface DesktopApp {
   saveReport: (folder: string, files: ReportFile[]) => Promise<SaveResult>
   /** Asks for image files and reads `most` of them at most. None when the dialog is cancelled. */
   openImages: (most: number) => Promise<OpenedFiles>
-  /** Tells the menu whether there's an image, so it can offer Export and Copy. */
-  setHasImage: (hasImage: boolean) => void
+  /**
+   * Tells the menu which tab shows and whether it has something to export, so File > Export is
+   * named for it ("Export PNG…", "Export Report…") and offered, and Copy is offered in Compare.
+   */
+  setMenuState: (state: MenuState) => void
   /** Tells the app whether closing would lose work, so it can ask first. */
   setUnexportedWork: (unexported: boolean) => void
   /** Calls `handler` for each menu item chosen. Returns a function that stops it. */

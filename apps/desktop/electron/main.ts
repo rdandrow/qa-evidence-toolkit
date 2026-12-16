@@ -16,7 +16,7 @@ import {
 import { APP_SCHEME, APP_URL, appFile } from './appFiles'
 import { CHANNELS } from './channels'
 import { createFiles, IMAGE_EXTENSIONS } from './files'
-import { menuTemplate, NEEDS_IMAGE, routeCommand } from './menu'
+import { menuItemStates, menuTemplate, routeCommand } from './menu'
 import { allowsPermission, CONTENT_SECURITY_POLICY, isAppPage } from './security'
 
 /**
@@ -188,11 +188,13 @@ function connectPage() {
     requireAppPage(event)
     unexportedWork = unexported === true
   })
-  ipcMain.on(CHANNELS.hasImage, (event, hasImage: unknown) => {
+  ipcMain.on(CHANNELS.menuState, (event, state: unknown) => {
     requireAppPage(event)
-    for (const id of NEEDS_IMAGE) {
+    for (const [id, { label, enabled }] of Object.entries<{ label?: string; enabled: boolean }>(menuItemStates(state))) {
       const item = Menu.getApplicationMenu()?.getMenuItemById(id)
-      if (item) item.enabled = hasImage === true
+      if (!item) continue
+      item.enabled = enabled
+      if (label !== undefined) item.label = label
     }
   })
 }
