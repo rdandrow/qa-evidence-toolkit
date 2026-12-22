@@ -14,6 +14,8 @@ plugins (enabled in `.claude/settings.json`). This repo's facts for them (comman
 plan source, PR body, CI) live in `.claude/project-profile.md`.
 
 - `kit-dev:work-step`: the next step of the suite handoff's section 10 build order, a fix, or a feature.
+  Every change to how the app behaves goes through it, however small (a one-line rule, a changed
+  default): load it before the first edit.
 - `kit-dev:run-locally`: start the desktop app's dev server, confirm it's serving, and stop it.
 - `kit-browser:browser-check`: drive the app in a browser to verify UI and canvas changes.
 - `kit-testing:review-tests`: after `/code-review`, on any branch that changes tests.
