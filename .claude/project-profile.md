@@ -20,6 +20,23 @@ from `.nvmrc` (26). There's no backend and no auth. The Vite dev
 server is the whole app in a browser; Electron 45 wraps the built page as a macOS app
 (`apps/desktop/electron`, see `CLAUDE.md` → Desktop shell).
 
+- **Published formats:** no schema files; the checks are in code.
+  - A finding (`Finding` in `packages/core/src/finding.ts`, documented in
+    `packages/core/README.md`; tests in `finding.test.ts` beside it). `validateFinding` reads
+    it and `exportJson` writes it, which no screen offers yet. When its shape changes, bump
+    `FINDING_SCHEMA_VERSION` and add a step to `MIGRATIONS`; never change what an existing
+    version means
+  - A report: `report.md` with its attachments beside it, as a folder from the desktop app or
+    one `.zip` from a browser. The Markdown is `exportMarkdown`'s
+    (`packages/core/src/export/markdown.ts`, tests in `markdown.test.ts`), the names are
+    `apps/desktop/src/lib/reportExport.ts`'s. No version number: people read it
+  - A HAR attachment: `trimHar` (`packages/core/src/har/trimHar.ts`, tests in
+    `trimHar.test.ts`) reads any HAR and writes a smaller HAR 1.2
+  - The safe list the app saves and reads back, in the browser's storage
+    (`apps/desktop/src/store/keepList.ts`, tests in `keepList.test.ts`): `version: 1`.
+    `readSavedList` leaves out what it doesn't know. Raise the version only together with a
+    `migrate` function: without one, Zustand drops what the user saved
+
 ## Run
 
 - **Start:** `npm run dev` from the repo root, with the Bash tool's `run_in_background`.
@@ -49,6 +66,7 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   `vite-conventions`), copy it from the main checkout first.
 - **Quirks:** the first boot after a `package.json` change re-optimizes dependencies and
   logs an extra line before `VITE vX ready`. That's not a failure.
+- **Images:** n/a (no container images)
 
 ## Test
 
@@ -256,7 +274,7 @@ This repo's facts for the kit's `kit-dev:audit-pr` skill.
 
 - **Gates:** the **Baseline** line in **Test**. An audit that skips `npm run e2e` or
   `npm run e2e:desktop` says so.
-- **Lenses this repo has added** (each from a finding):
+- **Lenses:** what this repo has added, each from a finding:
   - **Each tab, both ways.** Only the shown module is mounted. For anything in the header or
     a store (a notice, the active slot, a load on the way), switch tabs with it there and
     look again. Found: "Switch to the Compare tab" stayed in the header in Compare (#39).
