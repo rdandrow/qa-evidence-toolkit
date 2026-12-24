@@ -1,0 +1,1405 @@
+{
+  "config": {
+    "argv": [
+      "/opt/homebrew/Cellar/node/26.15.1_2/bin/node",
+      "/home/runner/work/shop/shop/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "/home/runner/work/shop/shop/playwright.config.ts",
+    "rootDir": "/home/runner/work/shop/shop/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 500
+      },
+      {
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "webkit",
+        "name": "webkit",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 500
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "snapshotDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 500,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/shop/shop/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "webkit",
+        "testDir": "/home/runner/work/shop/shop/tests",
+        "snapshotDir": "/home/runner/work/shop/shop/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 500,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "webkit"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json",
+        {
+          "outputFile": "playwright.json"
+        }
+      ],
+      [
+        "junit",
+        {
+          "outputFile": "playwright-junit.xml"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "cart.spec.ts",
+      "file": "cart.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "cart",
+          "file": "cart.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "adds an item",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:17.279Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "webkit",
+                  "projectName": "webkit",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:19.484Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "1981448f0b79506fb670-b9b4d8d9639265215a54",
+              "file": "cart.spec.ts",
+              "line": 6,
+              "column": 3
+            },
+            {
+              "title": "passes on retry",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:20:31",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                          "column": 31,
+                          "line": 20
+                        },
+                        "snippet": " \u001b[90m 18 |\u001b[39m     writeFileSync(path\u001b[33m,\u001b[39m \u001b[32m'not a real trace'\u001b[39m)\n \u001b[90m 19 |\u001b[39m     test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mattachments\u001b[33m.\u001b[39mpush({ name\u001b[33m:\u001b[39m \u001b[32m'trace'\u001b[39m\u001b[33m,\u001b[39m path\u001b[33m,\u001b[39m contentType\u001b[33m:\u001b[39m \u001b[32m'application/zip'\u001b[39m })\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 20 |\u001b[39m     expect(test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mretry)\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m)\n \u001b[90m    |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 21 |\u001b[39m   })\n \u001b[90m 22 |\u001b[39m\n \u001b[90m 23 |\u001b[39m   test\u001b[33m.\u001b[39mskip(\u001b[32m'is skipped'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {})"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "column": 31,
+                            "line": 20
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\n  18 |     writeFileSync(path, 'not a real trace')\n  19 |     test.info().attachments.push({ name: 'trace', path, contentType: 'application/zip' })\n> 20 |     expect(test.info().retry).toBe(1)\n     |                               ^\n  21 |   })\n  22 |\n  23 |   test.skip('is skipped', () => {})\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:20:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:17.299Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-passes-on-retry-chromium/trace.zip"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-passes-on-retry-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "column": 31,
+                        "line": 20
+                      }
+                    },
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-24T02:38:17.457Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-passes-on-retry-chromium-retry1/trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "flaky"
+                },
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "webkit",
+                  "projectName": "webkit",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 2,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:20:31",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                          "column": 31,
+                          "line": 20
+                        },
+                        "snippet": " \u001b[90m 18 |\u001b[39m     writeFileSync(path\u001b[33m,\u001b[39m \u001b[32m'not a real trace'\u001b[39m)\n \u001b[90m 19 |\u001b[39m     test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mattachments\u001b[33m.\u001b[39mpush({ name\u001b[33m:\u001b[39m \u001b[32m'trace'\u001b[39m\u001b[33m,\u001b[39m path\u001b[33m,\u001b[39m contentType\u001b[33m:\u001b[39m \u001b[32m'application/zip'\u001b[39m })\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 20 |\u001b[39m     expect(test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mretry)\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m)\n \u001b[90m    |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 21 |\u001b[39m   })\n \u001b[90m 22 |\u001b[39m\n \u001b[90m 23 |\u001b[39m   test\u001b[33m.\u001b[39mskip(\u001b[32m'is skipped'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {})"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "column": 31,
+                            "line": 20
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\n  18 |     writeFileSync(path, 'not a real trace')\n  19 |     test.info().attachments.push({ name: 'trace', path, contentType: 'application/zip' })\n> 20 |     expect(test.info().retry).toBe(1)\n     |                               ^\n  21 |   })\n  22 |\n  23 |   test.skip('is skipped', () => {})\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:20:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:19.811Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-passes-on-retry-webkit/trace.zip"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-passes-on-retry-webkit/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "column": 31,
+                        "line": 20
+                      }
+                    },
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-24T02:38:19.973Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-passes-on-retry-webkit-retry1/trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "flaky"
+                }
+              ],
+              "id": "1981448f0b79506fb670-ab038380b9149a8e877f",
+              "file": "cart.spec.ts",
+              "line": 16,
+              "column": 3
+            },
+            {
+              "title": "is skipped",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 500,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "line": 23,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:17.468Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 23,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                },
+                {
+                  "timeout": 500,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "line": 23,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "webkit",
+                  "projectName": "webkit",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:19.984Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 23,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "1981448f0b79506fb670-91226350fc2552b98027",
+              "file": "cart.spec.ts",
+              "line": 23,
+              "column": 8
+            },
+            {
+              "title": "fails as expected",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 500,
+                  "annotations": [
+                    {
+                      "type": "fail",
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "line": 26,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "failed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:27:15",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                          "column": 15,
+                          "line": 27
+                        },
+                        "snippet": " \u001b[90m 25 |\u001b[39m   test(\u001b[32m'fails as expected'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 26 |\u001b[39m     test\u001b[33m.\u001b[39mfail()\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 27 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 28 |\u001b[39m   })\n \u001b[90m 29 |\u001b[39m\n \u001b[90m 30 |\u001b[39m   test(\u001b[32m'passes unexpectedly'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "column": 15,
+                            "line": 27
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  25 |   test('fails as expected', () => {\n  26 |     test.fail()\n> 27 |     expect(1).toBe(2)\n     |               ^\n  28 |   })\n  29 |\n  30 |   test('passes unexpectedly', () => {\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:27:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:17.469Z",
+                      "annotations": [
+                        {
+                          "type": "fail",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 26,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-fails-as-expected-chromium/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "column": 15,
+                        "line": 27
+                      }
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 500,
+                  "annotations": [
+                    {
+                      "type": "fail",
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "line": 26,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "failed",
+                  "projectId": "webkit",
+                  "projectName": "webkit",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:27:15",
+                        "location": {
+                          "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                          "column": 15,
+                          "line": 27
+                        },
+                        "snippet": " \u001b[90m 25 |\u001b[39m   test(\u001b[32m'fails as expected'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 26 |\u001b[39m     test\u001b[33m.\u001b[39mfail()\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 27 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 28 |\u001b[39m   })\n \u001b[90m 29 |\u001b[39m\n \u001b[90m 30 |\u001b[39m   test(\u001b[32m'passes unexpectedly'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "column": 15,
+                            "line": 27
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  25 |   test('fails as expected', () => {\n  26 |     test.fail()\n> 27 |     expect(1).toBe(2)\n     |               ^\n  28 |   })\n  29 |\n  30 |   test('passes unexpectedly', () => {\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:27:15"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:19.984Z",
+                      "annotations": [
+                        {
+                          "type": "fail",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 26,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-fails-as-expected-webkit/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "column": 15,
+                        "line": 27
+                      }
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "1981448f0b79506fb670-74014096646f66cd3fe3",
+              "file": "cart.spec.ts",
+              "line": 25,
+              "column": 3
+            },
+            {
+              "title": "passes unexpectedly",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 500,
+                  "annotations": [
+                    {
+                      "type": "fail",
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "line": 31,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "failed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:17.473Z",
+                      "annotations": [
+                        {
+                          "type": "fail",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 31,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    },
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-24T02:38:17.623Z",
+                      "annotations": [
+                        {
+                          "type": "fail",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 31,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "unexpected"
+                },
+                {
+                  "timeout": 500,
+                  "annotations": [
+                    {
+                      "type": "fail",
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                        "line": 31,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "failed",
+                  "projectId": "webkit",
+                  "projectName": "webkit",
+                  "results": [
+                    {
+                      "workerIndex": 10,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:19.990Z",
+                      "annotations": [
+                        {
+                          "type": "fail",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 31,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    },
+                    {
+                      "workerIndex": 11,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-24T02:38:20.139Z",
+                      "annotations": [
+                        {
+                          "type": "fail",
+                          "location": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "line": 31,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "1981448f0b79506fb670-647319e75ee148e2fe92",
+              "file": "cart.spec.ts",
+              "line": 30,
+              "column": 3
+            },
+            {
+              "title": "times out",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 501,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:17.782Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-times-out-chromium/error-context.md"
+                        }
+                      ]
+                    },
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 503,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-24T02:38:18.466Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-times-out-chromium-retry1/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                },
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "webkit",
+                  "projectName": "webkit",
+                  "results": [
+                    {
+                      "workerIndex": 12,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 503,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:20.299Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-times-out-webkit/error-context.md"
+                        }
+                      ]
+                    },
+                    {
+                      "workerIndex": 13,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 503,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-24T02:38:20.993Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/runner/work/shop/shop/test-results/cart-cart-times-out-webkit-retry1/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "1981448f0b79506fb670-22936ea88b921f00d045",
+              "file": "cart.spec.ts",
+              "line": 35,
+              "column": 3
+            }
+          ],
+          "suites": [
+            {
+              "title": "totals",
+              "file": "cart.spec.ts",
+              "line": 10,
+              "column": 8,
+              "specs": [
+                {
+                  "title": "fails in webkit only",
+                  "ok": true,
+                  "tags": [],
+                  "tests": [
+                    {
+                      "timeout": 500,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "chromium",
+                      "projectName": "chromium",
+                      "results": [
+                        {
+                          "workerIndex": 0,
+                          "parallelIndex": 0,
+                          "status": "passed",
+                          "duration": 0,
+                          "errors": [],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 0,
+                          "startTime": "2026-12-24T02:38:17.296Z",
+                          "annotations": [],
+                          "attachments": []
+                        }
+                      ],
+                      "status": "expected"
+                    },
+                    {
+                      "timeout": 500,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "webkit",
+                      "projectName": "webkit",
+                      "results": [
+                        {
+                          "workerIndex": 7,
+                          "parallelIndex": 0,
+                          "status": "failed",
+                          "duration": 1,
+                          "error": {
+                            "message": "Error: total <&>\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"chromium\"\u001b[39m\nReceived: \u001b[31m\"webkit\"\u001b[39m",
+                            "stack": "Error: total <&>\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"chromium\"\u001b[39m\nReceived: \u001b[31m\"webkit\"\u001b[39m\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:12:53",
+                            "location": {
+                              "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                              "column": 53,
+                              "line": 12
+                            },
+                            "snippet": " \u001b[90m 10 |\u001b[39m   test\u001b[33m.\u001b[39mdescribe(\u001b[32m'totals'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 11 |\u001b[39m     test(\u001b[32m'fails in webkit only'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 12 |\u001b[39m       expect(test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname\u001b[33m,\u001b[39m \u001b[32m'total <&>'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[32m'chromium'\u001b[39m)\n \u001b[90m    |\u001b[39m                                                     \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 13 |\u001b[39m     })\n \u001b[90m 14 |\u001b[39m   })\n \u001b[90m 15 |\u001b[39m"
+                          },
+                          "errors": [
+                            {
+                              "location": {
+                                "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                                "column": 53,
+                                "line": 12
+                              },
+                              "message": "Error: total <&>\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"chromium\"\u001b[39m\nReceived: \u001b[31m\"webkit\"\u001b[39m\n\n  10 |   test.describe('totals', () => {\n  11 |     test('fails in webkit only', () => {\n> 12 |       expect(test.info().project.name, 'total <&>').toBe('chromium')\n     |                                                     ^\n  13 |     })\n  14 |   })\n  15 |\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:12:53"
+                            }
+                          ],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 0,
+                          "startTime": "2026-12-24T02:38:19.495Z",
+                          "annotations": [],
+                          "attachments": [
+                            {
+                              "name": "error-context",
+                              "contentType": "text/markdown",
+                              "path": "/home/runner/work/shop/shop/test-results/cart-cart-totals-fails-in-webkit-only-webkit/error-context.md"
+                            }
+                          ],
+                          "errorLocation": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "column": 53,
+                            "line": 12
+                          }
+                        },
+                        {
+                          "workerIndex": 8,
+                          "parallelIndex": 0,
+                          "status": "failed",
+                          "duration": 2,
+                          "error": {
+                            "message": "Error: total <&>\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"chromium\"\u001b[39m\nReceived: \u001b[31m\"webkit\"\u001b[39m",
+                            "stack": "Error: total <&>\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"chromium\"\u001b[39m\nReceived: \u001b[31m\"webkit\"\u001b[39m\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:12:53",
+                            "location": {
+                              "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                              "column": 53,
+                              "line": 12
+                            },
+                            "snippet": " \u001b[90m 10 |\u001b[39m   test\u001b[33m.\u001b[39mdescribe(\u001b[32m'totals'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 11 |\u001b[39m     test(\u001b[32m'fails in webkit only'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 12 |\u001b[39m       expect(test\u001b[33m.\u001b[39minfo()\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname\u001b[33m,\u001b[39m \u001b[32m'total <&>'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[32m'chromium'\u001b[39m)\n \u001b[90m    |\u001b[39m                                                     \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 13 |\u001b[39m     })\n \u001b[90m 14 |\u001b[39m   })\n \u001b[90m 15 |\u001b[39m"
+                          },
+                          "errors": [
+                            {
+                              "location": {
+                                "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                                "column": 53,
+                                "line": 12
+                              },
+                              "message": "Error: total <&>\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"chromium\"\u001b[39m\nReceived: \u001b[31m\"webkit\"\u001b[39m\n\n  10 |   test.describe('totals', () => {\n  11 |     test('fails in webkit only', () => {\n> 12 |       expect(test.info().project.name, 'total <&>').toBe('chromium')\n     |                                                     ^\n  13 |     })\n  14 |   })\n  15 |\n    at /home/runner/work/shop/shop/tests/cart.spec.ts:12:53"
+                            }
+                          ],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 1,
+                          "startTime": "2026-12-24T02:38:19.646Z",
+                          "annotations": [],
+                          "attachments": [
+                            {
+                              "name": "error-context",
+                              "contentType": "text/markdown",
+                              "path": "/home/runner/work/shop/shop/test-results/cart-cart-totals-fails-in-webkit-only-webkit-retry1/error-context.md"
+                            }
+                          ],
+                          "errorLocation": {
+                            "file": "/home/runner/work/shop/shop/tests/cart.spec.ts",
+                            "column": 53,
+                            "line": 12
+                          }
+                        }
+                      ],
+                      "status": "unexpected"
+                    }
+                  ],
+                  "id": "1981448f0b79506fb670-8daaa607df8c9dba1557",
+                  "file": "cart.spec.ts",
+                  "line": 11,
+                  "column": 5
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "checkout.spec.ts",
+      "file": "checkout.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "comes from a helper",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 500,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-24T02:38:19.157Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 500,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webkit",
+              "projectName": "webkit",
+              "results": [
+                {
+                  "workerIndex": 14,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-24T02:38:21.685Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "25ab1bfc84c57e3e3a45-9c0b98b733d7b18b62c4",
+          "file": "shared.ts",
+          "line": 5,
+          "column": 3
+        },
+        {
+          "title": "fails twice in one attempt",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 500,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1,
+                  "error": {
+                    "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27",
+                    "location": {
+                      "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                      "column": 27,
+                      "line": 13
+                    },
+                    "snippet": " \u001b[90m 11 |\u001b[39m\n \u001b[90m 12 |\u001b[39m test(\u001b[32m'fails twice in one attempt'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'first'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m                           \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m3\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'second'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m4\u001b[39m)\n \u001b[90m 15 |\u001b[39m })\n \u001b[90m 16 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 27,
+                        "line": 13
+                      },
+                      "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  11 |\n  12 | test('fails twice in one attempt', () => {\n> 13 |   expect.soft(1, 'first').toBe(2)\n     |                           ^\n  14 |   expect.soft(3, 'second').toBe(4)\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27"
+                    },
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 28,
+                        "line": 14
+                      },
+                      "message": "Error: second\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m4\u001b[39m\nReceived: \u001b[31m3\u001b[39m\n\n  12 | test('fails twice in one attempt', () => {\n  13 |   expect.soft(1, 'first').toBe(2)\n> 14 |   expect.soft(3, 'second').toBe(4)\n     |                            ^\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-24T02:38:19.172Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/runner/work/shop/shop/test-results/checkout-fails-twice-in-one-attempt-chromium/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                    "column": 27,
+                    "line": 13
+                  }
+                },
+                {
+                  "workerIndex": 6,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2,
+                  "error": {
+                    "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27",
+                    "location": {
+                      "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                      "column": 27,
+                      "line": 13
+                    },
+                    "snippet": " \u001b[90m 11 |\u001b[39m\n \u001b[90m 12 |\u001b[39m test(\u001b[32m'fails twice in one attempt'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'first'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m                           \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m3\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'second'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m4\u001b[39m)\n \u001b[90m 15 |\u001b[39m })\n \u001b[90m 16 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 27,
+                        "line": 13
+                      },
+                      "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  11 |\n  12 | test('fails twice in one attempt', () => {\n> 13 |   expect.soft(1, 'first').toBe(2)\n     |                           ^\n  14 |   expect.soft(3, 'second').toBe(4)\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27"
+                    },
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 28,
+                        "line": 14
+                      },
+                      "message": "Error: second\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m4\u001b[39m\nReceived: \u001b[31m3\u001b[39m\n\n  12 | test('fails twice in one attempt', () => {\n  13 |   expect.soft(1, 'first').toBe(2)\n> 14 |   expect.soft(3, 'second').toBe(4)\n     |                            ^\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-24T02:38:19.323Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/runner/work/shop/shop/test-results/checkout-fails-twice-in-one-attempt-chromium-retry1/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                    "column": 27,
+                    "line": 13
+                  }
+                }
+              ],
+              "status": "unexpected"
+            },
+            {
+              "timeout": 500,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "webkit",
+              "projectName": "webkit",
+              "results": [
+                {
+                  "workerIndex": 14,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 1,
+                  "error": {
+                    "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27",
+                    "location": {
+                      "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                      "column": 27,
+                      "line": 13
+                    },
+                    "snippet": " \u001b[90m 11 |\u001b[39m\n \u001b[90m 12 |\u001b[39m test(\u001b[32m'fails twice in one attempt'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'first'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m                           \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m3\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'second'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m4\u001b[39m)\n \u001b[90m 15 |\u001b[39m })\n \u001b[90m 16 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 27,
+                        "line": 13
+                      },
+                      "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  11 |\n  12 | test('fails twice in one attempt', () => {\n> 13 |   expect.soft(1, 'first').toBe(2)\n     |                           ^\n  14 |   expect.soft(3, 'second').toBe(4)\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27"
+                    },
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 28,
+                        "line": 14
+                      },
+                      "message": "Error: second\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m4\u001b[39m\nReceived: \u001b[31m3\u001b[39m\n\n  12 | test('fails twice in one attempt', () => {\n  13 |   expect.soft(1, 'first').toBe(2)\n> 14 |   expect.soft(3, 'second').toBe(4)\n     |                            ^\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-24T02:38:21.701Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/runner/work/shop/shop/test-results/checkout-fails-twice-in-one-attempt-webkit/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                    "column": 27,
+                    "line": 13
+                  }
+                },
+                {
+                  "workerIndex": 15,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2,
+                  "error": {
+                    "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+                    "stack": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27",
+                    "location": {
+                      "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                      "column": 27,
+                      "line": 13
+                    },
+                    "snippet": " \u001b[90m 11 |\u001b[39m\n \u001b[90m 12 |\u001b[39m test(\u001b[32m'fails twice in one attempt'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 13 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'first'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m                           \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 14 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m3\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'second'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m4\u001b[39m)\n \u001b[90m 15 |\u001b[39m })\n \u001b[90m 16 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 27,
+                        "line": 13
+                      },
+                      "message": "Error: first\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  11 |\n  12 | test('fails twice in one attempt', () => {\n> 13 |   expect.soft(1, 'first').toBe(2)\n     |                           ^\n  14 |   expect.soft(3, 'second').toBe(4)\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27"
+                    },
+                    {
+                      "location": {
+                        "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                        "column": 28,
+                        "line": 14
+                      },
+                      "message": "Error: second\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m4\u001b[39m\nReceived: \u001b[31m3\u001b[39m\n\n  12 | test('fails twice in one attempt', () => {\n  13 |   expect.soft(1, 'first').toBe(2)\n> 14 |   expect.soft(3, 'second').toBe(4)\n     |                            ^\n  15 | })\n  16 |\n    at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-24T02:38:21.850Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/home/runner/work/shop/shop/test-results/checkout-fails-twice-in-one-attempt-webkit-retry1/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/home/runner/work/shop/shop/tests/checkout.spec.ts",
+                    "column": 27,
+                    "line": 13
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "25ab1bfc84c57e3e3a45-4bf997a026ddda366a71",
+          "file": "checkout.spec.ts",
+          "line": 12,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "",
+          "file": "checkout.spec.ts",
+          "line": 6,
+          "column": 6,
+          "specs": [
+            {
+              "title": "is in an unnamed group",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:19.168Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 500,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "webkit",
+                  "projectName": "webkit",
+                  "results": [
+                    {
+                      "workerIndex": 14,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-24T02:38:21.696Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "25ab1bfc84c57e3e3a45-397f9e65a9d158e19506",
+              "file": "checkout.spec.ts",
+              "line": 7,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-24T02:38:17.116Z",
+    "duration": 4754.173,
+    "expected": 9,
+    "skipped": 2,
+    "unexpected": 7,
+    "flaky": 2
+  }
+}
