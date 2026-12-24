@@ -25,8 +25,10 @@ interface Found {
   tests: ParsedTest[]
   errors: Failure[]
   starts: string[]
-  /** Whether each suite's hostname is a Playwright project. */
-  projects: boolean
+  /** Whether Playwright wrote it, so each suite's hostname is a project. */
+  playwright: boolean
+  /** Whether Playwright put the project in every test's name as well (`includeProjectInTestName`). */
+  projectInNames: boolean
 }
 
 export function parseJUnitXml(text: string): ParseResult {
@@ -35,7 +37,8 @@ export function parseJUnitXml(text: string): ParseResult {
     if (root.name !== 'testsuites' && root.name !== 'testsuite') {
       throw new ParseError(`not a JUnit XML report: it starts with <${root.name}>`)
     }
-    const found: Found = { tests: [], errors: [], starts: [], projects: isPlaywrights(root) }
+    const playwright = isPlaywrights(root)
+    const found: Found = { tests: [], errors: [], starts: [], playwright, projectInNames: playwright && hasProjectInNames(root) }
     readSuite(root, 0, found)
     const report: ParsedReport = { format: 'junit-xml', tests: found.tests, errors: found.errors }
     // All in one form (`toISOString`), so they sort as text.
@@ -62,6 +65,18 @@ function isPlaywrights(root: XmlElement): boolean {
   )
 }
 
+/** Every name, or none: one test's own title can start like a project (`[chromium] opens`). */
+function hasProjectInNames(root: XmlElement): boolean {
+  return root.children.every(({ attributes, children }) => {
+    const prefix = projectPrefix(attributes.hostname)
+    return children.every((child) => child.attributes.name?.startsWith(prefix))
+  })
+}
+
+function projectPrefix(project: string): string {
+  return project ? `[${project}] ` : ''
+}
+
 function readSuite(suite: XmlElement, depth: number, found: Found): void {
   checkDepth(depth)
   const { name = '', hostname = '', timestamp = '' } = suite.attributes
@@ -72,18 +87,22 @@ function readSuite(suite: XmlElement, depth: number, found: Found): void {
     else if (FAILED.includes(child.name)) found.errors.push(readFailure(child))
     else if (child.name === 'testcase') {
       if (name === VITEST_UNHANDLED) found.errors.push(...failuresOf(child))
-      else found.tests.push(readTest(child, name, found.projects ? hostname : ''))
+      else found.tests.push(found.playwright ? asPlaywrights(readTest(child, name), hostname, found.projectInNames) : readTest(child, name))
     }
   }
 }
 
-function readTest(testcase: XmlElement, suiteName: string, project: string): ParsedTest {
+function readTest(testcase: XmlElement, suiteName: string): ParsedTest {
   const { name, classname, file } = testcase.attributes
   if (name === undefined) throw new ParseError(`a testcase in the suite "${suiteName}" has no name`)
-  // Playwright's `includeProjectInTestName` puts the project in the name as well.
-  const prefix = project ? `[${project}] ` : ''
   const { outcome, attempts } = readAttempts(testcase)
-  return { suite: classname || file || suiteName, name: name.startsWith(prefix) ? name.slice(prefix.length) : name, project, outcome, attempts }
+  return { suite: classname || file || suiteName, name, project: '', outcome, attempts }
+}
+
+/** Names a test as Playwright's JSON report does: slashes in the file (Windows writes `\\`), and the project apart. */
+function asPlaywrights(test: ParsedTest, project: string, projectInName: boolean): ParsedTest {
+  const name = projectInName ? test.name.slice(projectPrefix(project).length) : test.name
+  return { ...test, suite: test.suite.replaceAll('\\', '/'), name, project }
 }
 
 function failuresOf(testcase: XmlElement): Failure[] {

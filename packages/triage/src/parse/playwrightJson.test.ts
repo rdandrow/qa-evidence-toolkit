@@ -128,6 +128,36 @@ describe('parsePlaywrightJson, on other reports', () => {
     expect(tests[0].attempts[0].errors[1]).toEqual({ message })
   })
 
+  /** The second error's message and stack, from the one text Playwright writes. */
+  const second = (message: string) =>
+    parsed(reportWith([{ status: 'failed', error: { message: 'one' }, errors: [{ message: 'one' }, { message }] }], { status: 'unexpected' })).tests[0]
+      .attempts[0].errors[1]
+
+  it.each([
+    ['with bars', 'Error: rows differ:\n\n| id | name |\n| 1 | a |'],
+    ['with numbered rows', 'Error: rows differ:\n\n  1 | a\n  2 | b'],
+    ['with a marked row', 'Error: rows differ:\n> 1 | a\n  2 | b'],
+    ['right above a code frame', 'Error: rows differ:\n  1 | a', '\n\n  4 | x\n> 5 |   y\n    |   ^\n  6 |'],
+  ])('keeps a table %s at the end of a later message', (_, message, frame = '') => {
+    expect(second(`${message}${frame}\n    at a.ts:5:3`)).toEqual({ message, stack: `${message}\n    at a.ts:5:3` })
+  })
+
+  it('reads a later message with a very long run of spaces at once', () => {
+    const message = `Error: x\n${' '.repeat(200_000)}y`
+    const start = Date.now()
+    expect(second(`${message}\n    at a.ts:1:1`).message).toBe(message)
+    // Far above what it takes, and far below the many seconds a slow pattern would.
+    expect(Date.now() - start).toBeLessThan(1000)
+  })
+
+  it('names a file the same from Windows, where the suite title has backslashes', () => {
+    const text = JSON.stringify({
+      stats: {},
+      suites: [{ title: 'auth\\a.spec.ts', file: 'auth/a.spec.ts', specs: [{ title: 't', tests: [{ projectName: '', status: 'expected', results: [] }] }] }],
+    })
+    expect(parsed(text).tests[0].suite).toBe('auth/a.spec.ts')
+  })
+
   it("keeps the run's own errors, such as a failed global setup", () => {
     const text = JSON.stringify({ suites: [], stats: {}, errors: [{ message: 'setup failed', stack: 'setup failed\n    at s.ts:1:1' }] })
     expect(parsed(text)).toEqual({
@@ -149,7 +179,7 @@ describe('parsePlaywrightJson, on other reports', () => {
     ['a suite that is not an object', '{"suites":[1],"stats":{}}', /suites\[0\] must be an object/],
     ['a test with an unknown status', reportWith([], { status: 'odd' }), /suites\[0\]\.specs\[0\]\.tests\[0\]\.status/],
     ['a result with an unknown status', reportWith([{ status: 'odd' }]), /tests\[0\]\.results\[0\]\.status/],
-    ['suites nested past any real report', `{"stats":{},"suites":[${'{"title":"","suites":['.repeat(20_000)}${']}'.repeat(20_000)}]}`, /nested too deeply/],
+    ['suites nested past any real report', `{"stats":{},"suites":[${'{"title":"","file":"a","suites":['.repeat(20_000)}${']}'.repeat(20_000)}]}`, /nested too deeply/],
     ['results that are not a list', reportWith([], { results: {} }), /tests\[0\]\.results must be an array/],
   ])('refuses %s, saying why', (_, text, message) => {
     const result = parsePlaywrightJson(text)

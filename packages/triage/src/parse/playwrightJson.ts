@@ -45,9 +45,9 @@ export function parsePlaywrightJson(text: string): ParseResult {
 function readSuite(value: unknown, path: string, file: string | undefined, titles: string[], tests: ParsedTest[]): void {
   checkDepth(titles.length)
   const suite = object(value, path)
-  const title = string(suite, 'title', path)
-  const inside = file === undefined ? titles : [...titles, title]
-  const ranIn = file ?? title
+  // The file's title is its path too, but with backslashes on Windows, where `file` has slashes.
+  const ranIn = file ?? string(suite, 'file', path)
+  const inside = file === undefined ? titles : [...titles, string(suite, 'title', path)]
 
   list(suite, 'specs', path).forEach((item, i) => {
     const specPath = `${path}.specs[${i}]`
@@ -101,6 +101,9 @@ function readErrors(result: Json, path: string): Failure[] {
   return isObject(result.error) ? [readError(result.error), ...rest.slice(1).map(readFormatted)] : rest.map(readFormatted)
 }
 
+/** A line of a code frame: `> 12 | code`, or the marker under it, `     |   ^`. One way to match each, so a long line stays fast. */
+const FRAME_LINE = /^[> ] +\d+ \||^ +\| *\^/
+
 /**
  * An entry of `errors`: Playwright writes its message, a code frame and its stack as one text.
  * Taken apart to match `error`, so one failure reads the same whether it came first or second.
@@ -112,7 +115,10 @@ function readFormatted(value: unknown): Failure {
   while (end > 0 && /^\s+at /.test(lines[end - 1])) end -= 1
   const stack = lines.slice(end)
   if (stack.length === 0) return failure
-  while (end > 0 && /^>?\s*\d*\s*\|/.test(lines[end - 1])) end -= 1
+  let frame = end
+  while (frame > 0 && FRAME_LINE.test(lines[frame - 1])) frame -= 1
+  // A frame has a blank line above it and marks a line with `>`; a table in the message doesn't.
+  if (lines[frame - 1] === '' && lines.slice(frame, end).some((line) => line.startsWith('>'))) end = frame
   const message = lines.slice(0, end).join('\n').trimEnd()
   return message === '' ? failure : { message, stack: [message, ...stack].join('\n') }
 }

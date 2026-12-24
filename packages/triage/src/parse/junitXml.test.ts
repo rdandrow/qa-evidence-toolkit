@@ -61,6 +61,17 @@ describe('parseJUnitXml, on real reports', () => {
     expect(new Set(parsed(one).tests.map((t) => t.project))).toEqual(new Set(['chromium']))
   })
 
+  it("keeps a title of the test's own that starts like a project", () => {
+    const own = playwrightRetries.replace('name="comes from a helper"', 'name="[chromium] comes from a helper"')
+    expect(find(parsed(own), '[chromium] comes from a helper').outcome).toBe('passed')
+  })
+
+  it("names Playwright's files the same from Windows, and leaves another runner's names alone", () => {
+    const windows = playwrightRetries.replaceAll('"cart.spec.ts"', '"auth\\cart.spec.ts"')
+    expect(new Set(parsed(windows).tests.map((t) => t.suite))).toEqual(new Set(['auth/cart.spec.ts', 'checkout.spec.ts']))
+    expect(onlyTest('', 'name="t" classname="App\\CartTest"').suite).toBe('App\\CartTest')
+  })
+
   it('takes the project out of the name, where Playwright was told to put it there too', () => {
     const named = playwrightRetries.replaceAll(/(<testsuite [^>]*hostname="(\w+)".*?<\/testsuite>)/gs, (block, _, project) =>
       block.replaceAll('<testcase name="', `<testcase name="[${project}] `),
