@@ -1,10 +1,10 @@
-<testsuites id="" name="" tests="14" failures="3" skipped="2" errors="2" time="4.273818">
-<testsuite name="cart.spec.ts" timestamp="2026-12-24T02:30:16.333Z" hostname="chromium" tests="7" failures="1" skipped="1" time="1.014" errors="1">
+<testsuites id="" name="" tests="20" failures="5" skipped="2" errors="2" time="4.788098999999999">
+<testsuite name="cart.spec.ts" timestamp="2026-12-24T02:38:22.197Z" hostname="chromium" tests="7" failures="1" skipped="1" time="1.01" errors="1">
 <testcase name="cart › adds an item" classname="cart.spec.ts" time="0.001">
 </testcase>
 <testcase name="cart › totals › fails in webkit only" classname="cart.spec.ts" time="0">
 </testcase>
-<testcase name="cart › passes on retry" classname="cart.spec.ts" time="0.002">
+<testcase name="cart › passes on retry" classname="cart.spec.ts" time="0.001">
 <system-out>
 <![CDATA[
 [[ATTACHMENT|test-results/cart-cart-passes-on-retry-chromium-retry1/trace.zip]]
@@ -94,7 +94,108 @@ Received: 0
 </error>
 </testcase>
 </testsuite>
-<testsuite name="cart.spec.ts" timestamp="2026-12-24T02:30:16.333Z" hostname="webkit" tests="7" failures="2" skipped="1" time="1.015" errors="1">
+<testsuite name="checkout.spec.ts" timestamp="2026-12-24T02:38:22.197Z" hostname="chromium" tests="3" failures="1" skipped="0" time="0.004" errors="0">
+<testcase name="comes from a helper" classname="checkout.spec.ts" time="0.001">
+</testcase>
+<testcase name="is in an unnamed group" classname="checkout.spec.ts" time="0">
+</testcase>
+<testcase name="fails twice in one attempt" classname="checkout.spec.ts" time="0.001">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/checkout-fails-twice-in-one-attempt-chromium/error-context.md]]
+]]>
+</system-out>
+<rerunFailure message="first" type="expect.toBe" time="0.002">
+<stackTrace>
+<![CDATA[Error: first
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 2
+Received: 1
+    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/checkout-fails-twice-in-one-attempt-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunFailure>
+<failure message="first" type="expect.toBe">
+<![CDATA[  [chromium] › checkout.spec.ts:12:1 › fails twice in one attempt ──────────────────────────────────
+
+    Error: first
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      11 |
+      12 | test('fails twice in one attempt', () => {
+    > 13 |   expect.soft(1, 'first').toBe(2)
+         |                           ^
+      14 |   expect.soft(3, 'second').toBe(4)
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27
+
+    Error: second
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 4
+    Received: 3
+
+      12 | test('fails twice in one attempt', () => {
+      13 |   expect.soft(1, 'first').toBe(2)
+    > 14 |   expect.soft(3, 'second').toBe(4)
+         |                            ^
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28
+
+    Error Context: ../test-results/checkout-fails-twice-in-one-attempt-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: first
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      11 |
+      12 | test('fails twice in one attempt', () => {
+    > 13 |   expect.soft(1, 'first').toBe(2)
+         |                           ^
+      14 |   expect.soft(3, 'second').toBe(4)
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27
+
+    Error: second
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 4
+    Received: 3
+
+      12 | test('fails twice in one attempt', () => {
+      13 |   expect.soft(1, 'first').toBe(2)
+    > 14 |   expect.soft(3, 'second').toBe(4)
+         |                            ^
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28
+
+    Error Context: ../test-results/checkout-fails-twice-in-one-attempt-chromium-retry1/error-context.md
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="cart.spec.ts" timestamp="2026-12-24T02:38:22.197Z" hostname="webkit" tests="7" failures="2" skipped="1" time="1.014" errors="1">
 <testcase name="cart › adds an item" classname="cart.spec.ts" time="0.001">
 </testcase>
 <testcase name="cart › totals › fails in webkit only" classname="cart.spec.ts" time="0.001">
@@ -103,7 +204,7 @@ Received: 0
 [[ATTACHMENT|test-results/cart-cart-totals-fails-in-webkit-only-webkit/error-context.md]]
 ]]>
 </system-out>
-<rerunFailure message="total &lt;&amp;&gt;" type="expect.toBe" time="0.003">
+<rerunFailure message="total &lt;&amp;&gt;" type="expect.toBe" time="0.002">
 <stackTrace>
 <![CDATA[Error: total <&>
 
@@ -250,6 +351,107 @@ Received: 0
     Error Context: ../test-results/cart-cart-times-out-webkit-retry1/error-context.md
 ]]>
 </error>
+</testcase>
+</testsuite>
+<testsuite name="checkout.spec.ts" timestamp="2026-12-24T02:38:22.197Z" hostname="webkit" tests="3" failures="1" skipped="0" time="0.004" errors="0">
+<testcase name="comes from a helper" classname="checkout.spec.ts" time="0.001">
+</testcase>
+<testcase name="is in an unnamed group" classname="checkout.spec.ts" time="0">
+</testcase>
+<testcase name="fails twice in one attempt" classname="checkout.spec.ts" time="0.001">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/checkout-fails-twice-in-one-attempt-webkit/error-context.md]]
+]]>
+</system-out>
+<rerunFailure message="first" type="expect.toBe" time="0.002">
+<stackTrace>
+<![CDATA[Error: first
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: 2
+Received: 1
+    at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/checkout-fails-twice-in-one-attempt-webkit-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunFailure>
+<failure message="first" type="expect.toBe">
+<![CDATA[  [webkit] › checkout.spec.ts:12:1 › fails twice in one attempt ────────────────────────────────────
+
+    Error: first
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      11 |
+      12 | test('fails twice in one attempt', () => {
+    > 13 |   expect.soft(1, 'first').toBe(2)
+         |                           ^
+      14 |   expect.soft(3, 'second').toBe(4)
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27
+
+    Error: second
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 4
+    Received: 3
+
+      12 | test('fails twice in one attempt', () => {
+      13 |   expect.soft(1, 'first').toBe(2)
+    > 14 |   expect.soft(3, 'second').toBe(4)
+         |                            ^
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28
+
+    Error Context: ../test-results/checkout-fails-twice-in-one-attempt-webkit/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: first
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 1
+
+      11 |
+      12 | test('fails twice in one attempt', () => {
+    > 13 |   expect.soft(1, 'first').toBe(2)
+         |                           ^
+      14 |   expect.soft(3, 'second').toBe(4)
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:13:27
+
+    Error: second
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 4
+    Received: 3
+
+      12 | test('fails twice in one attempt', () => {
+      13 |   expect.soft(1, 'first').toBe(2)
+    > 14 |   expect.soft(3, 'second').toBe(4)
+         |                            ^
+      15 | })
+      16 |
+        at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28
+
+    Error Context: ../test-results/checkout-fails-twice-in-one-attempt-webkit-retry1/error-context.md
+]]>
+</failure>
 </testcase>
 </testsuite>
 </testsuites>

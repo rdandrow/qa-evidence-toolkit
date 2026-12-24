@@ -26,6 +26,8 @@ else result.error // why the file was refused
 - **Without `includeRetries`, Playwright's JUnit failure text holds every attempt's output**, so
   the same failure reads differently depending on how often it was retried.
 - **Neither parser reports a commit or run id.** Whoever stores the results supplies them.
+- **A JUnit hostname is a project only in Playwright's reports.** Elsewhere it's a machine, and is
+  left out: a report merged from several machines can hold the same test more than once.
 - **A test can appear twice** with the same suite, name and project (generated or repeated tests).
   The parsers keep both.
 
@@ -44,6 +46,6 @@ else result.error // why the file was refused
 
 - `npx playwright test` writes `playwright.json` and `playwright-junit.xml`; with `WITH_RETRIES=1`
   it writes `playwright-junit-retries.xml` in place of the second
-- `npx vitest run --root . totals.test.ts --reporter=junit --outputFile=vitest-junit.xml`
+- `npx vitest run --root . totals.test.ts unhandled.test.ts --reporter=junit --outputFile=vitest-junit.xml`
 
 Replace every absolute path and hostname before committing: this repo is public.

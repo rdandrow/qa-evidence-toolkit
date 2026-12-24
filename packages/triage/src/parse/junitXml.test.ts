@@ -26,7 +26,7 @@ describe('parseJUnitXml, on real reports', () => {
       report.tests.map((t) => [t.suite, t.project, t.name, t.outcome].join(' | ')).sort()
     const json = parsePlaywrightJson(playwrightJson)
     if (!json.ok) throw new Error(json.error)
-    expect(json.report.tests).toHaveLength(14)
+    expect(json.report.tests).toHaveLength(20)
     expect(summary(parsed(playwrightRetries))).toEqual(summary(json.report))
   })
 
@@ -47,10 +47,26 @@ describe('parseJUnitXml, on real reports', () => {
     expect(attempts.map((a) => a.errors[0].message)).toEqual(['total <&>', 'total <&>'])
   })
 
-  it("can't see a retry the report doesn't include: the test reads as passed", () => {
+  it("can't see a retry the report doesn't include: the test reads as passed, with the passing try's trace", () => {
     const test = find(parsed(playwrightPlain), 'cart › passes on retry')
     expect(test.outcome).toBe('passed')
     expect(test.attempts).toHaveLength(1)
+    expect(test.attempts[0].tracePath).toMatch(/-retry1\/trace\.zip$/)
+  })
+
+  it("names Playwright's project the same when the report has only one", () => {
+    const start = playwrightRetries.indexOf('<testsuite name=')
+    const next = playwrightRetries.indexOf('<testsuite name=', start + 1)
+    const one = `${playwrightRetries.slice(0, next)}</testsuites>`
+    expect(new Set(parsed(one).tests.map((t) => t.project))).toEqual(new Set(['chromium']))
+  })
+
+  it('takes the project out of the name, where Playwright was told to put it there too', () => {
+    const named = playwrightRetries.replaceAll(/(<testsuite [^>]*hostname="(\w+)".*?<\/testsuite>)/gs, (block, _, project) =>
+      block.replaceAll('<testcase name="', `<testcase name="[${project}] `),
+    )
+    expect(named).toContain('name="[webkit] cart')
+    expect(parsed(named).tests).toEqual(parsed(playwrightRetries).tests)
   })
 
   it("reads Vitest's report, whose one hostname is a machine and not a project", () => {
@@ -60,6 +76,7 @@ describe('parseJUnitXml, on real reports', () => {
       ['totals.test.ts', '', 'totals > rounds <half> up', 'failed'],
       ['totals.test.ts', '', 'totals > passes on retry', 'passed'],
       ['totals.test.ts', '', 'totals > is skipped', 'skipped'],
+      ['unhandled.test.ts', '', 'passes, and leaves an error behind', 'passed'],
     ])
     expect(report.tests[1].attempts[0].errors).toEqual([
       {
@@ -72,6 +89,12 @@ describe('parseJUnitXml, on real reports', () => {
 })
 
 describe('parseJUnitXml, on other reports', () => {
+  it("keeps Vitest's unhandled errors as the run's, not as tests named after them", () => {
+    expect(parsed(vitestXml).errors).toEqual([
+      { type: 'Error', message: 'connect ECONNREFUSED 127.0.0.1:53211', stack: expect.stringContaining('unhandled.test.ts:') },
+    ])
+  })
+
   it('reads a lone testsuite, nested suites, and a test with no class', () => {
     const report = parsed('<testsuite name="outer"><testsuite name="inner"><testcase name="a"/></testsuite><testcase name="b"/></testsuite>')
     expect(report.tests.map((t) => [t.suite, t.name])).toEqual([
@@ -111,6 +134,11 @@ describe('parseJUnitXml, on other reports', () => {
     expect(test.attempts.map((a) => a.tracePath)).toEqual(['a/trace.zip', undefined])
   })
 
+  it('gives a failed test the trace of its first try, whose error it reports', () => {
+    const test = onlyTest('<failure message="x"/><system-out>[[ATTACHMENT|a/trace.zip]]\n[[ATTACHMENT|a-retry1/trace.zip]]</system-out>')
+    expect(test.attempts[0].tracePath).toBe('a/trace.zip')
+  })
+
   it.each([
     ['0.25', 250],
     ['1,234.5', 1234500],
@@ -121,6 +149,21 @@ describe('parseJUnitXml, on other reports', () => {
     expect(onlyTest('', `name="t" time="${time}"`).attempts[0].durationMs).toBe(durationMs)
   })
 
+  it.each([
+    ['2026-12-01 10:00:00', '2026-12-01T10:00:00.000Z'],
+    ['2026-12-01T10:00:00.123456', '2026-12-01T10:00:00.123Z'],
+    ['2026-12-01T10:00:00+02:00', '2026-12-01T08:00:00.000Z'],
+    ['2026-13-01T10:00:00', undefined],
+    ['run 1', undefined],
+    ['', undefined],
+  ])('reads the timestamp %j as %s', (timestamp, startedAt) => {
+    expect(parsed(suite('', `timestamp="${timestamp}"`)).startedAt).toBe(startedAt)
+  })
+
+  it('keeps a test whose name is empty', () => {
+    expect(onlyTest('', 'name="" classname="c"').name).toBe('')
+  })
+
   it('takes the earliest suite as the start, and a time with no zone as UTC', () => {
     const report = parsed(
       '<testsuites><testsuite name="a" timestamp="2026-12-01T10:00:05Z"/><testsuite name="b" timestamp="2026-12-01T10:00:00"/><testsuite name="c" timestamp="lately"/></testsuites>',
@@ -128,13 +171,13 @@ describe('parseJUnitXml, on other reports', () => {
     expect(report.startedAt).toBe('2026-12-01T10:00:00.000Z')
   })
 
-  it('uses the hostname as the project only when it tells copies of a test apart', () => {
-    const copies = (a: string, b: string) =>
-      parsed(
-        `<testsuites><testsuite name="s" hostname="${a}"><testcase name="t"/><testcase name="u"/></testsuite><testsuite name="s" hostname="${b}"><testcase name="t"/></testsuite></testsuites>`,
-      ).tests.map((t) => t.project)
-    expect(copies('chromium', 'webkit')).toEqual(['chromium', 'chromium', 'webkit'])
-    expect(copies('runner-1', 'runner-1')).toEqual(['', '', ''])
+  it("never takes another runner's hostname, a machine, for a project", () => {
+    const report = parsed(
+      '<testsuites><testsuite name="s" hostname="runner-a"><testcase name="t" classname="C"/></testsuite><testsuite name="s" hostname="runner-b"><testcase name="t" classname="C"/></testsuite></testsuites>',
+    )
+    expect(report.tests.map((t) => t.project)).toEqual(['', ''])
+    const withId = '<testsuites id="7"><testsuite name="s" hostname="runner-a"><testcase name="t" classname="C"/></testsuite></testsuites>'
+    expect(parsed(withId).tests[0].project).toBe('')
   })
 
   it("keeps a suite's own error", () => {
@@ -146,7 +189,16 @@ describe('parseJUnitXml, on other reports', () => {
     expect(test.attempts[0].errors[0]).toEqual({ message: '[31mred[39m', stack: '[2mdim' })
   })
 
+  it.each(['\uFFFF', '\uFFFE', '\uD800', '&#xFFFF;', '&#65534;', '&#xD800;', '&#0;', '&#x110000;'])('reads a report holding %j, leaving it out', (bad) => {
+    expect(onlyTest(`<failure message="a${bad}b"/>`).attempts[0].errors[0].message).toBe('ab')
+  })
+
+  it('keeps characters XML allows, written as they are or as references', () => {
+    expect(onlyTest('<failure message="😀&#x1F600;&#9;&#65;"/>').attempts[0].errors[0].message).toBe('😀😀\tA')
+  })
+
   it.each([
+    ['suites nested past any real report', '<testsuite>'.repeat(20_000) + '</testsuite>'.repeat(20_000), /nested too deeply/],
     ['a cut-off file', '<testsuites><testsuite name="s">', /not valid XML/],
     ['mismatched tags', '<testsuites></testsuite>', /not valid XML/],
     ['another kind of XML', '<html></html>', /not a JUnit XML report.*<html>/],

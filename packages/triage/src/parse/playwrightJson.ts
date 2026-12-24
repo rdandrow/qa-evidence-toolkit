@@ -4,7 +4,7 @@
  */
 
 import type { Attempt, AttemptStatus, Failure, Outcome, ParsedReport, ParsedTest, ParseResult } from '../report.ts'
-import { isoTime, ParseError, parseResult } from './parseError.ts'
+import { checkDepth, isoTime, ParseError, parseResult } from './parseError.ts'
 
 type Json = Record<string, unknown>
 
@@ -29,7 +29,7 @@ export function parsePlaywrightJson(text: string): ParseResult {
     }
 
     const tests: ParsedTest[] = []
-    root.suites.forEach((suite, i) => readSuite(suite, `suites[${i}]`, undefined, tests))
+    root.suites.forEach((suite, i) => readSuite(suite, `suites[${i}]`, undefined, [], tests))
     const report: ParsedReport = { format: 'playwright-json', tests, errors: list(root, 'errors', '').map(readError) }
     const startedAt = typeof root.stats.startTime === 'string' ? isoTime(root.stats.startTime) : undefined
     if (startedAt) report.startedAt = startedAt
@@ -37,19 +37,25 @@ export function parsePlaywrightJson(text: string): ParseResult {
   })
 }
 
-/** `titles` are the describe blocks so far; undefined at the top, where the suite is the file. */
-function readSuite(value: unknown, path: string, titles: string[] | undefined, tests: ParsedTest[]): void {
+/**
+ * `file` is undefined at the top, where the suite is the file itself. It's the file that ran:
+ * a spec's own `file` is where `test()` was called, which is a helper's for tests two files
+ * share. `titles` are the describe blocks so far; an unnamed one adds nothing, as in Playwright.
+ */
+function readSuite(value: unknown, path: string, file: string | undefined, titles: string[], tests: ParsedTest[]): void {
+  checkDepth(titles.length)
   const suite = object(value, path)
-  const inside = titles ? [...titles, string(suite, 'title', path)] : []
+  const title = string(suite, 'title', path)
+  const inside = file === undefined ? titles : [...titles, title]
+  const ranIn = file ?? title
 
   list(suite, 'specs', path).forEach((item, i) => {
     const specPath = `${path}.specs[${i}]`
     const spec = object(item, specPath)
-    const file = string(spec, 'file', specPath)
-    const name = [...inside, string(spec, 'title', specPath)].join(' › ')
-    list(spec, 'tests', specPath).forEach((test, j) => tests.push(readTest(test, `${specPath}.tests[${j}]`, file, name)))
+    const name = [...inside.filter((part) => part !== ''), string(spec, 'title', specPath)].join(' › ')
+    list(spec, 'tests', specPath).forEach((test, j) => tests.push(readTest(test, `${specPath}.tests[${j}]`, ranIn, name)))
   })
-  list(suite, 'suites', path).forEach((child, i) => readSuite(child, `${path}.suites[${i}]`, inside, tests))
+  list(suite, 'suites', path).forEach((child, i) => readSuite(child, `${path}.suites[${i}]`, ranIn, inside, tests))
 }
 
 function readTest(value: unknown, path: string, suite: string, name: string): ParsedTest {
@@ -89,10 +95,26 @@ function readResult(value: unknown, path: string, expected: unknown): Attempt {
   return attempt
 }
 
-/** `error` is the first of `errors`, and the only one the report gives a stack. */
+/** `error` is the first of `errors`, and the only one the report gives a stack of its own. */
 function readErrors(result: Json, path: string): Failure[] {
   const rest = list(result, 'errors', path)
-  return isObject(result.error) ? [readError(result.error), ...rest.slice(1).map(readError)] : rest.map(readError)
+  return isObject(result.error) ? [readError(result.error), ...rest.slice(1).map(readFormatted)] : rest.map(readFormatted)
+}
+
+/**
+ * An entry of `errors`: Playwright writes its message, a code frame and its stack as one text.
+ * Taken apart to match `error`, so one failure reads the same whether it came first or second.
+ */
+function readFormatted(value: unknown): Failure {
+  const failure = readError(value)
+  const lines = failure.message.split('\n')
+  let end = lines.length
+  while (end > 0 && /^\s+at /.test(lines[end - 1])) end -= 1
+  const stack = lines.slice(end)
+  if (stack.length === 0) return failure
+  while (end > 0 && /^>?\s*\d*\s*\|/.test(lines[end - 1])) end -= 1
+  const message = lines.slice(0, end).join('\n').trimEnd()
+  return message === '' ? failure : { message, stack: [message, ...stack].join('\n') }
 }
 
 /** A thrown value that wasn't an Error has `value` in place of `message`. */

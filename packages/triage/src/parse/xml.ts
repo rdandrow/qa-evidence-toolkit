@@ -9,10 +9,19 @@ export interface XmlElement {
   text: string
 }
 
-// Control characters XML 1.0 forbids, written as they are or as a reference: runners leave
-// terminal colors in, and a strict parser would refuse the whole report for one.
+// Characters XML 1.0 forbids. Runners leave terminal colors and whatever a test printed in, and
+// a strict parser would refuse the whole report for one.
 // oxlint-disable-next-line no-control-regex -- control characters are what this looks for
-const FORBIDDEN = /[\0-\x08\x0B\x0C\x0E-\x1F]|&#(?:0*(?:[0-8]|1[124-9]|2\d|3[01])|x0*(?:[0-8bcef]|1[0-9a-f]));/gi
+const FORBIDDEN = /[\0-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF\p{Cs}]/gu
+const REFERENCE = /&#(?:x([0-9a-f]+)|(\d+));/gi
+
+/** Drops forbidden characters, written as they are or as a reference (`&#27;`). */
+function dropForbidden(text: string): string {
+  return text.replace(FORBIDDEN, '').replace(REFERENCE, (reference, hex?: string, decimal?: string) => {
+    const code = hex ? Number.parseInt(hex, 16) : Number(decimal)
+    return code <= 0x10ffff && String.fromCodePoint(code).replace(FORBIDDEN, '') !== '' ? reference : ''
+  })
+}
 
 /**
  * Reads XML into a tree. saxes is strict and never fetches or expands anything: an entity the
@@ -38,6 +47,6 @@ export function readXml(text: string): XmlElement {
   parser.on('error', (error) => {
     throw new ParseError(`not valid XML: ${error.message}`)
   })
-  parser.write(text.replace(FORBIDDEN, '')).close()
+  parser.write(dropForbidden(text)).close()
   return top.children[0]
 }

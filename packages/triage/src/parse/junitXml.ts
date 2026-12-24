@@ -8,7 +8,7 @@
  */
 
 import type { Attempt, Failure, ParsedReport, ParsedTest, ParseResult } from '../report.ts'
-import { isoTime, ParseError, parseResult } from './parseError.ts'
+import { checkDepth, isoTime, ParseError, parseResult } from './parseError.ts'
 import { readXml, type XmlElement } from './xml.ts'
 
 const FAILED = ['failure', 'error']
@@ -17,9 +17,16 @@ const FLAKY = ['flakyFailure', 'flakyError']
 /** Tries after the first, in a test that never passed. */
 const RERUN = ['rerunFailure', 'rerunError']
 
+/** Where Vitest puts errors from outside any test, each as a testcase named after its message. */
+const VITEST_UNHANDLED = 'vitest unhandled errors'
+
+/** What reading a report collects. */
 interface Found {
-  test: ParsedTest
-  hostname: string
+  tests: ParsedTest[]
+  errors: Failure[]
+  starts: string[]
+  /** Whether each suite's hostname is a Playwright project. */
+  projects: boolean
 }
 
 export function parseJUnitXml(text: string): ParseResult {
@@ -28,41 +35,64 @@ export function parseJUnitXml(text: string): ParseResult {
     if (root.name !== 'testsuites' && root.name !== 'testsuite') {
       throw new ParseError(`not a JUnit XML report: it starts with <${root.name}>`)
     }
-    const found: Found[] = []
-    const errors: Failure[] = []
-    const starts: string[] = []
-    readSuite(root, '', found, errors, starts)
-
-    const byHost = hostnameTellsCopiesApart(found)
-    const tests = found.map(({ test, hostname }) => (byHost ? { ...test, project: hostname } : test))
-    const report: ParsedReport = { format: 'junit-xml', tests, errors }
+    const found: Found = { tests: [], errors: [], starts: [], projects: isPlaywrights(root) }
+    readSuite(root, 0, found)
+    const report: ParsedReport = { format: 'junit-xml', tests: found.tests, errors: found.errors }
     // All in one form (`toISOString`), so they sort as text.
-    if (starts.length > 0) report.startedAt = starts.sort()[0]
+    if (found.starts.length > 0) report.startedAt = found.starts.sort()[0]
     return report
   })
 }
 
-function readSuite(suite: XmlElement, outerHost: string, found: Found[], errors: Failure[], starts: string[]): void {
-  const hostname = suite.attributes.hostname || outerHost
-  const start = isoTime(suite.attributes.timestamp ?? '')
-  if (start) starts.push(start)
+/**
+ * Playwright puts the project (`chromium`) in a suite's hostname, where other runners put the
+ * machine. Without it, a test that fails in one browser and passes in another looks like one
+ * flaky test; a machine's name taken for one would make every test look new on every run. So
+ * Playwright's reports are told by their form: an `id` on the root, a hostname on each suite,
+ * and each test's class the name of its suite.
+ */
+function isPlaywrights(root: XmlElement): boolean {
+  return (
+    root.name === 'testsuites' &&
+    root.attributes.id !== undefined &&
+    root.children.every(
+      ({ attributes, children }) =>
+        attributes.hostname !== undefined && children.every((child) => child.name === 'testcase' && child.attributes.classname === attributes.name),
+    )
+  )
+}
+
+function readSuite(suite: XmlElement, depth: number, found: Found): void {
+  checkDepth(depth)
+  const { name = '', hostname = '', timestamp = '' } = suite.attributes
+  const start = isoTime(timestamp)
+  if (start) found.starts.push(start)
   for (const child of suite.children) {
-    if (child.name === 'testsuite') readSuite(child, hostname, found, errors, starts)
-    else if (child.name === 'testcase') found.push({ test: readTest(child, suite.attributes.name ?? ''), hostname })
-    else if (FAILED.includes(child.name)) errors.push(readFailure(child))
+    if (child.name === 'testsuite') readSuite(child, depth + 1, found)
+    else if (FAILED.includes(child.name)) found.errors.push(readFailure(child))
+    else if (child.name === 'testcase') {
+      if (name === VITEST_UNHANDLED) found.errors.push(...failuresOf(child))
+      else found.tests.push(readTest(child, name, found.projects ? hostname : ''))
+    }
   }
 }
 
-function readTest(testcase: XmlElement, suiteName: string): ParsedTest {
+function readTest(testcase: XmlElement, suiteName: string, project: string): ParsedTest {
   const { name, classname, file } = testcase.attributes
-  if (!name) throw new ParseError(`a testcase in the suite "${suiteName}" has no name`)
+  if (name === undefined) throw new ParseError(`a testcase in the suite "${suiteName}" has no name`)
+  // Playwright's `includeProjectInTestName` puts the project in the name as well.
+  const prefix = project ? `[${project}] ` : ''
   const { outcome, attempts } = readAttempts(testcase)
-  return { suite: classname || file || suiteName, name, project: '', outcome, attempts }
+  return { suite: classname || file || suiteName, name: name.startsWith(prefix) ? name.slice(prefix.length) : name, project, outcome, attempts }
+}
+
+function failuresOf(testcase: XmlElement): Failure[] {
+  return testcase.children.filter((child) => FAILED.includes(child.name)).map(readFailure)
 }
 
 function readAttempts(testcase: XmlElement): Pick<ParsedTest, 'outcome' | 'attempts'> {
   const named = (names: string[]) => testcase.children.filter((child) => names.includes(child.name))
-  const failures = named(FAILED).map(readFailure)
+  const failures = failuresOf(testcase)
   const flaky = named(FLAKY).map(readRetry)
   const reruns = named(RERUN).map(readRetry)
 
@@ -83,9 +113,10 @@ function attempt(element: XmlElement, status: Attempt['status'], errors: Failure
   const result: Attempt = { status, errors }
   const durationMs = milliseconds(element.attributes.time)
   if (durationMs !== undefined) result.durationMs = durationMs
-  const output = childText(element, 'system-out')
-  // Playwright names its attachments this way, one to a line.
-  const trace = /\[\[ATTACHMENT\|((?:[^\]\n]*[\\/])?trace(?:-[0-9a-f]+)?\.zip)\]\]/.exec(output)
+  // Playwright names its attachments this way, one to a line. Without `includeRetries` every
+  // attempt's are here together, in order: the one that passed was the last.
+  const traces = [...childText(element, 'system-out').matchAll(/\[\[ATTACHMENT\|((?:[^\]\n]*[\\/])?trace(?:-[0-9a-f]+)?\.zip)\]\]/g)]
+  const trace = status === 'passed' ? traces.at(-1) : traces[0]
   if (trace) result.tracePath = trace[1]
   return result
 }
@@ -110,19 +141,4 @@ function childText(element: XmlElement, name: string): string {
 function milliseconds(time = ''): number | undefined {
   const seconds = Number.parseFloat(time.replaceAll(',', ''))
   return seconds >= 0 ? Math.round(seconds * 1_000_000) / 1000 : undefined
-}
-
-/**
- * Playwright puts the project (`chromium`) in a suite's hostname, where other runners put the
- * machine. Without it, a test that fails in one browser and passes in another looks like one
- * flaky test. So it's used only when one test is in the report under two hostnames.
- */
-function hostnameTellsCopiesApart(found: Found[]): boolean {
-  const hosts = new Map<string, string>()
-  return found.some(({ test, hostname }) => {
-    const key = JSON.stringify([test.suite, test.name])
-    const seen = hosts.get(key)
-    hosts.set(key, hostname)
-    return seen !== undefined && seen !== hostname
-  })
 }

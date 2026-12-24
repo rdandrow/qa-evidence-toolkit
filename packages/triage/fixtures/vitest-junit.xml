@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<testsuites name="vitest tests" tests="4" failures="1" errors="0" time="0.005374417">
-    <testsuite name="totals.test.ts" timestamp="2026-12-24T02:30:21.147Z" hostname="runner-1" tests="4" failures="1" errors="0" skipped="1" time="0.005374417">
-        <testcase classname="totals.test.ts" name="totals &gt; adds" time="0.000625959">
+<testsuites name="vitest tests" tests="6" failures="1" errors="1" time="0.004730376">
+    <testsuite name="totals.test.ts" timestamp="2026-12-24T02:38:27.342Z" hostname="runner-1" tests="4" failures="1" errors="0" skipped="1" time="0.003710167">
+        <testcase classname="totals.test.ts" name="totals &gt; adds" time="0.000557125">
         </testcase>
-        <testcase classname="totals.test.ts" name="totals &gt; rounds &lt;half&gt; up" time="0.003271">
+        <testcase classname="totals.test.ts" name="totals &gt; rounds &lt;half&gt; up" time="0.002313125">
             <failure message="expected { total: 1 } to deeply equal { total: 2 }" type="AssertionError">
 AssertionError: expected { total: 1 } to deeply equal { total: 2 }
 
@@ -18,10 +18,24 @@ AssertionError: expected { total: 1 } to deeply equal { total: 2 }
  ❯ totals.test.ts:11:26
             </failure>
         </testcase>
-        <testcase classname="totals.test.ts" name="totals &gt; passes on retry" time="0.000789458">
+        <testcase classname="totals.test.ts" name="totals &gt; passes on retry" time="0.000340708">
         </testcase>
         <testcase classname="totals.test.ts" name="totals &gt; is skipped" time="0">
             <skipped/>
+        </testcase>
+    </testsuite>
+    <testsuite name="unhandled.test.ts" timestamp="2026-12-24T02:38:27.343Z" hostname="runner-1" tests="1" failures="0" errors="0" skipped="0" time="0.001020209">
+        <testcase classname="unhandled.test.ts" name="passes, and leaves an error behind" time="0.000583625">
+        </testcase>
+    </testsuite>
+    <testsuite name="vitest unhandled errors" timestamp="2026-12-24T02:38:27.343Z" hostname="runner-1" tests="1" failures="0" errors="1" skipped="0" time="0">
+        <testcase classname="vitest unhandled errors" name="Unhandled Rejection: connect ECONNREFUSED 127.0.0.1:53211" time="0">
+            <error message="connect ECONNREFUSED 127.0.0.1:53211" type="Error">
+Error: connect ECONNREFUSED 127.0.0.1:53211
+ ❯ unhandled.test.ts:4:23
+
+This error originated in &quot;unhandled.test.ts&quot; test file. It doesn&apos;t mean the error was thrown inside the file itself, but while it was running.
+            </error>
         </testcase>
     </testsuite>
 </testsuites>
