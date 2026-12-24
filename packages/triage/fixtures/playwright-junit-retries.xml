@@ -1,0 +1,255 @@
+<testsuites id="" name="" tests="14" failures="3" skipped="2" errors="2" time="4.273818">
+<testsuite name="cart.spec.ts" timestamp="2026-12-24T02:30:16.333Z" hostname="chromium" tests="7" failures="1" skipped="1" time="1.014" errors="1">
+<testcase name="cart › adds an item" classname="cart.spec.ts" time="0.001">
+</testcase>
+<testcase name="cart › totals › fails in webkit only" classname="cart.spec.ts" time="0">
+</testcase>
+<testcase name="cart › passes on retry" classname="cart.spec.ts" time="0.002">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-passes-on-retry-chromium-retry1/trace.zip]]
+]]>
+</system-out>
+<flakyFailure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe" time="0.001">
+<stackTrace>
+<![CDATA[Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 1
+Received: 0
+    at /home/runner/work/shop/shop/tests/cart.spec.ts:20:31]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-passes-on-retry-chromium/trace.zip]]
+
+[[ATTACHMENT|test-results/cart-cart-passes-on-retry-chromium/error-context.md]]
+]]>
+</system-out>
+</flakyFailure>
+</testcase>
+<testcase name="cart › is skipped" classname="cart.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="cart › fails as expected" classname="cart.spec.ts" time="0.001">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-fails-as-expected-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="cart › passes unexpectedly" classname="cart.spec.ts" time="0">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<failure message="cart.spec.ts:30:3 passes unexpectedly" type="FAILURE">
+<![CDATA[  [chromium] › cart.spec.ts:30:3 › cart › passes unexpectedly ──────────────────────────────────────
+
+    Expected to fail, but passed.
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Expected to fail, but passed.
+]]>
+</failure>
+</testcase>
+<testcase name="cart › times out" classname="cart.spec.ts" time="0.503">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-times-out-chromium/error-context.md]]
+]]>
+</system-out>
+<rerunError message="Test timeout of 500ms exceeded." type="Error" time="0.502">
+<stackTrace>
+<![CDATA[Test timeout of 500ms exceeded.]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-times-out-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="Test timeout of 500ms exceeded." type="Error">
+<![CDATA[  [chromium] › cart.spec.ts:35:3 › cart › times out ────────────────────────────────────────────────
+
+    Test timeout of 500ms exceeded.
+
+    Error Context: ../test-results/cart-cart-times-out-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Test timeout of 500ms exceeded.
+
+    Error Context: ../test-results/cart-cart-times-out-chromium-retry1/error-context.md
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="cart.spec.ts" timestamp="2026-12-24T02:30:16.333Z" hostname="webkit" tests="7" failures="2" skipped="1" time="1.015" errors="1">
+<testcase name="cart › adds an item" classname="cart.spec.ts" time="0.001">
+</testcase>
+<testcase name="cart › totals › fails in webkit only" classname="cart.spec.ts" time="0.001">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-totals-fails-in-webkit-only-webkit/error-context.md]]
+]]>
+</system-out>
+<rerunFailure message="total &lt;&amp;&gt;" type="expect.toBe" time="0.003">
+<stackTrace>
+<![CDATA[Error: total <&>
+
+expect(received).toBe(expected) // Object.is equality
+
+Expected: "chromium"
+Received: "webkit"
+    at /home/runner/work/shop/shop/tests/cart.spec.ts:12:53]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-totals-fails-in-webkit-only-webkit-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunFailure>
+<failure message="total &lt;&amp;&gt;" type="expect.toBe">
+<![CDATA[  [webkit] › cart.spec.ts:11:5 › cart › totals › fails in webkit only ──────────────────────────────
+
+    Error: total <&>
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "chromium"
+    Received: "webkit"
+
+      10 |   test.describe('totals', () => {
+      11 |     test('fails in webkit only', () => {
+    > 12 |       expect(test.info().project.name, 'total <&>').toBe('chromium')
+         |                                                     ^
+      13 |     })
+      14 |   })
+      15 |
+        at /home/runner/work/shop/shop/tests/cart.spec.ts:12:53
+
+    Error Context: ../test-results/cart-cart-totals-fails-in-webkit-only-webkit/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: total <&>
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "chromium"
+    Received: "webkit"
+
+      10 |   test.describe('totals', () => {
+      11 |     test('fails in webkit only', () => {
+    > 12 |       expect(test.info().project.name, 'total <&>').toBe('chromium')
+         |                                                     ^
+      13 |     })
+      14 |   })
+      15 |
+        at /home/runner/work/shop/shop/tests/cart.spec.ts:12:53
+
+    Error Context: ../test-results/cart-cart-totals-fails-in-webkit-only-webkit-retry1/error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="cart › passes on retry" classname="cart.spec.ts" time="0.002">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-passes-on-retry-webkit-retry1/trace.zip]]
+]]>
+</system-out>
+<flakyFailure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe" time="0.002">
+<stackTrace>
+<![CDATA[Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 1
+Received: 0
+    at /home/runner/work/shop/shop/tests/cart.spec.ts:20:31]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-passes-on-retry-webkit/trace.zip]]
+
+[[ATTACHMENT|test-results/cart-cart-passes-on-retry-webkit/error-context.md]]
+]]>
+</system-out>
+</flakyFailure>
+</testcase>
+<testcase name="cart › is skipped" classname="cart.spec.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="cart › fails as expected" classname="cart.spec.ts" time="0.001">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-fails-as-expected-webkit/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="cart › passes unexpectedly" classname="cart.spec.ts" time="0">
+<properties>
+<property name="fail" value="">
+</property>
+</properties>
+<failure message="cart.spec.ts:30:3 passes unexpectedly" type="FAILURE">
+<![CDATA[  [webkit] › cart.spec.ts:30:3 › cart › passes unexpectedly ────────────────────────────────────────
+
+    Expected to fail, but passed.
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Expected to fail, but passed.
+]]>
+</failure>
+</testcase>
+<testcase name="cart › times out" classname="cart.spec.ts" time="0.502">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-times-out-webkit/error-context.md]]
+]]>
+</system-out>
+<rerunError message="Test timeout of 500ms exceeded." type="Error" time="0.502">
+<stackTrace>
+<![CDATA[Test timeout of 500ms exceeded.]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/cart-cart-times-out-webkit-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="Test timeout of 500ms exceeded." type="Error">
+<![CDATA[  [webkit] › cart.spec.ts:35:3 › cart › times out ──────────────────────────────────────────────────
+
+    Test timeout of 500ms exceeded.
+
+    Error Context: ../test-results/cart-cart-times-out-webkit/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Test timeout of 500ms exceeded.
+
+    Error Context: ../test-results/cart-cart-times-out-webkit-retry1/error-context.md
+]]>
+</error>
+</testcase>
+</testsuite>
+</testsuites>

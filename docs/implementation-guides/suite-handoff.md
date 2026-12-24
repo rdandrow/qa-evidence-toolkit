@@ -10,7 +10,7 @@
 2. **Report:** turn the annotated image plus logs and environment details into a clean, redacted, Jira-ready bug report.
 3. **Triage:** read CI test results, find flaky tests, cluster failures by cause, and feed a prefilled bug draft back into Report.
 
-**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, undo and redo, labels, export, multi-image, UI polish and the Electron shell: all of Phase 1. In Phase 2 (Report), step 10, the redaction engine, is done, and so is step 11(a), Report's core (`Finding` version 2, the redaction gate and the exporters). Step 11(b), the Report UI, is done too: 11(b)1, the Report tab, and 11(b)2 and 11(b)3 (redactions, attachments and export, one PR at the owner's invitation to batch), which finish Phase 2. Phase 3 (Triage) is next, starting with the open decision on its cluster data in section 4. Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
+**Current status:** all of Phase 0 (monorepo conversion, CI, `packages/core` with the evidence model, naming, license, and docs) is done, and so are Compare's image intake, resize and layout, annotations, undo and redo, labels, export, multi-image, UI polish and the Electron shell: all of Phase 1. In Phase 2 (Report), step 10, the redaction engine, is done, and so is step 11(a), Report's core (`Finding` version 2, the redaction gate and the exporters). Step 11(b), the Report UI, is done too: 11(b)1, the Report tab, and 11(b)2 and 11(b)3 (redactions, attachments and export, one PR at the owner's invitation to batch), which finish Phase 2. Phase 3 (Triage) is next, with its decisions in section 4. Section 10 marks progress and says which step is next; section 5 describes exactly what exists. Everything section 10 doesn't mark done is not built yet. An audit on December 7, 2026 checked the built steps against this plan; its results are folded into sections 4, 7, 8, 10, 11 and 13.
 
 **Working principles**
 
@@ -87,7 +87,12 @@ QA engineers move between three kinds of work every day: spotting and proving a 
 | How logs and HARs get into a report | Decided 2026-12-14: "Add log" opens a box to paste console output into, or chooses a `.log` or `.txt` file; "Add HAR" chooses a `.har` file; a log or HAR dropped on Report is added too (a screenshot dropped there still says it goes in Compare). The "Always keep" list is seen and edited in the review, and is called the **safe list** ("Add to safe list", "On your safe list"): "always" read as permanent though one click undoes it. An email row has one "Add to safe list", which asks "This address" or "Everyone at @domain": two buttons side by side looked like the same action. The preview has a tab for each log or HAR, shown redacted as it will be exported, beside report.md |
 | The largest log or HAR | Decided 2026-12-14: 2 MB each, a HAR measured once trimmed (every key press redacts the whole report again, at about 45 ms a MB), and a HAR file over 100 MB isn't read at all |
 | What the menu's Export does in Report | Decided 2026-12-14, built 2026-12-15: ⌘S exports whichever tab shows, in the desktop app and in a browser; the File menu's item follows the tab ("Export PNG…" in Compare, "Export Report…" in Report) and is off while the tab has nothing to export. Copy (⇧⌘C) stays Compare's. The label is the shell's (`desktop-bridge` skill) |
-| How Triage's cluster data fits `Finding` | Decide before step 12: a schema version 3 (version 2 is taken: it added `summary` at step 11(a)) with an optional source block (signature, representative error, affected tests), or carry it in `notes` and attachments |
+| How Triage's cluster data fits `Finding` | Decided 2026-12-23: schema version 3 adds an optional `source` block (`kind: 'triage-cluster'`, `signature`, `error`, `affectedTests`), whose text goes through `redactFinding` like any other field. Built in step 14, when Report first uses it; step 12 only keeps to the shape |
+| Trace links from local runs | Decided 2026-12-23: a `Finding`'s links stay http(s) only. Triage stores the trace's local path as its own field, separate from the CI run's link, and the dashboard shows it with the command that opens it. A draft links to the CI run when there is one, and to nothing for a local run. A file reference in `Finding` can be added later if it's missed; it would need a new attachment kind and a redaction rule for paths |
+| Where a run's commit and id come from | Decided 2026-12-23: `ingest`'s `--commit` and `--run-id`, then the CI environment (`GITHUB_SHA`, `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`), then local git and a generated id. Section 7.3 has the details |
+| When the signature rules change | Decided 2026-12-23: each signature is stored with its algorithm version (`v1:…`) beside the original error and stack, and stored failures are recalculated when the version goes up. The database holds unredacted text, so it stays local and out of git, and everything that leaves it is redacted first |
+| Triage and `ci-failure-investigator` | Decided 2026-12-23: both are kept, and Triage is built first. Triage finds flaky tests and groups failures over many runs, with no model; that separate project diagnoses one run with an agent. The parsers and the signature rules stay free of SQLite and the CLI, so it can reuse them |
+| SQLite in Triage | Decided 2026-12-23: Node's built-in `node:sqlite`, behind one small storage module, so there's no native dependency. It was a release candidate (stability 1.2) in Node 26 that day, not yet stable, so an API change should touch only that module. A server database (Postgres) would fit only a shared, hosted Triage, which is out of scope. CI machines are wiped after each job, so CI uploads the raw reports and the long-term history is one local database that ingests them |
 
 ## 5. Current state of the repo
 
@@ -121,9 +126,11 @@ Snapshot of `main` as of December 15, 2026, after the Electron shell (#35), the 
 - **License (#7):** MIT, in `LICENSE` at the root, with `"license": "MIT"` in each workspace `package.json`.
 - **Workflow:** feature (`feature/…`) and tooling (`chore/…`) branches, merged by pull request with merge commits.
 
+- **Triage's parsers (Phase 3 step 12(a)):** `packages/triage` (`@qa-evidence-toolkit/triage`), source-only and with no DOM or Node globals. `parseReport` reads JUnit XML or Playwright JSON into one shape: each test with its suite, name, project, outcome (`flaky` included) and every attempt's status, time, errors and trace path. It refuses a file it can't read, with the reason. The sample reports in `fixtures/` came from real Playwright and Vitest runs. Nothing uses the package yet.
+
 ### 5.2 What does not exist yet
 
-A packaged and signed desktop app, project save and load, the AI provider interface, and `packages/triage`.
+A packaged and signed desktop app, project save and load, the AI provider interface, and the rest of `packages/triage` (ingest, flake detection, clustering, the CLI and the dashboard).
 
 ### 5.3 Conventions to preserve
 
@@ -147,7 +154,7 @@ A packaged and signed desktop app, project save and load, the AI provider interf
 
 ## 6. Target architecture
 
-The repo is an npm-workspaces monorepo (converted in Phase 0 step 1, #3, using `git mv`, so history, tests, and conventions were preserved). The layout below is the target. `apps/desktop` and `packages/core` exist today. `packages/core` started with only a minimal evidence model; extract more into it only when a second consumer needs it. Do not build speculative abstractions.
+The repo is an npm-workspaces monorepo (converted in Phase 0 step 1, #3, using `git mv`, so history, tests, and conventions were preserved). The layout below is the target. `apps/desktop`, `packages/core` and the start of `packages/triage` exist today. `packages/core` started with only a minimal evidence model; extract more into it only when a second consumer needs it. Do not build speculative abstractions.
 
 ```text
 repo/
@@ -247,14 +254,13 @@ Functional scope carried over from the original Splitshot plan:
 - **Dashboard:** a self-contained HTML report, plus an optional local server for browsing history.
 - **Link back:** from a failure cluster, produce a finding stub with the signature, representative error, affected tests, and trace link, which Report can open as a prefilled draft.
 
-**To settle before building (from the 2026-12-07 audit):**
+**Settled before building (2026-12-23; the decisions are in section 4):**
 
-- JUnit XML carries no commit or run id, and the flaky definition needs both. `ingest` takes them as options, with defaults read from the CI environment.
-- Give the signature algorithm a version and store it with each signature, so a change to the normalization doesn't silently split old clusters from new ones.
-- `Finding` has no field for the signature, representative error, or affected tests, and `validateFinding` drops unknown keys (see the open decision in section 4).
-- A trace link must be an http(s) URL today, so a local trace file can't be attached. Allow a file reference or decide that local runs link nothing.
-- Check whether Node's built-in SQLite module is stable in the Node version in `.nvmrc` before adding a native dependency.
-- A new package needs a line in the root `tsconfig.json` references and its own Node types (core's tsconfig has neither DOM nor Node types), and the plain-Node import check names only core. Follow `kit-dev:add-package`.
+- **Commit and run id:** JUnit XML has no standard place for either, so `ingest` takes them as options, with the defaults in section 4, and prints the commit it used and where it came from. The run attempt is stored too: re-running a job keeps its run id. On a pull request `GITHUB_SHA` is a temporary merge commit: compare on it, since it's the code that was tested, and store the head commit for display. A local run with uncommitted changes is marked dirty. A dirty run, or one whose commit is unknown (ingested with a warning), never counts for the same-commit rule; its retries still count.
+- **Signature version:** stored with each signature. A test pins the fixtures' signatures, so the rules can't change without raising the version.
+- **Redaction:** the HTML report, the CI summary and a finding stub are redacted on the way out. CI must not upload the database itself as an artifact.
+- **Wording:** "flaky" says how often a test fails, never why. This repo's own export test was flaky because the app was at fault (`0ff5b86`).
+- **The new package:** it needs a line in the root `tsconfig.json` references and its own Node types (core's tsconfig has neither DOM nor Node types), and the plain-Node import check names only core. Follow `kit-dev:add-package`.
 
 *Done when:* feeding the sanitized sample result files through the CLI produces correct flake rates and clusters (verified by tests against known answers), and a cluster can be turned into a prefilled bug draft.
 
@@ -358,7 +364,7 @@ Each phase ends with a "done when" check. Commit after every step, work on featu
 
 **Phase 3: Triage**
 
-12. `packages/triage`: parsers for JUnit XML and Playwright JSON, SQLite ingest, flake detection, and signature clustering, all test-first against fixtures. Settle the items in section 7.3 first. *Done when:* fixtures yield exactly the expected flake rates and clusters, and the package passes lint, typecheck, tests and the plain-Node import check in CI.
+12. `packages/triage`: parsers for JUnit XML and Playwright JSON, SQLite ingest, flake detection, and signature clustering, all test-first against fixtures. Its decisions are in sections 4 and 7.3. Three PRs, one at a time: (a) ✅ the package and both parsers; (b) SQLite ingest and flake detection; (c) signatures and clustering. *Done when:* fixtures yield exactly the expected flake rates and clusters, and the package passes lint, typecheck, tests and the plain-Node import check in CI.
 13. CLI commands, the HTML dashboard, and a GitHub Actions summary output. *Done when:* the CLI runs in this repo's own CI against sample results, and against this repo's own Playwright results.
 
 **Phase 4: integration**

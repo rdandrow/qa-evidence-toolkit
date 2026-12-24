@@ -57,7 +57,10 @@ oxlint for linting.
   `validateFinding`), the redaction engine (`redact`), HAR trimming (`trimHar`), and the
   exporters, which take only a finding from `redactFinding`. Source-only (no build step) and environment-neutral (no DOM or Node
   globals). See its README.
-- `packages/*` — more shared workspaces (`triage`) are added as the phase plan reaches them.
+- `packages/triage/` — `@qa-evidence-toolkit/triage`: reads CI test reports. So far the parsers for
+  JUnit XML and Playwright JSON, source-only and environment-neutral like core. Its sample reports
+  in `fixtures/` come from real runs. See its README.
+- `packages/*` — more shared workspaces are added as the phase plan reaches them.
   Packages import each other by workspace name (`@qa-evidence-toolkit/core`), never by relative
   path.
 - `apps/desktop/fixtures/`: synthetic sample screenshots, safe for a public repo, for browser
@@ -147,7 +150,7 @@ manual checks. Instead:
   names the rule, covers one line, and says why
 - `npm run typecheck` — `tsc -b` over every project reference
 - `npm run build` — typecheck everything (`tsc -b`), then build every workspace with a `build` script
-- `npm run check:node-import` — prove `@qa-evidence-toolkit/core` loads in plain Node (CI step)
+- `npm run check:node-import` — prove `@qa-evidence-toolkit/core` and `@qa-evidence-toolkit/triage` load in plain Node (CI step)
 - `npm run app` — build everything and open the macOS desktop app
 - `npm run e2e:desktop` — Playwright against the Electron app (`npm run electron:install` first on
   a new machine). A spec tagged `@clipboard` replaces what's on the Mac's clipboard, so it runs

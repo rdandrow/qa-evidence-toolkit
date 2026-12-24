@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest'
+import { parsePlaywrightJson, type ParsedReport } from '../index.ts'
+import fixture from '../../fixtures/playwright.json?raw'
+
+function parsed(text: string): ParsedReport {
+  const result = parsePlaywrightJson(text)
+  if (!result.ok) throw new Error(result.error)
+  return result.report
+}
+
+function find(report: ParsedReport, name: string, project = 'chromium') {
+  const found = report.tests.filter((t) => t.name === name && t.project === project)
+  expect(found).toHaveLength(1)
+  return found[0]
+}
+
+/** A report with one test, whose results are given. */
+function reportWith(results: unknown[], test: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    stats: { startTime: '2026-12-01T10:00:00.000Z' },
+    errors: [],
+    suites: [
+      {
+        title: 'a.spec.ts',
+        file: 'a.spec.ts',
+        specs: [{ title: 'works', file: 'a.spec.ts', tests: [{ projectName: '', expectedStatus: 'passed', status: 'expected', results, ...test }] }],
+      },
+    ],
+  })
+}
+
+describe('parsePlaywrightJson, on a real report', () => {
+  const report = parsed(fixture)
+
+  it('reads every test once per project, with its outcome', () => {
+    const outcomes = (project: string) =>
+      Object.fromEntries(report.tests.filter((t) => t.project === project).map((t) => [t.name, t.outcome]))
+    const shared = {
+      'cart › adds an item': 'passed',
+      'cart › passes on retry': 'flaky',
+      'cart › is skipped': 'skipped',
+      'cart › fails as expected': 'passed',
+      'cart › passes unexpectedly': 'failed',
+      'cart › times out': 'failed',
+    }
+    expect(report.format).toBe('playwright-json')
+    expect(report.tests).toHaveLength(14)
+    expect(outcomes('chromium')).toEqual({ ...shared, 'cart › totals › fails in webkit only': 'passed' })
+    expect(outcomes('webkit')).toEqual({ ...shared, 'cart › totals › fails in webkit only': 'failed' })
+  })
+
+  it('names the test file and when the run started', () => {
+    expect(new Set(report.tests.map((t) => t.suite))).toEqual(new Set(['cart.spec.ts']))
+    expect(report.startedAt).toBe(JSON.parse(fixture).stats.startTime)
+  })
+
+  it('keeps each attempt of a flaky test, with the error and trace of the one that failed', () => {
+    const { attempts } = find(report, 'cart › passes on retry')
+    expect(attempts.map((a) => a.status)).toEqual(['failed', 'passed'])
+    expect(attempts[0].errors).toHaveLength(1)
+    expect(attempts[0].errors[0].message).toContain('toBe')
+    expect(attempts[0].errors[0].stack).toContain('cart.spec.ts:')
+    expect(attempts[0].tracePath).toMatch(/^\/home\/runner\/.*-chromium\/trace\.zip$/)
+    expect(attempts[1].errors).toEqual([])
+    expect(attempts[1].tracePath).toMatch(/-retry1\/trace\.zip$/)
+  })
+
+  it('leaves the error of a test that failed as expected out', () => {
+    expect(find(report, 'cart › fails as expected').attempts).toEqual([
+      { status: 'passed', durationMs: expect.any(Number), errors: [] },
+    ])
+  })
+
+  it('gives a test that passed when it should have failed an error saying so', () => {
+    const { attempts } = find(report, 'cart › passes unexpectedly')
+    expect(attempts.map((a) => a.status)).toEqual(['failed', 'failed'])
+    expect(attempts[0].errors).toEqual([{ message: 'Expected to fail, but passed.' }])
+  })
+
+  it('tells a timeout from a failure', () => {
+    const { attempts } = find(report, 'cart › times out')
+    expect(attempts.map((a) => a.status)).toEqual(['timedOut', 'timedOut'])
+    expect(attempts[0].durationMs).toBeGreaterThanOrEqual(500)
+  })
+})
+
+describe('parsePlaywrightJson, on other reports', () => {
+  it('keeps every error of an attempt: the first with its stack, the rest by message', () => {
+    const { tests } = parsed(
+      reportWith(
+        [{ status: 'failed', duration: 5, error: { message: 'one', stack: 'one\n    at a.ts:1:1' }, errors: [{ message: 'one' }, { message: 'two' }] }],
+        { status: 'unexpected' },
+      ),
+    )
+    expect(tests[0].attempts[0].errors).toEqual([{ message: 'one', stack: 'one\n    at a.ts:1:1' }, { message: 'two' }])
+  })
+
+  it('reads a thrown value that was not an Error', () => {
+    const { tests } = parsed(reportWith([{ status: 'failed', duration: 5, error: { value: "'oops'" }, errors: [] }], { status: 'unexpected' }))
+    expect(tests[0].attempts[0].errors).toEqual([{ message: "'oops'" }])
+  })
+
+  it.each([['interrupted'], [undefined]])('reads a result with status %s as interrupted, not failed', (status) => {
+    const { tests } = parsed(reportWith([{ status, duration: 5, errors: [] }], { status: 'skipped' }))
+    expect(tests[0].outcome).toBe('skipped')
+    expect(tests[0].attempts[0].status).toBe('interrupted')
+  })
+
+  it('reads a test that never ran as skipped, with no attempts', () => {
+    const { tests } = parsed(reportWith([], { status: 'skipped' }))
+    expect(tests[0]).toMatchObject({ outcome: 'skipped', attempts: [] })
+  })
+
+  it("keeps the run's own errors, such as a failed global setup", () => {
+    const text = JSON.stringify({ suites: [], stats: {}, errors: [{ message: 'setup failed', stack: 'setup failed\n    at s.ts:1:1' }] })
+    expect(parsed(text)).toEqual({
+      format: 'playwright-json',
+      tests: [],
+      errors: [{ message: 'setup failed', stack: 'setup failed\n    at s.ts:1:1' }],
+    })
+  })
+
+  it('reads a file that starts with a byte order mark', () => {
+    expect(parsed(`\uFEFF${reportWith([])}`).tests).toHaveLength(1)
+  })
+
+  it.each([
+    ['not JSON', '{', /not valid JSON/],
+    ['another tool’s JSON', '{"testResults":[]}', /not a Playwright JSON report/],
+    ['null', 'null', /not a Playwright JSON report/],
+    ['a list', '[]', /not a Playwright JSON report/],
+    ['a suite that is not an object', '{"suites":[1],"stats":{}}', /suites\[0\] must be an object/],
+    ['a test with an unknown status', reportWith([], { status: 'odd' }), /suites\[0\]\.specs\[0\]\.tests\[0\]\.status/],
+    ['a result with an unknown status', reportWith([{ status: 'odd' }]), /tests\[0\]\.results\[0\]\.status/],
+    ['results that are not a list', reportWith([], { results: {} }), /tests\[0\]\.results must be an array/],
+  ])('refuses %s, saying why', (_, text, message) => {
+    const result = parsePlaywrightJson(text)
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(message) })
+  })
+})
