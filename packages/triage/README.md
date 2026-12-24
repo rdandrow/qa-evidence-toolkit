@@ -20,6 +20,8 @@ else result.error // why the file was refused
   at fault as easily as the test.
 - **Text comes back unredacted.** Errors and stacks can hold secrets. Redact before showing or
   exporting them.
+- **A refusal can quote the report.** `result.error` may repeat text from the file, so escape it
+  before printing it to a terminal or a page.
 - **JUnit XML often hides retries.** Playwright by default, and Vitest, write a test that passed on
   its second try as a plain pass. For Playwright, use the JSON report, or set `includeRetries: true`
   on the `junit` reporter.

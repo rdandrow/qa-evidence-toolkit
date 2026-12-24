@@ -150,6 +150,18 @@ describe('parseJUnitXml, on other reports', () => {
     expect(test.attempts[0].tracePath).toBe('a/trace.zip')
   })
 
+  it('takes only a whole line in the form Playwright writes for a trace', () => {
+    const output = 'saved to the disk/trace.zip]]\n[[ATTACHMENT|a/trace.zip, cut off\n[[ATTACHMENT|a/trace.zip!!'
+    expect(onlyTest(`<system-out>${output}</system-out>`).attempts[0].tracePath).toBeUndefined()
+  })
+
+  it('finds a trace after a very long line of unfinished attachment marks, at once', () => {
+    const start = Date.now()
+    const test = onlyTest(`<system-out>${'[[ATTACHMENT|'.repeat(50_000)}\n[[ATTACHMENT|my [app]/trace.zip]]\n[[ATTACHMENT|a/not-a-trace.zip]]</system-out>`)
+    expect(test.attempts[0].tracePath).toBe('my [app]/trace.zip')
+    expect(Date.now() - start).toBeLessThan(1000)
+  })
+
   it.each([
     ['0.25', 250],
     ['1,234.5', 1234500],

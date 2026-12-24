@@ -134,10 +134,19 @@ function attempt(element: XmlElement, status: Attempt['status'], errors: Failure
   if (durationMs !== undefined) result.durationMs = durationMs
   // Playwright names its attachments this way, one to a line. Without `includeRetries` every
   // attempt's are here together, in order: the one that passed was the last.
-  const traces = [...childText(element, 'system-out').matchAll(/\[\[ATTACHMENT\|((?:[^\]\n]*[\\/])?trace(?:-[0-9a-f]+)?\.zip)\]\]/g)]
+  const traces = tracePaths(childText(element, 'system-out'))
   const trace = status === 'passed' ? traces.at(-1) : traces[0]
-  if (trace) result.tracePath = trace[1]
+  if (trace) result.tracePath = trace
   return result
+}
+
+function tracePaths(output: string): string[] {
+  const mark = '[[ATTACHMENT|'
+  return output
+    .split('\n')
+    .filter((line) => line.startsWith(mark) && line.endsWith(']]'))
+    .map((line) => line.slice(mark.length, -2))
+    .filter((path) => /^trace(?:-[0-9a-f]+)?\.zip$/.test(path.split(/[\\/]/).at(-1) ?? ''))
 }
 
 function readFailure(element: XmlElement): Failure {

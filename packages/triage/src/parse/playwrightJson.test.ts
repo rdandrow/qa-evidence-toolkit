@@ -142,6 +142,11 @@ describe('parsePlaywrightJson, on other reports', () => {
     expect(second(`${message}${frame}\n    at a.ts:5:3`)).toEqual({ message, stack: `${message}\n    at a.ts:5:3` })
   })
 
+  it('takes the code frame of a file indented with tabs out too', () => {
+    const frame = '  4 | \ta\n> 5 | \tb()\n    | \t^\n  6 | }'
+    expect(second(`Error: x\n\n${frame}\n    at f (/r/a.ts:5:3)`)).toEqual({ message: 'Error: x', stack: 'Error: x\n    at f (/r/a.ts:5:3)' })
+  })
+
   it('reads a later message with a very long run of spaces at once', () => {
     const message = `Error: x\n${' '.repeat(200_000)}y`
     const start = Date.now()

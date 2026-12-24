@@ -102,7 +102,7 @@ function readErrors(result: Json, path: string): Failure[] {
 }
 
 /** A line of a code frame: `> 12 | code`, or the marker under it, `     |   ^`. One way to match each, so a long line stays fast. */
-const FRAME_LINE = /^[> ] +\d+ \||^ +\| *\^/
+const FRAME_LINE = /^[> ] +\d+ \||^ +\|[ \t]*\^/
 
 /**
  * An entry of `errors`: Playwright writes its message, a code frame and its stack as one text.
