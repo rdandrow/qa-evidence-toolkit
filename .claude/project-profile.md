@@ -300,12 +300,18 @@ This repo's facts for the kit's `kit-dev:audit-pr` skill.
   - **Redaction seams.** Anything that reads the Markdown back (the preview's highlights,
     counts) depends on the exact placeholder form `redact.ts` and `markdown.ts` write: give
     it pasted placeholders, escaped ones, and secrets in attachment names and link targets.
+  - **Another tool's report, with its switches on.** A parser of what a runner writes is tested on
+    files from one run on one machine. Run the tool again as CI and a terminal do
+    (`FORCE_COLOR=1`, another reporter option, a project with its own `testDir`) and parse that.
+    Found: Playwright's JSON colors the code frame and the stack of every error after the first,
+    and Triage's parser recognized neither (#43).
 - **Probes:**
   - **Core and `src/lib`, in plain Node:** a scratch `.mts` that imports
     `packages/core/src/index.ts` and a framework-free file such as
     `apps/desktop/src/lib/redactionReview.ts` by absolute path runs with
     `node --experimental-strip-types <file>` from the repo root (the workspace name
-    resolves there). Used to push edge-case drafts through `redactReport`. Only a file whose
+    resolves there). Used to push edge-case drafts through `redactReport`, and reports through
+    `packages/triage/src/index.ts`. Only a file whose
     own imports are core or have extensions loads: `lib/report.ts` imports
     `./redactionReview` without one (Vite resolves it, Node doesn't).
   - **The desktop bridge, faked in a browser:** with the dev server running, give the page
