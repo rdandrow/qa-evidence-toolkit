@@ -260,7 +260,7 @@ Functional scope carried over from the original Splitshot plan:
 - **Signature version:** stored with each signature. A test pins the fixtures' signatures, so the rules can't change without raising the version.
 - **Redaction:** the HTML report, the CI summary and a finding stub are redacted on the way out. CI must not upload the database itself as an artifact.
 - **Wording:** "flaky" says how often a test fails, never why. This repo's own export test was flaky because the app was at fault (`0ff5b86`).
-- **The new package:** it needs a line in the root `tsconfig.json` references and its own Node types (core's tsconfig has neither DOM nor Node types), and the plain-Node import check names only core. Follow `kit-dev:add-package`.
+- **The new package:** added in step 12(a), following `kit-dev:add-package`: it has its line in the root `tsconfig.json` references, and the plain-Node import check loads it beside core. Its parsers use neither DOM nor Node types (`"types": []`, like core). Step 12(b)'s storage module imports `node:sqlite`, so that part will need Node types.
 
 *Done when:* feeding the sanitized sample result files through the CLI produces correct flake rates and clusters (verified by tests against known answers), and a cluster can be turned into a prefilled bug draft.
 
