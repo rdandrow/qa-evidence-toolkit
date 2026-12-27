@@ -15,7 +15,8 @@ React 19, TypeScript 7 (`~7.0.2`), Tailwind v4 (`@tailwindcss/vite`), Konva / `r
 and Zustand, with `fflate` for the report's `.zip` in a browser. `packages/core` (`@qa-evidence-toolkit/core`) is the shared evidence model
 (`Finding` and `validateFinding`), the redaction engine (`redact`), HAR trimming (`trimHar`), and the Markdown and JSON exporters
 (behind `redactFinding`): source-only TypeScript with no build step, imported by
-workspace name. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
+workspace name. `packages/triage` (`@qa-evidence-toolkit/triage`) reads CI test reports (JUnit XML and
+Playwright JSON), also source-only, with `saxes` for XML. Tests use Vitest 5 and Testing Library in jsdom. Lint is oxlint. Node comes
 from `.nvmrc` (26). There's no backend and no auth. The Vite dev
 server is the whole app in a browser; Electron 45 wraps the built page as a macOS app
 (`apps/desktop/electron`, see `CLAUDE.md` → Desktop shell).
@@ -88,7 +89,7 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
     incremental (build info under `node_modules/.tmp/`), so add `--force` when a
     green result must not come from an earlier run (new references, new packages)
   - build and the plain-Node import check: through the root scripts in **Baseline**
-    (`check:node-import` exercises `@qa-evidence-toolkit/core`)
+    (`check:node-import` exercises `@qa-evidence-toolkit/core` and `@qa-evidence-toolkit/triage`)
 
   Vitest's `--changed <ref>` exists, but on a branch with `packages/core` changes it
   reported "No changed files found" against `origin/main`, so check its output
@@ -116,14 +117,15 @@ server is the whole app in a browser; Electron 45 wraps the built page as a macO
   the repo: the `react`, `typescript`, `oxc`, `jsx-a11y` and `vitest` plugins, plus
   `no-restricted-imports` against relative imports across workspaces (a path through
   `packages/` or `apps/`, or up and into another directory's `src`); no baseline or
-  suppressions file; inline suppressions only as `CLAUDE.md` allows, two today, in `apps/desktop/src/components/ReportForm.tsx` and `packages/core/src/export/markdown.ts`). There's no formatter
+  suppressions file; inline suppressions only as `CLAUDE.md` allows: `git grep oxlint-disable` lists them). There's no formatter
   script.
 - **Generated code:** n/a
 - **Mutation testing:** manual only (`kit-testing:review-tests`).
 - **Test locations:** tests sit next to the code (`*.test.ts(x)`). Logic in
   `apps/desktop/src/lib`, `src/store`, and `packages/core` is fully unit-tested. The jsdom
   setup is in `apps/desktop/src/test/setup.ts`, and the desktop `vite.config.ts` is also its
-  Vitest config. `packages/core` has its own `vitest.config.ts` (node environment). **Konva exception:** jsdom has no canvas backend, so a real `<Stage>`
+  Vitest config. `packages/core` and `packages/triage` have their own `vitest.config.ts` (node environment);
+  triage's collects only `src`, because `fixtures/source` holds the made-up tests its sample reports came from. **Konva exception:** jsdom has no canvas backend, so a real `<Stage>`
   can't mount. Keep Konva components thin and mock them in parent tests (see
   CLAUDE.md). Don't add `canvas` / `@napi-rs/canvas`.
 - **Coverage:** `npm run coverage` writes v8 coverage to `coverage/`. It's a guide, not a
@@ -298,12 +300,18 @@ This repo's facts for the kit's `kit-dev:audit-pr` skill.
   - **Redaction seams.** Anything that reads the Markdown back (the preview's highlights,
     counts) depends on the exact placeholder form `redact.ts` and `markdown.ts` write: give
     it pasted placeholders, escaped ones, and secrets in attachment names and link targets.
+  - **Another tool's report, with its switches on.** A parser of what a runner writes is tested on
+    files from one run on one machine. Run the tool again as CI and a terminal do
+    (`FORCE_COLOR=1`, another reporter option, a project with its own `testDir`) and parse that.
+    Found: Playwright's JSON colors the code frame and the stack of every error after the first,
+    and Triage's parser recognized neither (#43).
 - **Probes:**
   - **Core and `src/lib`, in plain Node:** a scratch `.mts` that imports
     `packages/core/src/index.ts` and a framework-free file such as
     `apps/desktop/src/lib/redactionReview.ts` by absolute path runs with
     `node --experimental-strip-types <file>` from the repo root (the workspace name
-    resolves there). Used to push edge-case drafts through `redactReport`. Only a file whose
+    resolves there). Used to push edge-case drafts through `redactReport`, and reports through
+    `packages/triage/src/index.ts`. Only a file whose
     own imports are core or have extensions loads: `lib/report.ts` imports
     `./redactionReview` without one (Vite resolves it, Node doesn't).
   - **The desktop bridge, faked in a browser:** with the dev server running, give the page

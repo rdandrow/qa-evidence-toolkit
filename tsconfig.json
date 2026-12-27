@@ -3,6 +3,7 @@
   "references": [
     { "path": "./apps/desktop" },
     { "path": "./packages/core" },
+    { "path": "./packages/triage" },
     { "path": "./tsconfig.node.json" }
   ]
 }
