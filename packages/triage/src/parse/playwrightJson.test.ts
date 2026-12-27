@@ -147,6 +147,24 @@ describe('parsePlaywrightJson, on other reports', () => {
     expect(second(`Error: x\n\n${frame}\n    at f (/r/a.ts:5:3)`)).toEqual({ message: 'Error: x', stack: 'Error: x\n    at f (/r/a.ts:5:3)' })
   })
 
+  it('takes a colored code frame and stack apart too, as a run with FORCE_COLOR=1 writes them', () => {
+    // The second error of "fails twice in one attempt", from `FORCE_COLOR=1 npx playwright test` (1.65.2).
+    const message =
+      'Error: second\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m4\u001b[39m\nReceived: \u001b[31m3\u001b[39m'
+    const frame =
+      " \u001b[90m 12 |\u001b[39m test(\u001b[32m'fails twice in one attempt'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 13 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'first'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 14 |\u001b[39m   expect\u001b[33m.\u001b[39msoft(\u001b[35m3\u001b[39m\u001b[33m,\u001b[39m \u001b[32m'second'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m4\u001b[39m)\n \u001b[90m    |\u001b[39m                            \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 15 |\u001b[39m })\n \u001b[90m 16 |\u001b[39m"
+    const at = '    at /home/runner/work/shop/shop/tests/checkout.spec.ts:14:28'
+    // The stack comes back without its dim color, as the first error's stack is written.
+    expect(second(`${message}\n\n${frame}\n\u001b[2m${at}\u001b[22m`)).toEqual({ message, stack: `${message}\n${at}` })
+  })
+
+  it('reads a later message with a very long run of colors at once', () => {
+    const message = `Error: x\n${'\u001b['.repeat(100_000)}${'\u001b[1'.repeat(100_000)}y`
+    const start = Date.now()
+    expect(second(`${message}\n    at a.ts:1:1`).message).toBe(message)
+    expect(Date.now() - start).toBeLessThan(1000)
+  })
+
   it('reads a later message with a very long run of spaces at once', () => {
     const message = `Error: x\n${' '.repeat(200_000)}y`
     const start = Date.now()

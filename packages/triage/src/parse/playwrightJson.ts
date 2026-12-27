@@ -104,6 +104,10 @@ function readErrors(result: Json, path: string): Failure[] {
 /** A line of a code frame: `> 12 | code`, or the marker under it, `     |   ^`. One way to match each, so a long line stays fast. */
 const FRAME_LINE = /^[> ] +\d+ \||^ +\|[ \t]*\^/
 
+// What a run with colors on (`FORCE_COLOR=1`, or a terminal) wraps the frame's and the stack's lines in.
+// oxlint-disable-next-line no-control-regex -- the escape character is what this looks for
+const COLOR = /\u001b\[[0-9;]*m/g
+
 /**
  * An entry of `errors`: Playwright writes its message, a code frame and its stack as one text.
  * Taken apart to match `error`, so one failure reads the same whether it came first or second.
@@ -111,14 +115,16 @@ const FRAME_LINE = /^[> ] +\d+ \||^ +\|[ \t]*\^/
 function readFormatted(value: unknown): Failure {
   const failure = readError(value)
   const lines = failure.message.split('\n')
+  // Told by their text alone. The message keeps its colors, as `error`'s does; the stack loses them, as `error`'s has none.
+  const plain = lines.map((line) => line.replace(COLOR, ''))
   let end = lines.length
-  while (end > 0 && /^\s+at /.test(lines[end - 1])) end -= 1
-  const stack = lines.slice(end)
+  while (end > 0 && /^\s+at /.test(plain[end - 1])) end -= 1
+  const stack = plain.slice(end)
   if (stack.length === 0) return failure
   let frame = end
-  while (frame > 0 && FRAME_LINE.test(lines[frame - 1])) frame -= 1
+  while (frame > 0 && FRAME_LINE.test(plain[frame - 1])) frame -= 1
   // A frame has a blank line above it and marks a line with `>`; a table in the message doesn't.
-  if (lines[frame - 1] === '' && lines.slice(frame, end).some((line) => line.startsWith('>'))) end = frame
+  if (plain[frame - 1] === '' && plain.slice(frame, end).some((line) => line.startsWith('>'))) end = frame
   const message = lines.slice(0, end).join('\n').trimEnd()
   return message === '' ? failure : { message, stack: [message, ...stack].join('\n') }
 }
