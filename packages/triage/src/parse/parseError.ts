@@ -30,6 +30,9 @@ const DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|
 export function isoTime(text: string): string | undefined {
   const match = DATE_TIME.exec(text.trim())
   if (!match) return undefined
+  // `Date` reads February 30 as March 2. (24:00:00 is the next day's start, and stays.)
+  const day = new Date(`${match[1]}T00:00:00Z`)
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== match[1]) return undefined
   const time = new Date(`${match[1]}T${match[2]}${match[3] ?? 'Z'}`)
   return Number.isNaN(time.getTime()) ? undefined : time.toISOString()
 }
