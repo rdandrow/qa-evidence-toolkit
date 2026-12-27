@@ -165,8 +165,10 @@ function childText(element: XmlElement, name: string): string {
     .join('\n')
 }
 
-/** Seconds, which some writers group with commas (`1,234.5`). */
+/** Seconds, which some writers group with commas (`1,234.5`). Only a whole, finite number: `parseFloat` alone reads "12abc" and "Infinity". */
 function milliseconds(time = ''): number | undefined {
-  const seconds = Number.parseFloat(time.replaceAll(',', ''))
-  return seconds >= 0 ? Math.round(seconds * 1_000_000) / 1000 : undefined
+  const text = time.trim().replaceAll(',', '')
+  if (!/^[\d.]+(?:e[+-]?\d+)?$/i.test(text)) return undefined
+  const seconds = Number(text)
+  return Number.isFinite(seconds) ? Math.round(seconds * 1_000_000) / 1000 : undefined
 }

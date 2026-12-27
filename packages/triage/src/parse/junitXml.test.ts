@@ -168,6 +168,11 @@ describe('parseJUnitXml, on other reports', () => {
     ['', undefined],
     ['soon', undefined],
     ['-1', undefined],
+    ['Infinity', undefined],
+    ['1e400', undefined],
+    ['12abc', undefined],
+    ['1.2.3', undefined],
+    ['2.5e-3', 2.5],
   ])('reads the time %j as %s ms', (time, durationMs) => {
     expect(onlyTest('', `name="t" time="${time}"`).attempts[0].durationMs).toBe(durationMs)
   })
