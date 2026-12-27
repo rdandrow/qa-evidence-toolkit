@@ -164,6 +164,7 @@ describe('parseJUnitXml, on other reports', () => {
 
   it.each([
     ['0.25', 250],
+    ['0', 0],
     ['1,234.5', 1234500],
     ['', undefined],
     ['soon', undefined],
@@ -209,6 +210,17 @@ describe('parseJUnitXml, on other reports', () => {
     expect(report.tests.map((t) => t.project)).toEqual(['', ''])
     const withId = '<testsuites id="7"><testsuite name="s" hostname="runner-a"><testcase name="t" classname="C"/></testsuite></testsuites>'
     expect(parsed(withId).tests[0].project).toBe('')
+  })
+
+  it("doesn't take a report with no hostnames for Playwright's, whatever else matches", () => {
+    const report = parsed('<testsuites id="7"><testsuite name="App\\CartTest"><testcase name="t" classname="App\\CartTest"/></testsuite></testsuites>')
+    expect(report.tests[0]).toMatchObject({ suite: 'App\\CartTest', project: '' })
+  })
+
+  it('reads a test with only reruns, and no first failure, as failed', () => {
+    const test = onlyTest('<rerunFailure message="again"/>')
+    expect(test.outcome).toBe('failed')
+    expect(test.attempts.map((a) => [a.status, a.errors[0].message])).toEqual([['failed', 'again']])
   })
 
   it("keeps a suite's own error", () => {

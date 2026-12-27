@@ -173,6 +173,14 @@ describe('parsePlaywrightJson, on other reports', () => {
     expect(Date.now() - start).toBeLessThan(1000)
   })
 
+  it('keeps a later error that is only a stack as it came', () => {
+    expect(second('    at a.ts:1:1')).toEqual({ message: '    at a.ts:1:1' })
+  })
+
+  it('leaves a time below zero out', () => {
+    expect(parsed(reportWith([{ status: 'passed', duration: -1 }])).tests[0].attempts).toEqual([{ status: 'passed', errors: [] }])
+  })
+
   it('names a file the same from Windows, where the suite title has backslashes', () => {
     const text = JSON.stringify({
       stats: {},
@@ -201,6 +209,8 @@ describe('parsePlaywrightJson, on other reports', () => {
     ['a list', '[]', /not a Playwright JSON report/],
     ['a suite that is not an object', '{"suites":[1],"stats":{}}', /suites\[0\] must be an object/],
     ['a test with an unknown status', reportWith([], { status: 'odd' }), /suites\[0\]\.specs\[0\]\.tests\[0\]\.status/],
+    ['a test whose status is the name of something every object has', reportWith([], { status: 'toString' }), /tests\[0\]\.status is not one Playwright writes: toString/],
+    ['suites with no stats', '{"suites":[]}', /not a Playwright JSON report/],
     ['a result with an unknown status', reportWith([{ status: 'odd' }]), /tests\[0\]\.results\[0\]\.status/],
     ['suites nested past any real report', `{"stats":{},"suites":[${'{"title":"","file":"a","suites":['.repeat(20_000)}${']}'.repeat(20_000)}]}`, /nested too deeply/],
     ['results that are not a list', reportWith([], { results: {} }), /tests\[0\]\.results must be an array/],
