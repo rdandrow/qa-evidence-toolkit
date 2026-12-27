@@ -171,6 +171,7 @@ describe('parseJUnitXml, on other reports', () => {
     ['-1', undefined],
     ['Infinity', undefined],
     ['1e400', undefined],
+    ['1e305', undefined],
     ['12abc', undefined],
     ['1.2.3', undefined],
     ['2.5e-3', 2.5],

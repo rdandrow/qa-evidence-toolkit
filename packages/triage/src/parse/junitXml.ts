@@ -169,6 +169,7 @@ function childText(element: XmlElement, name: string): string {
 function milliseconds(time = ''): number | undefined {
   const text = time.trim().replaceAll(',', '')
   if (!/^[\d.]+(?:e[+-]?\d+)?$/i.test(text)) return undefined
-  const seconds = Number(text)
-  return Number.isFinite(seconds) ? Math.round(seconds * 1_000_000) / 1000 : undefined
+  // Checked once multiplied: 1e305 seconds is finite, and its milliseconds aren't.
+  const ms = Math.round(Number(text) * 1_000_000) / 1000
+  return Number.isFinite(ms) ? ms : undefined
 }
