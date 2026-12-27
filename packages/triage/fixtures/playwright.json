@@ -1,7 +1,7 @@
 {
   "config": {
     "argv": [
-      "/opt/homebrew/Cellar/node/26.15.1_2/bin/node",
+      "/usr/local/bin/node",
       "/home/runner/work/shop/shop/node_modules/.bin/playwright",
       "test"
     ],
